@@ -1,0 +1,78 @@
+/**
+ * File: app/api/courses/[id]/report/route.ts
+ * API: GET /api/courses/<mã lớp>/report
+ * Mục đích: xuất bảng chuyên cần của cả lớp học phần ra file Excel (.xlsx).
+ * Mỗi hàng là một sinh viên, mỗi cột là một buổi học.
+ */
+import ExcelJS from "exceljs";
+import { createErrorResponse, HttpError, requireUserForApi } from "@/lib/auth/current-user";
+import { createAdminSupabaseClient } from "@/lib/supabase/admin-client";
+
+/** Ký hiệu trong file Excel cho từng trạng thái. */
+const STATUS_SYMBOLS: Record<string, string> = { present: "x", suspect: "?", absent: "v", excused: "p" };
+
+export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
+  try {
+    const currentUser = await requireUserForApi(["lecturer", "admin"]);
+    const { id: courseId } = await params;
+    const adminDatabase = createAdminSupabaseClient();
+
+    const { data: course } = await adminDatabase.from("courses").select("id, code, lecturer_id, subjects(name)").eq("id", courseId).maybeSingle();
+    if (!course) throw new HttpError(404, "Không tìm thấy lớp");
+    if (currentUser.role !== "admin" && course.lecturer_id !== currentUser.id) throw new HttpError(403, "Đây không phải lớp của bạn");
+
+    // Lấy danh sách buổi học và danh sách sinh viên của lớp
+    const [{ data: classSessions }, { data: enrollments }] = await Promise.all([
+      adminDatabase.from("class_sessions").select("id, title, opens_at").eq("course_id", courseId).order("opens_at"),
+      adminDatabase.from("enrollments").select("profiles(id, full_name, student_code)").eq("course_id", courseId),
+    ]);
+    const sessionList = classSessions ?? [];
+    const sessionIds = sessionList.map((classSession) => classSession.id);
+
+    const { data: attendanceRecords } = sessionIds.length
+      ? await adminDatabase.from("attendance").select("session_id, student_id, status").in("session_id", sessionIds)
+      : { data: [] as any[] };
+
+    // Tra nhanh trạng thái theo khoá "mãBuổi:mãSinhViên"
+    const statusByKey = new Map((attendanceRecords ?? []).map((record) => [`${record.session_id}:${record.student_id}`, record.status as string]));
+
+    // ----- Tạo file Excel -----
+    const workbook = new ExcelJS.Workbook();
+    const worksheet = workbook.addWorksheet("Chuyen can");
+    worksheet.addRow([`Bảng chuyên cần lớp ${course.code} - ${(course as any).subjects?.name ?? ""}`]);
+    worksheet.addRow(["Ký hiệu: x có mặt, ? nghi vấn, v vắng, p có phép"]);
+    worksheet.addRow([
+      "STT",
+      "Mã SV",
+      "Họ tên",
+      ...sessionList.map((classSession, index) => `B${index + 1} ${new Date(classSession.opens_at).toLocaleDateString("vi-VN")}`),
+      "Số buổi vắng",
+    ]);
+    worksheet.getRow(3).font = { bold: true };
+
+    const students = (enrollments ?? [])
+      .map((enrollment: any) => enrollment.profiles)
+      .filter(Boolean)
+      .sort((first: any, second: any) => (first.student_code ?? "").localeCompare(second.student_code ?? ""));
+
+    students.forEach((student: any, index: number) => {
+      const symbols = sessionList.map((classSession) => STATUS_SYMBOLS[statusByKey.get(`${classSession.id}:${student.id}`) ?? ""] ?? "");
+      const absentCount = symbols.filter((symbol) => symbol === "v").length;
+      worksheet.addRow([index + 1, student.student_code, student.full_name, ...symbols, absentCount]);
+    });
+
+    // Độ rộng cột: cột họ tên rộng hơn
+    worksheet.columns.forEach((column, columnIndex) => (column.width = columnIndex === 2 ? 28 : columnIndex < 2 ? 12 : 10));
+
+    const fileBuffer = await workbook.xlsx.writeBuffer();
+    const safeFileName = course.code.replace(/[^A-Za-z0-9._-]/g, "_"); // chỉ giữ ký tự an toàn cho tên file
+    return new Response(fileBuffer as ArrayBuffer, {
+      headers: {
+        "content-type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        "content-disposition": `attachment; filename="chuyen-can-${safeFileName}.xlsx"`,
+      },
+    });
+  } catch (error) {
+    return createErrorResponse(error);
+  }
+}

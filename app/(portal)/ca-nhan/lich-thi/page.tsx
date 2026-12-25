@@ -1,0 +1,55 @@
+/**
+ * File: app/(portal)/ca-nhan/lich-thi/page.tsx
+ * Trang: /ca-nhan/lich-thi
+ * Mục đích: sinh viên xem lịch thi của các lớp mình học.
+ */
+import { Card, EmptyMessage, PageTitle } from "@/components/common/PageParts";
+import { requireUserForPage } from "@/lib/auth/current-user";
+import { formatDateTime } from "@/lib/common/format-display";
+import { createServerSupabaseClient } from "@/lib/supabase/server-client";
+
+export default async function ExamSchedulePage() {
+  const currentUser = await requireUserForPage(["student"]);
+  const supabase = await createServerSupabaseClient();
+
+  const { data: myEnrollments } = await supabase.from("enrollments").select("course_id").eq("student_id", currentUser.id);
+  const myCourseIds = (myEnrollments ?? []).map((enrollment) => enrollment.course_id);
+
+  const { data: exams } = myCourseIds.length
+    ? await supabase.from("exams").select("id, exam_at, room, form, courses(code, subjects(name))").in("course_id", myCourseIds).order("exam_at")
+    : { data: [] as any[] };
+
+  return (
+    <>
+      <PageTitle title="Lịch thi" breadcrumb="Thông tin cá nhân" />
+      <Card>
+        {exams?.length ? (
+          <table className="table">
+            <thead>
+              <tr>
+                <th>Thời gian</th>
+                <th>Học phần</th>
+                <th>Phòng</th>
+                <th>Hình thức</th>
+              </tr>
+            </thead>
+            <tbody>
+              {exams.map((exam: any) => (
+                <tr key={exam.id}>
+                  <td>{formatDateTime(exam.exam_at)}</td>
+                  <td>
+                    {exam.courses?.subjects?.name} <span className="text-xs text-slate-500">({exam.courses?.code})</span>
+                  </td>
+                  <td>{exam.room}</td>
+                  <td>{exam.form}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        ) : (
+          <EmptyMessage>Chưa có lịch thi</EmptyMessage>
+        )}
+      </Card>
+    </>
+  );
+}

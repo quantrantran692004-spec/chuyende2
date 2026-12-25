@@ -1,0 +1,68 @@
+/**
+ * File: components/common/PageParts.tsx
+ * Mục đích: các mảnh giao diện dùng chung cho mọi trang:
+ *   - PageTitle:    tiêu đề trang + đường dẫn "Trang chủ / ..."
+ *   - Card:         khung có tiêu đề, giống các ô trên cổng sinh viên
+ *   - StatusBadge:  nhãn màu cho trạng thái (Có mặt, Vắng, Đang mở...)
+ *   - EmptyMessage: dòng chữ khi danh sách trống
+ */
+import Link from "next/link";
+
+type PageTitleProps = { title: string; breadcrumb?: string; actions?: React.ReactNode };
+
+export function PageTitle({ title, breadcrumb, actions }: PageTitleProps) {
+  return (
+    <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+      <div>
+        <div className="text-xs text-slate-500">
+          <Link href="/trang-chu" className="hover:text-ictu">
+            Trang chủ
+          </Link>
+          {breadcrumb ? <> / {breadcrumb}</> : null}
+        </div>
+        <h1 className="mt-1 text-xl font-bold text-ictu-dark">{title}</h1>
+      </div>
+      {actions}
+    </div>
+  );
+}
+
+type CardProps = { title?: string; headerRight?: React.ReactNode; children: React.ReactNode; className?: string };
+
+export function Card({ title, headerRight, children, className = "" }: CardProps) {
+  return (
+    <section className={`card ${className}`}>
+      {title ? (
+        <div className="card-head">
+          <span>{title}</span>
+          {headerRight}
+        </div>
+      ) : null}
+      <div className="p-4">{children}</div>
+    </section>
+  );
+}
+
+/** Màu cho từng trạng thái (lớp CSS của Tailwind). */
+const BADGE_COLORS: Record<string, string> = {
+  present: "bg-emerald-50 text-emerald-700 ring-emerald-200",
+  suspect: "bg-amber-50 text-amber-700 ring-amber-200",
+  absent: "bg-rose-50 text-rose-700 ring-rose-200",
+  rejected: "bg-rose-50 text-rose-700 ring-rose-200",
+  excused: "bg-sky-50 text-sky-700 ring-sky-200",
+  open: "bg-emerald-50 text-emerald-700 ring-emerald-200",
+  draft: "bg-slate-50 text-slate-600 ring-slate-200",
+  closed: "bg-slate-100 text-slate-600 ring-slate-200",
+  pending: "bg-amber-50 text-amber-700 ring-amber-200",
+  processing: "bg-sky-50 text-sky-700 ring-sky-200",
+  done: "bg-emerald-50 text-emerald-700 ring-emerald-200",
+};
+
+export function StatusBadge({ status, children }: { status: string; children: React.ReactNode }) {
+  const colorClasses = BADGE_COLORS[status] ?? BADGE_COLORS.draft;
+  return <span className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium ring-1 ${colorClasses}`}>{children}</span>;
+}
+
+export function EmptyMessage({ children }: { children: React.ReactNode }) {
+  return <p className="py-6 text-center text-sm text-slate-500">{children}</p>;
+}

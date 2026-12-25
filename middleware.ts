@@ -1,0 +1,50 @@
+/**
+ * File: middleware.ts
+ * Mục đích: chạy TRƯỚC mỗi request tới trang web.
+ *   1. Làm mới phiên đăng nhập Supabase (gia hạn cookie).
+ *   2. Chưa đăng nhập mà vào trang cần đăng nhập -> chuyển về /dang-nhap.
+ * Các API (/api/...) tự kiểm tra đăng nhập bên trong nên không chặn ở đây.
+ */
+import { createServerClient, type CookieOptions } from "@supabase/ssr";
+import { NextResponse, type NextRequest } from "next/server";
+
+type CookieToSet = { name: string; value: string; options: CookieOptions };
+
+/** Các đường dẫn không cần đăng nhập. */
+const PUBLIC_PATH_PREFIXES = ["/dang-nhap", "/api", "/_next"];
+
+export async function middleware(request: NextRequest) {
+  let response = NextResponse.next({ request });
+
+  const supabase = createServerClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {
+    cookies: {
+      getAll: () => request.cookies.getAll(),
+      setAll: (cookiesToSet: CookieToSet[]) => {
+        // Ghi cookie mới vào cả request (cho trang phía sau đọc) và response (gửi về trình duyệt)
+        cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value));
+        response = NextResponse.next({ request });
+        cookiesToSet.forEach(({ name, value, options }) => response.cookies.set(name, value, options));
+      },
+    },
+  });
+
+  const { data: authData } = await supabase.auth.getUser();
+
+  const path = request.nextUrl.pathname;
+  const isPublicPath = PUBLIC_PATH_PREFIXES.some((prefix) => path.startsWith(prefix));
+
+  if (!authData.user && !isPublicPath) {
+    const loginUrl = request.nextUrl.clone();
+    loginUrl.pathname = "/dang-nhap";
+    loginUrl.search = "";
+    loginUrl.searchParams.set("next", path + request.nextUrl.search); // đăng nhập xong quay lại đúng trang
+    return NextResponse.redirect(loginUrl);
+  }
+
+  return response;
+}
+
+// Không chạy middleware cho file tĩnh (ảnh, css, js đã build)
+export const config = {
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|logo-ictu.png).*)"],
+};
