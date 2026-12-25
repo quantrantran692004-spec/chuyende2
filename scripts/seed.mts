@@ -10,7 +10,7 @@ import { createClient } from "@supabase/supabase-js";
 import { createDemoData } from "../lib/demo-data/create-demo-data.ts";
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY ?? process.env.SUPABASE_SECRET_KEY;
 const demoPassword = process.env.DEMO_PASSWORD;
 
 if (!supabaseUrl || !serviceRoleKey) throw new Error("Thiếu NEXT_PUBLIC_SUPABASE_URL hoặc SUPABASE_SERVICE_ROLE_KEY trong .env.local");

@@ -8,9 +8,10 @@
  * - Khoá SUPABASE_SERVICE_ROLE_KEY chỉ đặt trong biến môi trường của Vercel.
  */
 import { createClient } from "@supabase/supabase-js";
+import { getSupabaseSecretKey, SUPABASE_URL } from "./environment";
 
 export function createAdminSupabaseClient() {
-  return createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, {
+  return createClient(SUPABASE_URL, getSupabaseSecretKey(), {
     auth: { persistSession: false, autoRefreshToken: false },
   });
 }

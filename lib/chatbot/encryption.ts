@@ -8,6 +8,7 @@
  * nên dù ai đó đọc được bảng ai_settings cũng không có key gốc.
  */
 import { createCipheriv, createDecipheriv, hkdfSync, randomBytes } from "node:crypto";
+import { getSupabaseSecretKey } from "@/lib/supabase/environment";
 
 const ALGORITHM = "aes-256-gcm";
 const KEY_LENGTH_BYTES = 32;
@@ -22,7 +23,7 @@ function getEncryptionKey(): Buffer {
     return keyBytes;
   }
 
-  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const serviceRoleKey = getSupabaseSecretKey();
   if (!serviceRoleKey) throw new Error("Thiếu ENCRYPTION_KEY và SUPABASE_SERVICE_ROLE_KEY");
   // HKDF: thuật toán chuẩn để tạo ra một khoá mới từ một bí mật có sẵn
   return Buffer.from(hkdfSync("sha256", serviceRoleKey, "diem-danh-qr", "ai-api-key-encryption", KEY_LENGTH_BYTES));
