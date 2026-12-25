@@ -15,19 +15,31 @@ export async function POST(request: Request) {
     const formData = createClassSessionSchema.parse(await request.json());
     const adminDatabase = createAdminSupabaseClient();
 
-    const { data: course } = await adminDatabase.from("courses").select("id, lecturer_id, room_id").eq("id", formData.courseId).maybeSingle();
+    const { data: course, error: courseError } = await adminDatabase.from("courses").select("id, lecturer_id, room_id").eq("id", formData.courseId).maybeSingle();
+    if (courseError) throw courseError;
     if (!course) throw new HttpError(404, "Không tìm thấy lớp");
     if (currentUser.role !== "admin" && course.lecturer_id !== currentUser.id) throw new HttpError(403, "Đây không phải lớp của bạn");
-    if (new Date(formData.closesAt) <= new Date(formData.opensAt)) throw new HttpError(400, "Giờ đóng phải sau giờ mở");
+    const opensAt = formData.openImmediately ? new Date() : new Date(formData.opensAt);
+    const closesAt = new Date(formData.closesAt);
+    if (closesAt <= opensAt) throw new HttpError(400, "Giờ đóng phải sau giờ mở");
+    if ((formData.checkGps || formData.checkNetwork) && !formData.roomId) {
+      throw new HttpError(400, "Chọn phòng học để kiểm tra GPS hoặc mạng");
+    }
+    if (formData.roomId) {
+      const { data: room, error: roomError } = await adminDatabase.from("rooms").select("id").eq("id", formData.roomId).maybeSingle();
+      if (roomError) throw roomError;
+      if (!room) throw new HttpError(404, "Không tìm thấy phòng học");
+    }
 
     const { data: newSession, error } = await adminDatabase
       .from("class_sessions")
       .insert({
         course_id: formData.courseId,
-        room_id: formData.roomId ?? course.room_id, // không chọn phòng thì lấy phòng mặc định của lớp
+        room_id: formData.roomId,
         title: formData.title,
-        opens_at: formData.opensAt,
-        closes_at: formData.closesAt,
+        opens_at: opensAt.toISOString(),
+        closes_at: closesAt.toISOString(),
+        status: formData.openImmediately ? "open" : "draft",
         rotate_seconds: formData.rotateSeconds,
         check_gps: formData.checkGps,
         check_ip: formData.checkNetwork,

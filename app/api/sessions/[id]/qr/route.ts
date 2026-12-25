@@ -15,9 +15,11 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     const { adminDatabase, classSession } = await loadClassSessionOfLecturer(currentUser, sessionId);
 
     if (classSession.status !== "open") throw new HttpError(409, "Buổi chưa mở hoặc đã đóng");
-    if (new Date(classSession.closes_at) <= new Date()) throw new HttpError(409, "Đã hết giờ điểm danh");
+    const now = new Date();
+    if (new Date(classSession.opens_at) > now) throw new HttpError(409, "Chưa đến giờ điểm danh");
+    if (new Date(classSession.closes_at) <= now) throw new HttpError(409, "Đã hết giờ điểm danh");
 
-    const currentCode = createCurrentCode(classSession.qr_secret, sessionId, classSession.rotate_seconds);
+    const currentCode = createCurrentCode(classSession.qr_secret, sessionId, classSession.rotate_seconds, now.getTime());
     const websiteOrigin = new URL(request.url).origin;
 
     const [{ count: presentCount }, { count: totalStudents }] = await Promise.all([
@@ -29,6 +31,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
       {
         url: createScanLink(websiteOrigin, sessionId, currentCode.timeSlotNumber, currentCode.signature),
         secondsUntilNextCode: currentCode.secondsUntilNextCode,
+        millisecondsUntilNextCode: currentCode.millisecondsUntilNextCode,
         rotateSeconds: classSession.rotate_seconds,
         presentCount: presentCount ?? 0,
         totalStudents: totalStudents ?? 0,

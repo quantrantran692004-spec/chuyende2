@@ -10,63 +10,12 @@
 
 import Image from "next/image";
 import { QRCodeSVG } from "qrcode.react";
-import { useEffect, useRef, useState } from "react";
-
-type QrCodeState = {
-  url: string;
-  secondsUntilNextCode: number;
-  rotateSeconds: number;
-  presentCount: number;
-  totalStudents: number;
-  closesAt: string;
-};
+import { useSessionQr } from "@/lib/attendance/use-session-qr";
 
 type ProjectorScreenProps = { sessionId: string; sessionTitle: string; subjectName: string; courseCode: string };
 
 export function ProjectorScreen({ sessionId, sessionTitle, subjectName, courseCode }: ProjectorScreenProps) {
-  const [qrCode, setQrCode] = useState<QrCodeState | null>(null);
-  const [secondsLeft, setSecondsLeft] = useState(0);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const nextFetchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  useEffect(() => {
-    let isStillOnPage = true;
-
-    async function fetchNewQrCode() {
-      try {
-        const response = await fetch(`/api/sessions/${sessionId}/qr`, { cache: "no-store" });
-        const responseBody = await response.json();
-        if (!isStillOnPage) return;
-
-        if (!response.ok) {
-          setErrorMessage(responseBody.message ?? "Không lấy được mã");
-          setQrCode(null);
-          nextFetchTimer.current = setTimeout(fetchNewQrCode, 5000);
-          return;
-        }
-
-        setErrorMessage(null);
-        setQrCode(responseBody);
-        setSecondsLeft(responseBody.secondsUntilNextCode);
-        // Hẹn lấy mã mới đúng lúc mã hiện tại hết hạn (+150ms cho chắc)
-        nextFetchTimer.current = setTimeout(fetchNewQrCode, Math.max(1, responseBody.secondsUntilNextCode) * 1000 + 150);
-      } catch {
-        if (!isStillOnPage) return;
-        setErrorMessage("Mất kết nối, đang thử lại…");
-        nextFetchTimer.current = setTimeout(fetchNewQrCode, 3000);
-      }
-    }
-
-    fetchNewQrCode();
-    const countdownTimer = setInterval(() => setSecondsLeft((seconds) => Math.max(0, seconds - 1)), 1000);
-
-    // Rời trang thì dừng mọi bộ hẹn giờ
-    return () => {
-      isStillOnPage = false;
-      if (nextFetchTimer.current) clearTimeout(nextFetchTimer.current);
-      clearInterval(countdownTimer);
-    };
-  }, [sessionId]);
+  const { code: qrCode, secondsLeft, error: errorMessage } = useSessionQr(sessionId);
 
   const progressPercent = qrCode ? (secondsLeft / qrCode.rotateSeconds) * 100 : 0;
 
@@ -92,7 +41,7 @@ export function ProjectorScreen({ sessionId, sessionTitle, subjectName, courseCo
         {qrCode ? (
           <>
             <div className="rounded-2xl bg-white p-6 shadow-2xl">
-              <QRCodeSVG value={qrCode.url} size={420} level="M" marginSize={0} />
+              <QRCodeSVG value={qrCode.url} size={420} level="M" marginSize={4} />
             </div>
             <div className="w-[468px]">
               <div className="mb-1 flex justify-between text-sm text-sky-100">

@@ -18,12 +18,12 @@ export const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
 
 /** Khoá công khai (an toàn khi lộ ra trình duyệt vì đã bật RLS). */
 export const SUPABASE_PUBLIC_KEY =
-  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? "";
+  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || "";
 
 /**
  * Lấy khoá bí mật của server (quyền cao nhất, bỏ qua RLS).
  * Chỉ gọi hàm này trong code chạy trên server, không bao giờ ở trình duyệt.
  */
 export function getSupabaseSecretKey(): string {
-  return process.env.SUPABASE_SERVICE_ROLE_KEY ?? process.env.SUPABASE_SECRET_KEY ?? "";
+  return process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SECRET_KEY || "";
 }

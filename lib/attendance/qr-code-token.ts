@@ -42,6 +42,7 @@ export function createCurrentCode(secretKey: string, sessionId: string, rotateSe
     timeSlotNumber,
     signature: createSignature(secretKey, sessionId, timeSlotNumber),
     secondsUntilNextCode,
+    millisecondsUntilNextCode: nextChangeAtMilliseconds - nowInMilliseconds,
   };
 }
 

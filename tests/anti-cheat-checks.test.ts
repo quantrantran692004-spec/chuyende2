@@ -51,19 +51,35 @@ describe("Quyết định kết quả điểm danh theo vị trí và mạng", (
     expect(result.status).toBe("suspect");
   });
 
-  it("buổi học không gắn phòng: Có mặt", () => {
-    expect(checkLocationAndNetwork(null, { ...checkEverything, ipAddress: null }).status).toBe("present");
+  it("buổi học không gắn phòng khi bật kiểm tra: Nghi vấn", () => {
+    expect(checkLocationAndNetwork(null, { ...checkEverything, ipAddress: null }).status).toBe("suspect");
+  });
+
+  it("thiếu dải IP khi bật kiểm tra mạng: Nghi vấn", () => {
+    const result = checkLocationAndNetwork({ ...sampleClassroom, allowed_ip_cidrs: [] }, {
+      ...checkEverything, latitude: sampleClassroom.lat, longitude: sampleClassroom.lng, gpsAccuracyMeters: 15, ipAddress: "203.162.10.5",
+    });
+    expect(result.status).toBe("suspect");
+  });
+
+  it("không bật kiểm tra phòng và mạng thì không yêu cầu phòng", () => {
+    expect(checkLocationAndNetwork(null, { shouldCheckGps: false, shouldCheckNetwork: false, ipAddress: null }).status).toBe("present");
   });
 });
 
 describe("Lấy địa chỉ IP của người gửi (chống giả IP)", () => {
   it("ưu tiên header do Vercel gắn, bỏ qua x-forwarded-for do người dùng tự gửi", () => {
     const headers = new Headers({ "x-forwarded-for": "203.162.10.5, 14.231.1.1", "x-vercel-forwarded-for": "14.231.1.1" });
-    expect(getClientIpAddress(headers)).toBe("14.231.1.1");
+    expect(getClientIpAddress(headers, true)).toBe("14.231.1.1");
   });
 
-  it("không có header của Vercel thì lấy địa chỉ CUỐI của x-forwarded-for", () => {
+  it("không tin header do client gửi khi chạy ngoài Vercel", () => {
     const headers = new Headers({ "x-forwarded-for": "203.162.10.5, 14.231.1.1" });
-    expect(getClientIpAddress(headers)).toBe("14.231.1.1");
+    expect(getClientIpAddress(headers, false)).toBeNull();
+  });
+
+  it("trên Vercel dùng x-forwarded-for nếu thiếu header riêng", () => {
+    const headers = new Headers({ "x-forwarded-for": "14.231.1.1" });
+    expect(getClientIpAddress(headers, true)).toBe("14.231.1.1");
   });
 });

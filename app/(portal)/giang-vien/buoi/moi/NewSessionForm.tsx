@@ -5,10 +5,10 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 type CourseOption = { id: string; label: string; defaultRoomId: string | null };
-type RoomOption = { id: string; name: string };
+type RoomOption = { id: string; name: string; hasNetwork: boolean };
 type NewSessionFormProps = { courseOptions: CourseOption[]; rooms: RoomOption[]; preselectedCourseId?: string };
 
 const DEFAULT_OPEN_MINUTES = 15;
@@ -21,19 +21,25 @@ function toDateTimeInputValue(date: Date): string {
 
 export function NewSessionForm({ courseOptions, rooms, preselectedCourseId }: NewSessionFormProps) {
   const router = useRouter();
-  const now = new Date();
-  const firstCourseId = preselectedCourseId ?? courseOptions[0]?.id ?? "";
+  const firstCourseId = courseOptions.find((course) => course.id === preselectedCourseId)?.id ?? courseOptions[0]?.id ?? "";
 
   const [courseId, setCourseId] = useState(firstCourseId);
   const [roomId, setRoomId] = useState(courseOptions.find((course) => course.id === firstCourseId)?.defaultRoomId ?? "");
-  const [title, setTitle] = useState(`Buổi học ngày ${now.toLocaleDateString("vi-VN")}`);
-  const [opensAt, setOpensAt] = useState(toDateTimeInputValue(now));
-  const [closesAt, setClosesAt] = useState(toDateTimeInputValue(new Date(now.getTime() + DEFAULT_OPEN_MINUTES * 60_000)));
+  const [title, setTitle] = useState("");
+  const [opensAt, setOpensAt] = useState("");
+  const [closesAt, setClosesAt] = useState("");
   const [rotateSeconds, setRotateSeconds] = useState(10);
   const [checkGps, setCheckGps] = useState(true);
   const [checkNetwork, setCheckNetwork] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  useEffect(() => {
+    const now = new Date();
+    setTitle(`Buổi học ngày ${now.toLocaleDateString("vi-VN")}`);
+    setOpensAt(toDateTimeInputValue(now));
+    setClosesAt(toDateTimeInputValue(new Date(now.getTime() + DEFAULT_OPEN_MINUTES * 60_000)));
+  }, []);
 
   /** Đổi lớp thì tự chọn phòng mặc định của lớp đó. */
   function handleCourseChange(newCourseId: string) {
@@ -46,32 +52,54 @@ export function NewSessionForm({ courseOptions, rooms, preselectedCourseId }: Ne
     setIsSubmitting(true);
     setErrorMessage(null);
 
-    const response = await fetch("/api/sessions", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        courseId,
-        roomId: roomId || null,
-        title,
-        opensAt: new Date(opensAt).toISOString(),
-        closesAt: new Date(closesAt).toISOString(),
-        rotateSeconds,
-        checkGps,
-        checkNetwork,
-      }),
-    });
-    const responseBody = await response.json().catch(() => ({}));
-    setIsSubmitting(false);
-
-    if (!response.ok) return setErrorMessage(responseBody.message ?? "Không tạo được buổi");
-    router.push(`/giang-vien/buoi/${responseBody.id}`);
+    try {
+      const submitter = (event.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null;
+      const openImmediately = submitter?.value !== "draft";
+      const openingDate = openImmediately ? new Date() : new Date(opensAt);
+      const closingDate = new Date(closesAt);
+      if (!Number.isFinite(openingDate.getTime()) || !Number.isFinite(closingDate.getTime()) || closingDate <= openingDate) {
+        setErrorMessage("Giờ đóng phải sau giờ mở.");
+        return;
+      }
+      if ((checkGps || checkNetwork) && !roomId) {
+        setErrorMessage("Chọn phòng học để kiểm tra GPS hoặc mạng.");
+        return;
+      }
+      const response = await fetch("/api/sessions", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          courseId,
+          roomId: roomId || null,
+          title: title.trim(),
+          opensAt: openingDate.toISOString(),
+          closesAt: closingDate.toISOString(),
+          rotateSeconds,
+          checkGps,
+          checkNetwork,
+          openImmediately,
+        }),
+      });
+      const responseBody = await response.json().catch(() => ({}));
+      if (!response.ok || !responseBody.id) {
+        setErrorMessage(responseBody.message ?? "Không tạo được buổi điểm danh.");
+        return;
+      }
+      router.push(`/giang-vien/buoi/${responseBody.id}`);
+      router.refresh();
+    } catch {
+      setErrorMessage("Không kết nối được máy chủ. Vui lòng kiểm tra mạng và thử lại.");
+    } finally {
+      setIsSubmitting(false);
+    }
   }
 
   return (
     <form onSubmit={handleSubmit} className="grid gap-4 sm:grid-cols-2">
       <div className="sm:col-span-2">
-        <label className="label">Lớp học phần</label>
-        <select className="input" value={courseId} onChange={(event) => handleCourseChange(event.target.value)} required>
+        <label className="label" htmlFor="session-course">Lớp học phần</label>
+        <select id="session-course" className="input" value={courseId} onChange={(event) => handleCourseChange(event.target.value)} required>
+          {!courseOptions.length ? <option value="">Chưa có lớp được phân công</option> : null}
           {courseOptions.map((course) => (
             <option key={course.id} value={course.id}>
               {course.label}
@@ -81,13 +109,13 @@ export function NewSessionForm({ courseOptions, rooms, preselectedCourseId }: Ne
       </div>
 
       <div className="sm:col-span-2">
-        <label className="label">Tên buổi</label>
-        <input className="input" value={title} onChange={(event) => setTitle(event.target.value)} required />
+        <label className="label" htmlFor="session-title">Tên buổi</label>
+        <input id="session-title" className="input" value={title} onChange={(event) => setTitle(event.target.value)} maxLength={200} required />
       </div>
 
       <div>
-        <label className="label">Phòng học</label>
-        <select className="input" value={roomId} onChange={(event) => setRoomId(event.target.value)}>
+        <label className="label" htmlFor="session-room">Phòng học</label>
+        <select id="session-room" className="input" value={roomId} onChange={(event) => setRoomId(event.target.value)}>
           <option value="">Không kiểm tra phòng</option>
           {rooms.map((room) => (
             <option key={room.id} value={room.id}>
@@ -98,18 +126,18 @@ export function NewSessionForm({ courseOptions, rooms, preselectedCourseId }: Ne
       </div>
 
       <div>
-        <label className="label">Đổi mã sau (giây)</label>
-        <input type="number" min={5} max={60} className="input" value={rotateSeconds} onChange={(event) => setRotateSeconds(Number(event.target.value))} />
+        <label className="label" htmlFor="session-rotation">Đổi mã sau (giây)</label>
+        <input id="session-rotation" type="number" min={5} max={60} required className="input" value={rotateSeconds} onChange={(event) => setRotateSeconds(Number(event.target.value))} />
       </div>
 
       <div>
-        <label className="label">Mở điểm danh</label>
-        <input type="datetime-local" className="input" value={opensAt} onChange={(event) => setOpensAt(event.target.value)} required />
+        <label className="label" htmlFor="session-opens">Giờ mở khi lưu nháp</label>
+        <input id="session-opens" type="datetime-local" className="input" value={opensAt} onChange={(event) => setOpensAt(event.target.value)} required />
       </div>
 
       <div>
-        <label className="label">Đóng điểm danh</label>
-        <input type="datetime-local" className="input" value={closesAt} onChange={(event) => setClosesAt(event.target.value)} required />
+        <label className="label" htmlFor="session-closes">Đóng điểm danh</label>
+        <input id="session-closes" type="datetime-local" className="input" value={closesAt} onChange={(event) => setClosesAt(event.target.value)} required />
       </div>
 
       <label className="flex items-center gap-2 text-sm">
@@ -119,11 +147,18 @@ export function NewSessionForm({ courseOptions, rooms, preselectedCourseId }: Ne
         <input type="checkbox" checked={checkNetwork} onChange={(event) => setCheckNetwork(event.target.checked)} /> Kiểm tra mạng wifi của trường
       </label>
 
-      {errorMessage ? <p className="text-sm text-ictu-red sm:col-span-2">{errorMessage}</p> : null}
+      {checkNetwork && roomId && !rooms.find((room) => room.id === roomId)?.hasNetwork ? (
+        <p className="text-sm text-amber-800 sm:col-span-2">Phòng chưa có dải IP cho phép. Lượt quét sẽ được đánh dấu nghi vấn cho đến khi quản trị cấu hình mạng.</p>
+      ) : null}
+      {!courseOptions.length ? <p className="text-sm text-ictu-red sm:col-span-2">Chưa có lớp học phần để tạo buổi. Hãy kiểm tra phân công giảng viên.</p> : null}
+      {errorMessage ? <p role="alert" className="text-sm text-ictu-red sm:col-span-2">{errorMessage}</p> : null}
 
-      <div className="sm:col-span-2">
-        <button className="btn-primary" disabled={isSubmitting || !courseId}>
-          Tạo buổi
+      <div className="flex flex-wrap gap-2 sm:col-span-2">
+        <button type="submit" value="open" className="btn-primary" disabled={isSubmitting || !courseId}>
+          {isSubmitting ? "Đang tạo…" : "Tạo và mở mã QR"}
+        </button>
+        <button type="submit" value="draft" className="btn-outline" disabled={isSubmitting || !courseId}>
+          Lưu buổi nháp
         </button>
       </div>
     </form>

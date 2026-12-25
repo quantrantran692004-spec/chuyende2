@@ -26,11 +26,22 @@
 | Một người đăng nhập nhiều tài khoản để điểm danh hộ | Mỗi tài khoản một thiết bị; mỗi thiết bị một người mỗi buổi | `app/api/attendance/scan/route.ts`, ràng buộc `unique (session_id, device_id)` |
 | Ở ngoài lớp | GPS trong bán kính phòng + IP thuộc mạng trường | `lib/attendance/anti-cheat-checks.ts` |
 | Giả GPS | Đối chiếu mạng; độ chính xác bất thường → Nghi vấn | `lib/attendance/anti-cheat-checks.ts` |
-| Giả địa chỉ IP bằng header | Chỉ tin header do Vercel gắn, không tin phần đầu `x-forwarded-for` | `getClientIpAddress` trong `lib/attendance/anti-cheat-checks.ts` |
+| Giả địa chỉ IP bằng header | Chỉ đọc header IP khi chạy trên Vercel | `getClientIpAddress` trong `lib/attendance/anti-cheat-checks.ts` |
 | Tự ghi điểm danh qua API Supabase | RLS không có policy ghi; chỉ API (service role) ghi sau khi kiểm đủ | `supabase/migrations` |
 | Dò mã liên tục | Tối đa 10 lần quét mỗi phút | `lib/attendance/rate-limit.ts` |
 
 Kết quả quét: **Có mặt**, **Nghi vấn** (giảng viên duyệt) hoặc **Từ chối**. Mọi lần quét ghi vào `scan_logs`.
+
+## Tạo và chiếu mã điểm danh
+
+1. Đăng nhập tài khoản giảng viên đã được phân công lớp hoặc tài khoản quản trị.
+2. Vào **Giảng dạy → Tạo buổi điểm danh**, chọn lớp, phòng và giờ đóng.
+3. Bấm **Tạo và mở mã QR** để hiển thị mã ngay trên bảng theo dõi. Bấm **Chiếu mã QR** để mở màn chiếu riêng.
+4. Nếu muốn lưu trước, chọn **Lưu buổi nháp** rồi mở thủ công khi bắt đầu.
+5. Sinh viên gắn thiết bị tại **Thông tin cá nhân → Thiết bị điểm danh**, sau đó quét mã đang hiển thị.
+
+Khi bật kiểm tra mạng, quản trị cần điền dải IP công cộng của trường trong **Quản trị → Phòng học**. Phòng chưa có dải IP sẽ khiến lượt quét được đánh dấu nghi vấn.
+Khi chạy ngoài Vercel, ứng dụng không tin header IP từ máy khách. Lượt quét có kiểm tra mạng sẽ cần giảng viên xem lại. Trên Vercel, xem [tài liệu về request headers](https://vercel.com/docs/headers/request-headers).
 
 ## Các lớp bảo mật khác
 
@@ -80,7 +91,7 @@ Gói miễn phí: Vercel Hobby dùng cho dự án cá nhân không thương mạ
 ## Kiểm thử
 
 ```bash
-npm test        # 19 bài kiểm thử: mã QR, chống gian lận, lấy IP, mã hoá API key
+npm test        # kiểm thử tạo buổi, mã QR, chống gian lận, lấy IP, mã hoá API key
 npm run lint    # kiểm kiểu TypeScript
 npm run build   # build bản production
 ```

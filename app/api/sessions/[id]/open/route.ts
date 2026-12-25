@@ -4,7 +4,7 @@
  * Mục đích: giảng viên bấm "Mở điểm danh". Từ lúc này màn chiếu mới hiện mã QR.
  */
 import { loadClassSessionOfLecturer } from "@/lib/attendance/class-session-access";
-import { createErrorResponse, requireUserForApi } from "@/lib/auth/current-user";
+import { createErrorResponse, HttpError, requireUserForApi } from "@/lib/auth/current-user";
 
 const DEFAULT_OPEN_MINUTES = 15;
 
@@ -14,15 +14,20 @@ export async function POST(_request: Request, { params }: { params: Promise<{ id
     const { id: sessionId } = await params;
     const { adminDatabase, classSession } = await loadClassSessionOfLecturer(currentUser, sessionId);
 
+    if (classSession.status === "closed") throw new HttpError(409, "Buổi đã đóng, hãy tạo buổi mới");
     const now = new Date();
     const changes: Record<string, unknown> = { status: "open" };
     // Mở sớm hơn giờ hẹn thì lấy giờ hiện tại làm giờ mở
     if (new Date(classSession.opens_at) > now) changes.opens_at = now.toISOString();
     // Giờ đóng đã qua thì cho mở thêm 15 phút
     if (new Date(classSession.closes_at) <= now) changes.closes_at = new Date(now.getTime() + DEFAULT_OPEN_MINUTES * 60_000).toISOString();
+    else if (classSession.status === "open") {
+      changes.closes_at = new Date(new Date(classSession.closes_at).getTime() + DEFAULT_OPEN_MINUTES * 60_000).toISOString();
+    }
 
-    const { error } = await adminDatabase.from("class_sessions").update(changes).eq("id", sessionId);
+    const { data: updated, error } = await adminDatabase.from("class_sessions").update(changes).eq("id", sessionId).in("status", ["draft", "open"]).select("id").maybeSingle();
     if (error) throw error;
+    if (!updated) throw new HttpError(409, "Buổi đã đóng");
 
     return Response.json({ ok: true });
   } catch (error) {

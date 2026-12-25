@@ -23,22 +23,18 @@ import { createAdminSupabaseClient } from "@/lib/supabase/admin-client";
 const MAX_SCANS_PER_MINUTE = 10;
 
 export async function POST(request: Request) {
-  const adminDatabase = createAdminSupabaseClient();
-  const ipAddress = getClientIpAddress(request.headers);
-  let studentId: string | null = null;
-  let sessionId: string | null = null;
-
-  /** Từ chối lượt quét: ghi nhật ký rồi trả lời trình duyệt. */
-  async function rejectScan(reason: string, httpStatus = 400) {
-    if (studentId) {
-      await adminDatabase.from("scan_logs").insert({ session_id: sessionId, user_id: studentId, result: "rejected", reason, ip: ipAddress });
-    }
-    return Response.json({ result: "rejected", message: reason }, { status: httpStatus });
-  }
-
   try {
     const currentUser = await requireUserForApi(["student"]);
-    studentId = currentUser.id;
+    const adminDatabase = createAdminSupabaseClient();
+    const ipAddress = getClientIpAddress(request.headers);
+    let sessionId: string | null = null;
+
+    /** Từ chối lượt quét: ghi nhật ký rồi trả lời trình duyệt. */
+    async function rejectScan(reason: string, httpStatus = 400) {
+      await adminDatabase.from("scan_logs").insert({ session_id: sessionId, user_id: currentUser.id, result: "rejected", reason, ip: ipAddress });
+      return Response.json({ result: "rejected", message: reason }, { status: httpStatus });
+    }
+
     const scanData = scanRequestSchema.parse(await request.json());
 
     // ----- Bước 1: giới hạn tần suất -----

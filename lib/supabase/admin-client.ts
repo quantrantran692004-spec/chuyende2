@@ -8,10 +8,13 @@
  * - Khoá SUPABASE_SERVICE_ROLE_KEY chỉ đặt trong biến môi trường của Vercel.
  */
 import { createClient } from "@supabase/supabase-js";
+import { HttpError } from "@/lib/auth/current-user";
 import { getSupabaseSecretKey, SUPABASE_URL } from "./environment";
 
 export function createAdminSupabaseClient() {
-  return createClient(SUPABASE_URL, getSupabaseSecretKey(), {
+  const secretKey = getSupabaseSecretKey();
+  if (!SUPABASE_URL || !secretKey) throw new HttpError(503, "Máy chủ chưa cấu hình khóa Supabase quản trị");
+  return createClient(SUPABASE_URL, secretKey, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
 }

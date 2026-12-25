@@ -15,7 +15,7 @@ export default async function NewSessionPage({ searchParams }: { searchParams: P
 
   let courseQuery = supabase.from("courses").select("id, code, room_id, subjects(name)").order("code");
   if (currentUser.role === "lecturer") courseQuery = courseQuery.eq("lecturer_id", currentUser.id);
-  const [{ data: courses }, { data: rooms }] = await Promise.all([courseQuery, supabase.from("rooms").select("id, name").order("name")]);
+  const [{ data: courses }, { data: rooms }] = await Promise.all([courseQuery, supabase.from("rooms").select("id, name, allowed_ip_cidrs").order("name")]);
 
   const courseOptions = (courses ?? []).map((course: any) => ({
     id: course.id,
@@ -27,7 +27,7 @@ export default async function NewSessionPage({ searchParams }: { searchParams: P
     <>
       <PageTitle title="Tạo buổi điểm danh" breadcrumb="Giảng dạy" />
       <Card className="max-w-2xl">
-        <NewSessionForm courseOptions={courseOptions} rooms={rooms ?? []} preselectedCourseId={preselectedCourseId} />
+        <NewSessionForm courseOptions={courseOptions} rooms={(rooms ?? []).map((room) => ({ id: room.id, name: room.name, hasNetwork: !!room.allowed_ip_cidrs?.length }))} preselectedCourseId={preselectedCourseId} />
       </Card>
     </>
   );

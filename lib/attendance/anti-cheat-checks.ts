@@ -112,6 +112,10 @@ export function checkLocationAndNetwork(classroom: ClassroomLocation | null, sca
   const hasGps = scan.latitude != null && scan.longitude != null;
   let distanceFromClassroom = 0;
 
+  // Thiếu cấu hình không được tính là đã vượt qua kiểm tra.
+  if (!classroom && (scan.shouldCheckGps || scan.shouldCheckNetwork)) reasons.push("Buổi chưa được cấu hình phòng học");
+  if (classroom && scan.shouldCheckNetwork && !classroom.allowed_ip_cidrs.length) reasons.push("Phòng chưa cấu hình dải IP cho phép");
+
   // ----- Kiểm tra vị trí GPS -----
   if (isGpsChecked) {
     if (!hasGps) {
@@ -126,7 +130,7 @@ export function checkLocationAndNetwork(classroom: ClassroomLocation | null, sca
       }
 
       const accuracy = scan.gpsAccuracyMeters;
-      if (accuracy != null && (accuracy > POOR_GPS_ACCURACY_METERS || accuracy === 0)) {
+      if (accuracy == null || accuracy > POOR_GPS_ACCURACY_METERS || accuracy === 0) {
         reasons.push("Độ chính xác GPS bất thường");
       }
     }
@@ -150,20 +154,10 @@ export function checkLocationAndNetwork(classroom: ClassroomLocation | null, sca
 }
 
 /**
- * Lấy địa chỉ IP thật của người gửi request.
- *
- * Lưu ý bảo mật: header "x-forwarded-for" do trình duyệt tự gửi được, nên phần ĐẦU của nó
- * có thể bị làm giả. Vì vậy ưu tiên header do Vercel tự gắn (người dùng không sửa được),
- * nếu không có thì lấy phần CUỐI của x-forwarded-for (do máy chủ trung gian gần nhất ghi).
+ * Lấy IP từ header do Vercel cung cấp. Ngoài Vercel, client có thể tự gửi các header này.
  */
-export function getClientIpAddress(headers: Headers): string | null {
-  const vercelIp = headers.get("x-vercel-forwarded-for") ?? headers.get("x-real-ip");
-  if (vercelIp) return vercelIp.split(",")[0].trim();
-
-  const forwardedFor = headers.get("x-forwarded-for");
-  if (forwardedFor) {
-    const addresses = forwardedFor.split(",").map((address) => address.trim()).filter(Boolean);
-    return addresses[addresses.length - 1] ?? null;
-  }
-  return null;
+export function getClientIpAddress(headers: Headers, isVercel = process.env.VERCEL === "1"): string | null {
+  if (!isVercel) return null;
+  const forwardedFor = headers.get("x-vercel-forwarded-for") ?? headers.get("x-forwarded-for");
+  return forwardedFor?.split(",")[0].trim() || null;
 }

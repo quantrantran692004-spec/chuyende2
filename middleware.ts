@@ -15,6 +15,18 @@ type CookieToSet = { name: string; value: string; options: CookieOptions };
 const PUBLIC_PATH_PREFIXES = ["/dang-nhap", "/api", "/_next"];
 
 export async function middleware(request: NextRequest) {
+  if (!SUPABASE_URL || !SUPABASE_PUBLIC_KEY) {
+    if (request.nextUrl.pathname === "/cau-hinh") return NextResponse.next();
+    if (request.nextUrl.pathname.startsWith("/api/")) {
+      return NextResponse.json({ message: "Chưa cấu hình kết nối Supabase" }, { status: 503 });
+    }
+    return NextResponse.redirect(new URL("/cau-hinh", request.url));
+  }
+
+  if (request.nextUrl.pathname === "/cau-hinh") {
+    return NextResponse.redirect(new URL("/", request.url));
+  }
+
   let response = NextResponse.next({ request });
 
   const supabase = createServerClient(SUPABASE_URL, SUPABASE_PUBLIC_KEY, {

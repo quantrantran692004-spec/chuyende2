@@ -15,6 +15,7 @@ import { StatusBadge } from "@/components/common/PageParts";
 import { formatTime } from "@/lib/common/format-display";
 import { ATTENDANCE_STATUS_NAMES, CLASS_SESSION_STATUS_NAMES } from "@/lib/common/labels";
 import { createBrowserSupabaseClient } from "@/lib/supabase/browser-client";
+import { SessionQrPreview } from "./SessionQrPreview";
 
 type AttendanceRecord = { id: string; student_id: string; status: string; reasons: string[]; scanned_at: string | null; edit_note: string | null };
 type Student = { id: string; full_name: string; student_code: string };
@@ -75,10 +76,15 @@ export function LiveAttendanceBoard({ classSession, students }: { classSession: 
   async function changeSessionState(action: "open" | "close") {
     if (action === "close" && !confirm("Đóng điểm danh? Sinh viên chưa quét sẽ bị ghi Vắng.")) return;
     setIsBusy(true);
-    const response = await fetch(`/api/sessions/${classSession.id}/${action}`, { method: "POST" });
-    setIsBusy(false);
-    if (!response.ok) alert((await response.json().catch(() => ({}))).message ?? "Lỗi");
-    router.refresh();
+    try {
+      const response = await fetch(`/api/sessions/${classSession.id}/${action}`, { method: "POST" });
+      if (!response.ok) alert((await response.json().catch(() => ({}))).message ?? "Lỗi");
+      else router.refresh();
+    } catch {
+      alert("Không kết nối được máy chủ. Vui lòng thử lại.");
+    } finally {
+      setIsBusy(false);
+    }
   }
 
   /** Sửa tay trạng thái điểm danh của một sinh viên. */
@@ -111,7 +117,7 @@ export function LiveAttendanceBoard({ classSession, students }: { classSession: 
         <div className="ml-auto flex flex-wrap gap-2">
           {!isClosed ? (
             <button className="btn-primary" disabled={isBusy} onClick={() => changeSessionState("open")}>
-              {isOpen ? "Mở lại / gia hạn" : "Mở điểm danh"}
+              {isOpen ? "Gia hạn 15 phút" : "Mở điểm danh"}
             </button>
           ) : null}
           {isOpen ? (
@@ -126,6 +132,8 @@ export function LiveAttendanceBoard({ classSession, students }: { classSession: 
           ) : null}
         </div>
       </div>
+
+      {isOpen ? <SessionQrPreview sessionId={classSession.id} /> : null}
 
       {/* Ô thống kê, bấm để lọc bảng */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">

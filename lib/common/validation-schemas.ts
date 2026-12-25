@@ -34,6 +34,7 @@ export const createClassSessionSchema = z.object({
   rotateSeconds: z.number().int().min(5).max(60).default(10),
   checkGps: z.boolean().default(true),
   checkNetwork: z.boolean().default(true),
+  openImmediately: z.boolean().default(false),
 });
 
 /** Giảng viên sửa tay trạng thái điểm danh (bắt buộc ghi lý do). */
