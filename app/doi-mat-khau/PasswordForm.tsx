@@ -1,9 +1,11 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { LogoutButton } from "@/components/layout/LogoutButton";
 
 export function PasswordForm() {
+  const router = useRouter();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   async function submit(e: React.FormEvent<HTMLFormElement>) {
@@ -17,7 +19,7 @@ export function PasswordForm() {
       const response = await fetch("/api/password", {
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ password }),
       });
-      if (response.ok) window.location.replace("/trang-chu");
+      if (response.ok) router.replace("/trang-chu");
       else setError((await response.json()).message);
     } catch { setError("Mất kết nối. Vui lòng thử lại."); }
     finally { setBusy(false); }

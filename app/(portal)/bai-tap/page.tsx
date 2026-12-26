@@ -1,3 +1,4 @@
+import Form from "next/form";
 import Link from "next/link";
 import { Card, EmptyMessage, PageTitle, StatusBadge } from "@/components/common/PageParts";
 import { SchoolForm } from "@/components/common/SchoolForm";
@@ -28,13 +29,13 @@ export default async function Assignments({searchParams}:{searchParams:Promise<{
     <PageTitle title="Bài tập" breadcrumb="Lớp học" />
     <div className={student ? "" : "grid items-start gap-6 lg:grid-cols-5"}>
       <Card title="Bài theo lớp" className="lg:col-span-3">
-        <form className="flex items-center gap-2 mb-4">
+        <Form action="" className="flex items-center gap-2 mb-4">
           <select name="course" aria-label="Lọc theo lớp" className="input min-w-0" defaultValue={selected?.id}>
             <option value="">Tất cả lớp</option>
             {courses.map(c => <option key={c.id} value={c.id}>{c.code} / {c.subjects?.name} / {c.semester}</option>)}
           </select>
           <button type="submit" className="btn-outline">Lọc</button>
-        </form>
+        </Form>
         {!ordered.length && <EmptyMessage>Chưa có bài tập trong các lớp đã chọn.</EmptyMessage>}
         {ordered.map(t => {
           const c = courses.find(c => c.id === t.course_id);

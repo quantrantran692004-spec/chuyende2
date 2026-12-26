@@ -1,3 +1,4 @@
+import Form from "next/form";
 import {createAdminSupabaseClient} from "@/lib/supabase/admin-client";
 /**
  * File: app/(portal)/giang-vien/lop/page.tsx
@@ -37,7 +38,7 @@ export default async function CourseListPage({searchParams}:{searchParams:Promis
 </div>
         }
       />
-      <form className="flex flex-wrap gap-3 mb-4"><select className="input max-w-48" name="archive" aria-label="Trạng thái" defaultValue={archive}><option value="0">Đang hoạt động</option><option value="1">Đã lưu trữ</option></select><input className="input max-w-sm" placeholder="Tìm mã lớp học phần" name="q" defaultValue={q}/><button className="btn-outline">Tìm lớp</button></form>
+      <Form action="" className="flex flex-wrap gap-3 mb-4"><select className="input max-w-48" name="archive" aria-label="Trạng thái" defaultValue={archive}><option value="0">Đang hoạt động</option><option value="1">Đã lưu trữ</option></select><input className="input max-w-sm" placeholder="Tìm mã lớp học phần" name="q" defaultValue={q}/><button className="btn-outline">Tìm lớp</button></Form>
       <p className="text-sm mb-5">Chọn lớp để tạo mã QR, duyệt yêu cầu vào lớp hoặc mở sổ điểm danh.</p>
       {courses?.length ? (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">

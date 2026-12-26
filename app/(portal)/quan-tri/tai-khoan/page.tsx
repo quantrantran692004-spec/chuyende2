@@ -1,3 +1,4 @@
+import Form from "next/form";
 import { ProfilePhoto } from "@/components/common/ProfilePhoto";
 import Link from "next/link";
 import { Card, EmptyMessage, PageTitle } from "@/components/common/PageParts";
@@ -24,13 +25,13 @@ export default async function Accounts({searchParams}:{searchParams:Promise<{q?:
       <details className="card p-3"><summary className="text-link cursor-pointer">Tạo sinh viên chưa có lớp</summary>
       <SchoolForm action="newStudent" label="Tạo tài khoản sinh viên"><AccountFields student/></SchoolForm></details></div>
     <Card title={term ? "Kết quả tìm kiếm" : "Chọn tài khoản để chỉnh sửa"} headerRight={<Link className="text-link" href="/giang-vien/lop">Thêm sinh viên theo lớp</Link>}>
-      <form className="mb-4 flex flex-wrap items-center gap-2">
+      <Form action="" className="mb-4 flex flex-wrap items-center gap-2">
         <select className="input max-w-48 w-auto" aria-label="Vai trò" name="role" defaultValue={role}><option value="">Tất cả</option><option value="lecturer">Giảng viên</option><option value="student">Sinh viên</option></select>
         <select name="by" defaultValue={by} className="input max-w-48" aria-label="Tìm theo"><option value="">Email hoặc mã ĐTC</option><option value="name">Họ tên</option><option value="class">Lớp hành chính</option></select>
         <input className="input max-w-sm" type="search" aria-label="Email hoặc mã sinh viên" name="q" defaultValue={term} placeholder="Nhập nội dung cần tìm" />
         <button type="submit" className="btn-primary">Tìm kiếm</button>
         {term && <Link className="text-link" href="/quan-tri/tai-khoan">Xóa bộ lọc</Link>}
-      </form>
+      </Form>
       {!data.length && <EmptyMessage>Không có tài khoản phù hợp.</EmptyMessage>}
       {data.slice(0,25).map(profile => <details key={profile.id} className="border-t py-4">
         <summary className="cursor-pointer text-sm">

@@ -1,3 +1,4 @@
+import Form from "next/form";
 import {Remove} from "@/components/common/Remove";
 import {SchoolForm} from "@/components/common/SchoolForm";
 import {createAdminSupabaseClient} from "@/lib/supabase/admin-client";
@@ -105,13 +106,13 @@ export default async function CourseDetailPage({ params, searchParams }: { param
         <SchoolForm action="manageClass" secondary label={course.archived?"Khôi phục lớp":"Lưu trữ lớp"}><input type="hidden" name="courseId" value={courseId}/><input type="hidden" name="state" value={course.archived?"restore":"archive"}/></SchoolForm>
         <SchoolForm action="manageClass" secondary label="Xóa lớp trống"><input type="hidden" name="courseId" value={courseId}/><input type="hidden" name="state" value="delete"/></SchoolForm>
         </div></details>}
-      <form className="flex flex-wrap items-center gap-3 mb-4">
+      <Form action="" className="flex flex-wrap items-center gap-3 mb-4">
         <input name="q" type="search" className="input max-w-xs" defaultValue={q} placeholder="Tìm tên, mã ĐTC, lớp, email"/>
         <button className="btn-outline">Tìm sinh viên</button>
         {q&&<Link className="text-link" href={"/giang-vien/lop/"+courseId}>Xóa lọc</Link>}
         <span className="text-sm">{filtered.length} sinh viên · Trang {page}/{Math.max(1,Math.ceil(filtered.length/30))}</span>
         {page>1&&<Link href={path(page-1)} className="text-link">Trước</Link>}{page*30<filtered.length&&<Link href={path(page+1)} className="text-link">Tiếp</Link>}
-      </form>
+      </Form>
       <details className="card mb-5 p-4" open={closed.length>0}>
         <summary className="cursor-pointer font-semibold text-ictu">Sổ điểm danh cả kỳ · {closed.length} buổi đã chốt</summary>
         <p className="my-3 text-sm">✓ Có mặt · V Vắng · P Có phép · ? Chờ duyệt · — Chưa thuộc lớp. Chọn ngày để sửa kết quả.</p>

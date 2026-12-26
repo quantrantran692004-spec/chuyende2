@@ -1,10 +1,4 @@
-/**
- * File: middleware.ts
- * Mục đích: chạy TRƯỚC mỗi request tới trang web.
- *   1. Làm mới phiên đăng nhập Supabase (gia hạn cookie).
- *   2. Chưa đăng nhập mà vào trang cần đăng nhập -> chuyển về /dang-nhap.
- * Các API (/api/...) tự kiểm tra đăng nhập bên trong nên không chặn ở đây.
- */
+// Mỗi lần mở tài liệu mới cần đăng nhập lại. Điều hướng Next.js vẫn xác thực bằng Supabase.
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { SUPABASE_PUBLIC_KEY, SUPABASE_URL } from "@/lib/supabase/environment";
@@ -51,12 +45,20 @@ export async function middleware(request: NextRequest) {
     },
   });
 
-  const { data: authData } = await supabase.auth.getUser();
-
   const path = request.nextUrl.pathname;
   const isPublicPath = PUBLIC_PATH_PREFIXES.some((prefix) => path.startsWith(prefix));
 
-  if (!authData.user && !isPublicPath) {
+  const documentLoad = request.method === "GET" &&
+    (request.headers.get("sec-fetch-dest") === "document" ||
+      (request.headers.get("rsc") !== "1" && request.headers.get("accept")?.includes("text/html")));
+  // Vé chuyển trang chỉ tránh kết thúc phiên khi mở màn chiếu hoặc vừa khôi phục.
+  // Vẫn phải xác thực và kiểm tra quyền như mọi trang khác.
+  const handoff = documentLoad && (
+    (path === "/doi-mat-khau" && request.cookies.get("ictu-recovery")?.value === "1") ||
+    (path.startsWith("/chieu/") && request.cookies.get("ictu-projector")?.value === path.slice(7))
+  );
+
+  function loginRedirect() {
     const loginUrl = request.nextUrl.clone();
     loginUrl.pathname = "/dang-nhap";
     loginUrl.search = "";
@@ -64,6 +66,29 @@ export async function middleware(request: NextRequest) {
     return NextResponse.redirect(loginUrl);
   }
 
+  if (documentLoad && !handoff && (!isPublicPath || path === "/dang-nhap")) {
+    const result = isPublicPath ? NextResponse.next() : loginRedirect();
+    result.headers.set("Cache-Control","private, no-store");
+    const key = "sb-" + new URL(SUPABASE_URL).hostname.split(".")[0] + "-auth-token";
+    const session = request.cookies.getAll().filter(({name}) => name === key || name.startsWith(key + "."));
+    if (session.length) {
+      try {
+        await supabase.auth.signOut({scope:"local"});
+      } catch {
+        // Vẫn xóa cookie của trình duyệt nếu máy chủ xác thực không phản hồi.
+      }
+      for (const {name} of session) result.cookies.delete(name);
+    }
+    return result;
+  }
+
+  const { data: authData } = await supabase.auth.getUser();
+  if (!authData.user && !isPublicPath) return loginRedirect();
+  if (handoff) {
+    const name = path === "/doi-mat-khau" ? "ictu-recovery" : "ictu-projector";
+    response.cookies.set(name, "", {path, maxAge:0});
+  }
+  if (!isPublicPath) response.headers.set("Cache-Control","private, no-store");
   return response;
 }
 
