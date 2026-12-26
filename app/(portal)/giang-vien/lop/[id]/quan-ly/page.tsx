@@ -22,7 +22,7 @@ export default async function CourseSetup({params}: {params: Promise<{id:string}
   if (rooms.error || schedules.error || exams.error) throw new Error("Lỗi tải lịch");
   const courseField = <input name="courseId" value={id} type="hidden" />;
   return <>
-    <PageTitle title={`Quản lý lớp ${course.code}`} breadcrumb={course.semester} actions={<div className="flex gap-2 flex-wrap"><Link href={`/giang-vien/buoi/moi?course=${id}`} className="btn-primary">Tạo buổi QR</Link><Link className="btn-outline" href={`/giang-vien/lop/${id}`}>Danh sách lớp</Link></div>}/>
+    <PageTitle title={`Quản lý lớp ${course.code} · ${course.semester}`} course={{id,code:course.code}} actions={<div className="flex gap-2 flex-wrap"><Link href={`/giang-vien/buoi/moi?course=${id}`} className="btn-primary">Tạo buổi QR</Link><Link className="btn-outline" href={`/giang-vien/lop/${id}`}>Danh sách lớp</Link></div>}/>
     <div className="grid items-start gap-5 lg:grid-cols-2">
       <div className="space-y-5 min-w-0">
         <Card title="Nhập danh sách từ Excel"><ImportList courseId={id} owner={user.id}/></Card>

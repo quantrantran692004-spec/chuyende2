@@ -21,7 +21,7 @@ export default async function DevicePage() {
 
   return (
     <>
-      <PageTitle title="Thiết bị điểm danh" breadcrumb="Thông tin cá nhân" />
+      <PageTitle title="Thiết bị điểm danh" />
       <div className="grid gap-6 md:grid-cols-2">
         <Card title="Vì sao phải gắn thiết bị?">
           <ul className="list-disc space-y-1 pl-5 text-sm text-slate-600">

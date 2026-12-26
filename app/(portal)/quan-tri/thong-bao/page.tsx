@@ -22,7 +22,7 @@ export default async function AdminNotificationPage() {
 
   return (
     <>
-      <PageTitle title="Gửi thông báo" breadcrumb="Quản trị" />
+      <PageTitle title="Gửi thông báo" />
       <div className="grid gap-6 lg:grid-cols-2">
         <Card title="Thông báo mới">
           <NotificationForm />

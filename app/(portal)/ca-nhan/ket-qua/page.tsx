@@ -50,7 +50,7 @@ export default async function StudyResultPage() {
 
   return (
     <>
-      <PageTitle title="Kết quả học tập" breadcrumb="Thông tin cá nhân" />
+      <PageTitle title="Kết quả học tập" />
       <div className="mb-6 grid gap-3 sm:grid-cols-3">
         {summaryBoxes.map((box) => (
           <div key={box.label} className="card p-4">

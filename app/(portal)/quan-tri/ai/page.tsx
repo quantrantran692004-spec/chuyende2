@@ -12,7 +12,7 @@ export default async function AiSettingsPage() {
 
   return (
     <>
-      <PageTitle title="Cấu hình trợ lý AI" breadcrumb="Quản trị" />
+      <PageTitle title="Cấu hình trợ lý AI" />
       <div className="grid gap-6 lg:grid-cols-3">
         <Card title="Nhà cung cấp và API key" className="lg:col-span-2">
           <AiSettingsForm />

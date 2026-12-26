@@ -17,7 +17,7 @@ export default async function RoomListPage() {
 
   return (
     <>
-      <PageTitle title="Phòng học" breadcrumb="Quản trị" />
+      <PageTitle title="Phòng học" />
       <div className="grid gap-6 lg:grid-cols-3">
         <Card title="Thêm phòng">
           <RoomForm />

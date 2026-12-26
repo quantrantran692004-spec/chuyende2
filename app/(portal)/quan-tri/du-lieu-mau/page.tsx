@@ -13,7 +13,7 @@ export default async function DemoDataPage() {
 
   return (
     <>
-      <PageTitle title="Tạo dữ liệu mẫu" breadcrumb="Quản trị" />
+      <PageTitle title="Tạo dữ liệu mẫu" />
       <div className="grid gap-6 lg:grid-cols-3">
         <Card title="Tạo dữ liệu mẫu" className="lg:col-span-2">
           <DemoDataForm />

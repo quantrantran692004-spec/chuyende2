@@ -37,7 +37,6 @@ export default async function CourseListPage({searchParams}:{searchParams:Promis
     <>
       <PageTitle
         title={currentUser.role === "admin" ? "Tất cả lớp học phần" : "Lớp đang dạy"}
-        breadcrumb={administrator?"Quản trị":"Giảng dạy"}
         actions={
           <div className="flex flex-wrap gap-2">
           {currentUser.role === "lecturer" && <Link href="/giang-vien/lop/moi" className="btn-primary">Tạo lớp nhanh</Link>}

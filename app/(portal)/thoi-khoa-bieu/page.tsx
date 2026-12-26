@@ -18,7 +18,7 @@ export default async function Timetable({searchParams}:{searchParams:Promise<{se
   if (error) throw error;
   const today = getVietnameseWeekday();
   return <>
-    <PageTitle title="Thời khóa biểu" breadcrumb="Lịch học" actions={
+    <PageTitle title="Thời khóa biểu" actions={
       user.role !== "student" ? <Link className="btn-outline" href="/giang-vien/lop">Quản lý lịch theo lớp</Link> : <Link className="btn-outline" href="/ca-nhan/lich-thi">Xem lịch thi</Link>
     }/>
     <div className="flex flex-wrap gap-2 mb-5">

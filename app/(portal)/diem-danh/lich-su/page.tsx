@@ -56,7 +56,7 @@ export default async function AttendanceHistoryPage() {
 
   return (
     <>
-      <PageTitle title="Lịch sử chuyên cần" breadcrumb="Điểm danh" />
+      <PageTitle title="Lịch sử chuyên cần" />
 
       {/* Thẻ tổng hợp từng học phần */}
       <div className="mb-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">

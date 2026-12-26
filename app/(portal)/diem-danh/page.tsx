@@ -38,7 +38,6 @@ export default async function AttendanceHomePage() {
       <SessionRefresh />
       <PageTitle
         title="Điểm danh"
-        breadcrumb="Điểm danh"
         actions={
           <Link href={myDevice ? "/diem-danh/quet" : "/ca-nhan/thiet-bi"} className="btn-primary">
             {myDevice ? "Quét mã QR" : "Gắn thiết bị"}

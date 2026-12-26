@@ -25,7 +25,7 @@ export default async function TaskDetail({params}:{params:Promise<{id:string}>})
   const mine = answersByStudent.get(user.id);
   const closed = Date.parse(task.due_at) <= Date.now();
   return <>
-    <PageTitle title={task.title} breadcrumb={task.courses.code} actions={<Link href={`/bai-tap?course=${task.course_id}`} className="btn-outline">Bài tập của lớp</Link>} />
+    <PageTitle title={task.title} course={{id:task.course_id,code:task.courses.code}} actions={<Link href={`/bai-tap?course=${task.course_id}`} className="btn-outline">Bài tập của lớp</Link>} />
     <div className="grid items-start gap-5 md:grid-cols-2">
       <Card title={task.courses.subjects?.name}>
         <p className="text-sm font-medium text-ictu-dark">{closed ? "Đã hết hạn" : "Hạn nộp"} {formatDateTime(task.due_at)}</p>

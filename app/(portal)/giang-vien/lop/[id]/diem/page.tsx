@@ -39,7 +39,7 @@ export default async function GradeEntryPage({ params }: { params: Promise<{ id:
 
   return (
     <>
-      <PageTitle title={`Nhập điểm · ${course.code}`} breadcrumb="Giảng dạy / Lớp" />
+      <PageTitle title={`Nhập điểm · ${course.code}`} course={{id:courseId,code:course.code}} />
       <Card title={(course as any).subjects?.name}>
         <GradeEditor courseId={courseId} initialRows={gradeRows} />
       </Card>

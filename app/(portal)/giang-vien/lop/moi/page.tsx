@@ -9,7 +9,7 @@ export default async function QuickClass() {
   const {data,error} = await db.from("rooms").select("id,name").order("name");
   if (error) throw error;
   return <>
-    <PageTitle title="Tạo lớp nhanh" breadcrumb="Lớp học" />
+    <PageTitle title="Tạo lớp nhanh" />
     <Card className="max-w-2xl" title="Thông tin lớp">
       <p className="mb-5 text-sm">Bạn sẽ phụ trách lớp này. Sau khi tạo, hãy thêm sinh viên rồi mở buổi QR. Người ngoài danh sách không được điểm danh.</p>
       <SchoolForm action="quick" label="Tạo lớp và thêm sinh viên">

@@ -34,7 +34,7 @@ export default async function ClassSessionPage({ params }: { params: Promise<{ i
 
   return (
     <>
-      <PageTitle title={`${(classSession as any).courses?.subjects?.name} · ${classSession.title}`} breadcrumb="Giảng dạy / Buổi điểm danh" />
+      <PageTitle title={`${(classSession as any).courses?.subjects?.name} · ${classSession.title}`} course={{id:classSession.course_id,code:(classSession as any).courses.code}} />
       <LiveAttendanceBoard classSession={classSession as any} students={students} />
     </>
   );

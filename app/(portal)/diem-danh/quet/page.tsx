@@ -25,7 +25,7 @@ export default async function ScanPage({ searchParams }: ScanPageProps) {
 
   return (
     <>
-      <PageTitle title="Quét mã điểm danh" breadcrumb="Điểm danh" />
+      <PageTitle title="Quét mã điểm danh" />
       <QrScanner fromLink={hasCodeInAddress} />
     </>
   );

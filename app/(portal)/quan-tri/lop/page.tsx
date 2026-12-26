@@ -15,7 +15,7 @@ export default async function Setup() {
   ]);
   if (teachers.error || subjects.error || rooms.error) throw new Error("Không tải được dữ liệu lớp");
   return <>
-    <PageTitle breadcrumb="Quản trị" title="Thiết lập lớp học" actions={<Link href="/giang-vien/lop" className="btn-outline">Phân công vào lớp đã có</Link>} />
+    <PageTitle title="Thiết lập lớp học" actions={<Link href="/giang-vien/lop" className="btn-outline">Phân công vào lớp đã có</Link>} />
     <div className="grid gap-5 lg:grid-cols-2 items-start">
       <div id="giang-vien" className="space-y-5 min-w-0">
         <Card title="Cấp tài khoản giảng viên">

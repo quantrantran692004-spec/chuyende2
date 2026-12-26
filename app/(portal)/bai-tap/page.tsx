@@ -26,7 +26,7 @@ export default async function Assignments({searchParams}:{searchParams:Promise<{
     return left-right;
   });
   return <>
-    <PageTitle title="Bài tập" breadcrumb="Lớp học" />
+    <PageTitle title="Bài tập" course={selected && {id:selected.id,code:selected.code}} />
     <div className={student ? "" : "grid items-start gap-6 lg:grid-cols-5"}>
       <Card title="Bài theo lớp" className="lg:col-span-3">
         <Form action="" className="flex items-center gap-2 mb-4">

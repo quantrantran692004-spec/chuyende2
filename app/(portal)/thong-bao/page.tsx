@@ -28,7 +28,6 @@ export default async function NotificationListPage() {
     <>
       <PageTitle
         title="Thông báo"
-        breadcrumb="Thông báo"
         actions={unreadNotificationIds.length ? <MarkAllReadButton notificationIds={unreadNotificationIds} /> : null}
       />
       <Card>

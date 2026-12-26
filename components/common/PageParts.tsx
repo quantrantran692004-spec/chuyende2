@@ -6,25 +6,19 @@
  *   - StatusBadge:  nhãn màu cho trạng thái (Có mặt, Vắng, Đang mở...)
  *   - EmptyMessage: dòng chữ khi danh sách trống
  */
-import Link from "next/link";
+import { PortalTrail } from "@/components/layout/PortalTrail";
+import type { CourseContext } from "@/lib/common/portal-navigation";
 
-type PageTitleProps = { title: string; breadcrumb?: string; actions?: React.ReactNode };
+type PageTitleProps = { title:string; course?:CourseContext; actions?:React.ReactNode };
 
-export function PageTitle({ title, breadcrumb, actions }: PageTitleProps) {
-  return (
-    <div className="page-heading mb-6 flex flex-wrap items-end justify-between gap-3">
-      <div>
-        <div className="text-xs text-slate-500">
-          <Link href="/trang-chu" className="hover:text-ictu">
-            Trang chủ
-          </Link>
-          {breadcrumb ? <> / {breadcrumb}</> : null}
-        </div>
-        <h1 className="mt-1 text-2xl font-bold text-ictu-dark">{title}</h1>
-      </div>
+export function PageTitle({title,course,actions}:PageTitleProps) {
+  return <>
+    <PortalTrail course={course}/>
+    <div className="page-heading mb-6 flex flex-wrap items-center justify-between gap-3">
+      <h1 className="text-2xl font-bold text-ictu-dark">{title}</h1>
       {actions}
     </div>
-  );
+  </>;
 }
 
 type CardProps = { title?: string; headerRight?: React.ReactNode; children: React.ReactNode; className?: string };

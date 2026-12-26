@@ -72,8 +72,7 @@ export default async function CourseDetailPage({ params, searchParams }: { param
   return (
     <>
       <PageTitle
-        title={`${(course as any).subjects?.name} · ${course.code} · ${course.semester}`}
-        breadcrumb="Lớp học"
+        title={`${(course as any).subjects?.name} · ${course.code} · ${course.semester}`} course={{id:courseId,code:course.code}}
         actions={
           <div className="flex flex-wrap gap-2">
             {!course.archived&&<><Link href={live?"/giang-vien/buoi/"+live.id:students.length?"/giang-vien/buoi/moi?course="+courseId:"/giang-vien/lop/"+courseId+"/quan-ly"} className="btn-primary">

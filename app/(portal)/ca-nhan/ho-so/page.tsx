@@ -28,7 +28,7 @@ export default async function ProfilePage() {
 
   return (
     <>
-      <PageTitle title="Hồ sơ cá nhân" breadcrumb="Thông tin cá nhân" />
+      <PageTitle title="Hồ sơ cá nhân" />
       <Card title="Thông tin chung">
         <ProfilePhoto id={currentUser.id} photo={photo?.photo} editable />
         <dl className="grid gap-x-8 gap-y-3 sm:grid-cols-2">

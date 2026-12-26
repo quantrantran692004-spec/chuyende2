@@ -21,7 +21,7 @@ export default async function Accounts({searchParams}:{searchParams:Promise<{q?:
   const {data,error} = await query;
   if (error) throw error;
   return <>
-    <PageTitle title="Quản lý tài khoản" breadcrumb="Quản trị" actions={<Link href="/quan-tri/lop" className="btn-outline">Cấp tài khoản giảng viên</Link>} />
+    <PageTitle title="Quản lý tài khoản" actions={<Link href="/quan-tri/lop" className="btn-outline">Cấp tài khoản giảng viên</Link>} />
     <div className="flex gap-3 mb-5 flex-wrap"><Link href="/quan-tri/nhap" className="btn-primary">Nhập danh sách Excel</Link>
       <details className="card p-3"><summary className="text-link cursor-pointer">Tạo sinh viên chưa có lớp</summary>
       <SchoolForm action="newStudent" label="Tạo tài khoản sinh viên"><AccountFields student/></SchoolForm></details></div>

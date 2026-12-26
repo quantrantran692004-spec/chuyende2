@@ -40,7 +40,7 @@ export default async function AdminOverviewPage() {
 
   return (
     <>
-      <PageTitle title="Tổng quan quản trị" breadcrumb="Quản trị" />
+      <PageTitle title="Tổng quan quản trị" />
       <div className="grid gap-4 md:grid-cols-3 mb-6">
         {[
           ["/quan-tri/tai-khoan?role=lecturer","1. Giảng viên","Cấp tài khoản, chỉnh hồ sơ, cấp lại mật khẩu hoặc khôi phục."],

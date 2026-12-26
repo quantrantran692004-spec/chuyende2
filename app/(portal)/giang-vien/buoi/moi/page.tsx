@@ -27,7 +27,7 @@ export default async function NewSessionPage({ searchParams }: { searchParams: P
 
   return (
     <>
-      <PageTitle title="Tạo buổi điểm danh" breadcrumb="Giảng dạy" actions={<Link className="btn-outline" href={currentUser.role === "admin" ? "/quan-tri/lop" : "/giang-vien/lop/moi"}>Tạo lớp mới</Link>} />
+      <PageTitle title="Tạo buổi điểm danh" course={preselectedCourseId && courses?.[0] ? {id:courses[0].id,code:courses[0].code} : undefined} actions={<Link className="btn-outline" href={currentUser.role === "admin" ? "/quan-tri/lop" : "/giang-vien/lop/moi"}>Tạo lớp mới</Link>} />
       <Card className="max-w-2xl">
         <p className="mb-5 text-sm text-slate-600">Chọn lớp đã có sinh viên, kiểm tra phòng và số phút, sau đó chọn Tạo và mở mã QR. Nếu chưa có lớp, dùng Tạo lớp mới rồi thêm sinh viên.</p>
         <NewSessionForm courseOptions={courseOptions} rooms={(rooms ?? []).map((room) => ({ id: room.id, name: room.name, hasNetwork: !!room.allowed_ip_cidrs?.length }))} preselectedCourseId={preselectedCourseId} />

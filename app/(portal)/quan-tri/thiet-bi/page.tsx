@@ -20,7 +20,7 @@ export default async function DeviceListPage() {
 
   return (
     <>
-      <PageTitle title="Thiết bị sinh viên" breadcrumb="Quản trị" />
+      <PageTitle title="Thiết bị sinh viên" />
       <Card>
         <table className="table">
           <thead>

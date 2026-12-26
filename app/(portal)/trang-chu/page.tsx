@@ -1,3 +1,4 @@
+import { PortalTrail } from "@/components/layout/PortalTrail";
 import {redirect} from "next/navigation";
 import Link from "next/link";
 import { Card, EmptyMessage, StatusBadge } from "@/components/common/PageParts";
@@ -37,6 +38,7 @@ export default async function HomePage() {
   const work = tasks.data?.filter(t => !student || !t.submissions.length).slice(0,4);
   const needsDevice = student && !device.data;
   return <>
+    <PortalTrail />
     <SessionRefresh />
     <div className="day-heading">
       <div><h1>{WEEKDAY_NAMES[weekday]}, {formatDate(now)}</h1><p>{student ? "Lịch học và điểm danh" : "Lịch giảng dạy và điểm danh"}</p></div>

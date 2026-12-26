@@ -8,6 +8,7 @@
  */
 "use client";
 
+import Link from "next/link";
 import Image from "next/image";
 import { QRCodeSVG } from "qrcode.react";
 import { useSessionQr } from "@/lib/attendance/use-session-qr";
@@ -52,13 +53,16 @@ export function ProjectorScreen({ sessionId, sessionTitle, subjectName, courseCo
                 <div className="h-2 origin-left rounded-full bg-sky-300 transition-transform duration-1000 ease-linear" style={{ transform: `scaleX(${progressPercent / 100})` }} />
               </div>
             </div>
-            <p className="text-sky-100 px-4 text-center">Mở mục Điểm danh và quét trực tiếp mã trên màn chiếu.</p>
+            <p className="text-sky-100 px-4 text-center">Mở Điểm danh để quét mã hoặc tải ảnh QR từ laptop.</p>
           </>
         ) : (
           <div className="text-xl text-sky-100">{errorMessage ?? "Đang tải mã…"}</div>
         )}
       </div>
 
+      <div className="text-center mb-3">
+        <Link href={`/giang-vien/buoi/${sessionId}`} prefetch={false} className="btn-outline">← Về buổi điểm danh</Link>
+      </div>
       <div className="pb-3 text-center text-xs text-sky-200/70">Bản demo đồ án sinh viên, không phải hệ thống chính thức của trường.</div>
     </div>
   );

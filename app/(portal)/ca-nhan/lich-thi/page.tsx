@@ -21,7 +21,7 @@ export default async function ExamSchedulePage() {
   if (error) throw error;
   return (
     <>
-      <PageTitle title="Lịch thi" breadcrumb="Lịch học" />
+      <PageTitle title="Lịch thi" />
       <Card>
         {exams?.length ? (
           <table className="table">
