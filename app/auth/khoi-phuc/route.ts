@@ -6,11 +6,7 @@ export async function GET(request: Request) {
   if (code) {
     const supabase = await createServerSupabaseClient();
     const { error } = await supabase.auth.exchangeCodeForSession(code);
-    if (!error) {
-      const response = NextResponse.redirect(new URL("/doi-mat-khau", request.url));
-      response.cookies.set("ictu-recovery", "1", {path:"/doi-mat-khau", httpOnly:true, sameSite:"lax", maxAge:30});
-      return response;
-    }
+    if (!error) return NextResponse.redirect(new URL("/doi-mat-khau", request.url));
   }
   return NextResponse.redirect(new URL("/quen-mat-khau?invalid=1", request.url));
 }

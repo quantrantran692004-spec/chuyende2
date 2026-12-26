@@ -23,14 +23,15 @@ export default async function CourseDetailPage({ params, searchParams }: { param
   const { id: courseId } = await params;
   const supabase = await createServerSupabaseClient();
 
-  const { data: course } = await supabase.from("courses").select("id, code, semester, archived, capacity, lecturer_id, profiles(email), subjects(name)").eq("id", courseId).maybeSingle();
+  const { data: course, error: courseError } = await supabase.from("courses").select("id, code, semester, archived, capacity, lecturer_id, profiles!courses_lecturer_id_fkey(email,full_name), subjects(name)").eq("id", courseId).maybeSingle();
+  if(courseError) throw courseError;
   const canView = course && (currentUser.role === "admin" || course.lecturer_id === currentUser.id);
   if (!canView) notFound();
 
   const {q="",p}=await searchParams;
   const page=Math.max(1,parseInt(p||"1")||1);
   const path=(n:number)=>"?"+new URLSearchParams({q,p:String(n)});
-  const [{ data: classSessions,error:e1 }, { data: enrollments,error:e2 }, pending, marks] = await Promise.all([
+  const [{ data: classSessions,error:e1 }, { data: enrollments,error:e2 }, pending, marks, teachers] = await Promise.all([
     supabase.from("class_sessions").select("id, title, status, opens_at, closes_at").eq("course_id", courseId).order("opens_at", { ascending: false }),
     supabase.from("enrollments").select("profiles(id, full_name, student_code, class_name, email, must_change_password, date_of_birth)").eq("course_id", courseId),
     createAdminSupabaseClient().from("join_requests").select("student_id,profiles(full_name,student_code,class_name)").eq("course_id",courseId),
@@ -43,6 +44,7 @@ export default async function CourseDetailPage({ params, searchParams }: { param
         if(data.length<900)return records;
       }
     })(),
+    currentUser.role==="admin" ? supabase.from("profiles").select("email,full_name").eq("role","lecturer").eq("archived",false).order("full_name") : {data:[]},
   ]);
 
   if(e1||e2||pending.error)throw e1||e2||pending.error;
@@ -96,10 +98,13 @@ export default async function CourseDetailPage({ params, searchParams }: { param
           </SchoolForm>)}
         </div>)}
       </Card>}
-      {currentUser.role==="admin"&&<details className="card mb-4 p-4"><summary className="text-link cursor-pointer">Sửa lớp, phân công, lưu trữ hoặc xóa</summary>
+      {currentUser.role==="admin"&&<details className="card mb-4 p-4"><summary className="text-link cursor-pointer">Giảng viên: {(course as any).profiles?.full_name || "Chưa phân công"} · Sửa lớp và phân công</summary>
         <SchoolForm action="assign" label="Lưu phân công"><input type="hidden" name="courseId" value={courseId}/>
         <label>Mã lớp<input required className="input" name="code" defaultValue={course.code}/></label>
-        <label>Email giảng viên<input required className="input" name="email" type="email" defaultValue={(course as any).profiles?.email}/></label>
+        <label>Giảng viên phụ trách<select required className="input" name="email" defaultValue={(course as any).profiles?.email || ""}>
+          <option value="">Chọn giảng viên</option>
+          {teachers.data?.map(t=><option key={t.email} value={t.email}>{t.full_name} ({t.email})</option>)}
+        </select></label>
         <label>Sức chứa<input required className="input" name="capacity" type="number" max={300} min={students.length||1} defaultValue={course.capacity}/></label>
         </SchoolForm>
         <div className="mt-4 space-y-3">

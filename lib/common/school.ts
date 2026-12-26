@@ -23,6 +23,7 @@ export const schoolAction = z.discriminatedUnion("action", [
   z.object({action:z.literal("decision"),courseId:id,studentId:id,decision:z.enum(["accept","reject"])}),
   z.object({action:z.literal("staff"),profileId:id,name,phone:z.string().max(20),faculty:z.string().max(120)}),
   z.object({action:z.literal("archive"),profileId:id,state:z.enum(["yes","no"])}),
+  z.object({action:z.literal("assignLecturer"),courseId:id,lecturerId:id}),
   z.object({action:z.literal("assign"),courseId:id,email,code:name,capacity:z.coerce.number().int().min(1).max(300)}),
   z.object({action:z.literal("batchClass"),code:name,semester:name,email,name,credits:z.coerce.number().int().min(1).max(10)}),
   z.object({action:z.literal("roster"),code:name,semester:name,studentCode,email}),

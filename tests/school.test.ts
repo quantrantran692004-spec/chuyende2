@@ -133,3 +133,32 @@ describe("Nhập hàng loạt và xin vào lớp",()=>{
     expect(mocks.db.rpc).not.toHaveBeenCalled();
   });
 });
+
+describe("Phân công trực tiếp từ danh sách lớp",()=>{
+  const lecturerId="f919f659-80fc-4d63-9837-a514cd372537";
+  const input={action:"assignLecturer",courseId,lecturerId};
+  it.each(["student","lecturer"])("chặn %s thay giảng viên",async role=>{
+    mocks.actor.role=role;
+    expect((await request(input)).status).toBe(403);
+    expect(mocks.db.from).not.toHaveBeenCalled();
+  });
+  it("chỉ thay giảng viên, giữ nguyên mã lớp và sĩ số",async()=>{
+    mocks.actor.role="admin";
+    const teacher=result({id:lecturerId,full_name:"GV mẫu"});
+    const course={...result({code:"DEMO"}),update:vi.fn().mockReturnThis()};
+    mocks.db.from.mockReturnValueOnce(teacher).mockReturnValueOnce(course);
+    const response=await request(input);
+    expect(response.status).toBe(200);
+    expect(teacher.eq).toHaveBeenCalledWith("role","lecturer");
+    expect(teacher.eq).toHaveBeenCalledWith("archived",false);
+    expect(course.eq).toHaveBeenCalledWith("id",courseId);
+    expect(course.eq).toHaveBeenCalledWith("archived",false);
+    expect(course.update).toHaveBeenCalledWith({lecturer_id:lecturerId});
+  });
+  it("không gán tài khoản không hợp lệ",async()=>{
+    mocks.actor.role="admin";
+    mocks.db.from.mockReturnValueOnce(result(null));
+    expect((await request(input)).status).toBe(404);
+    expect(mocks.db.from).toHaveBeenCalledTimes(1);
+  });
+});

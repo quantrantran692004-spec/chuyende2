@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { SchoolAction } from "@/lib/common/school";
@@ -32,8 +33,9 @@ export function SchoolForm({ action, label, children, compact, secondary }: {
       if (response.ok) {
         if(action==="manageClass"){router.push("/giang-vien/lop");router.refresh();return;}
         if(action==="removeFromClass"&&data.kind==="assignments"){router.push("/bai-tap?course="+data.courseId);router.refresh();return;}
+        if (action === "course" && courseId) router.push(`/giang-vien/lop/${courseId}`);
         if (action === "quick" && courseId) router.push(`/giang-vien/lop/${courseId}/quan-ly`);
-        if (!data.itemId && action !== "submit" && action !== "profile") form.reset();
+        if (!data.itemId && action !== "submit" && action !== "profile" && action !== "assignLecturer" && action !== "assign") form.reset();
         router.refresh();
       }
     } catch { setFeedback({ ok: false, message: "Lỗi kết nối. Hãy tải lại để kiểm tra trước khi thử lại." }); }
@@ -46,6 +48,7 @@ export function SchoolForm({ action, label, children, compact, secondary }: {
       <button type="submit" className={compact ? "text-sm underline text-ictu-red" : secondary ? "btn-outline" : "btn-primary"} disabled={pending}>
         {pending ? "Đang lưu…" : label}
       </button>
+      {feedback?.ok && action==="lecturer" && <Link className="btn-outline" href="/giang-vien/lop">Phân công vào lớp đã có</Link>}
       {feedback && <p role="status" className={feedback.ok ? "text-sm text-emerald-700" : "text-sm text-ictu-red"}>{feedback.message}</p>}
     </div>
   </form>;

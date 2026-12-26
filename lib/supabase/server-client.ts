@@ -1,3 +1,4 @@
+import { sessionCookie } from "./session-cookie";
 /**
  * File: lib/supabase/server-client.ts
  * Mục đích: tạo kết nối Supabase chạy ở SERVER nhưng mang quyền của người đang đăng nhập.
@@ -20,7 +21,7 @@ export async function createServerSupabaseClient() {
       getAll: () => cookieStore.getAll(),
       setAll: (cookiesToSet: CookieToSet[]) => {
         try {
-          cookiesToSet.forEach(({ name, value, options }) => cookieStore.set(name, value, options));
+          cookiesToSet.forEach(({ name, value, options }) => cookieStore.set(name, value, sessionCookie(options)));
         } catch {
           // Trang (Server Component) không được ghi cookie. Không sao:
           // middleware.ts sẽ làm mới cookie đăng nhập ở request tiếp theo.

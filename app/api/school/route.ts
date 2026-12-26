@@ -46,6 +46,18 @@ async function handle(input:ReturnType<typeof schoolAction.parse>,actor:Awaited<
     const db = createAdminSupabaseClient();
     const ok = (message: string) => Response.json({ message });
 
+    if(input.action==="assignLecturer"){
+      if(actor.role!=="admin") throw new HttpError(403,"Chỉ quản trị được phân công.");
+      const teacher=await db.from("profiles").select("id,full_name").eq("id",input.lecturerId)
+        .eq("role","lecturer").eq("archived",false).maybeSingle();
+      check(teacher.error);
+      if(!teacher.data) throw new HttpError(404,"Tài khoản giảng viên không còn hoạt động.");
+      const saved=await db.from("courses").update({lecturer_id:teacher.data.id})
+        .eq("id",input.courseId).eq("archived",false).select("code").maybeSingle();
+      check(saved.error);
+      if(!saved.data) throw new HttpError(409,"Không tìm thấy lớp đang hoạt động.");
+      return ok(`Đã phân công ${teacher.data.full_name} phụ trách lớp ${saved.data.code}.`);
+    }
     if(input.action==="cancelJoin"){
       if(actor.role!=="student") throw new HttpError(403,"Chỉ sinh viên.");
       check((await db.from("join_requests").delete().eq("course_id",input.courseId).eq("student_id",actor.id)).error);
@@ -205,11 +217,12 @@ async function handle(input:ReturnType<typeof schoolAction.parse>,actor:Awaited<
         const lecturer = await db.from("profiles").select("id").eq("id", input.lecturerId).eq("role","lecturer").eq("archived",false).maybeSingle();
         check(lecturer.error);
         if (!lecturer.data) throw new HttpError(400, "Hãy chọn giảng viên.");
-        check((await db.from("courses").insert({
+        const created=await db.from("courses").insert({
           code: input.code, subject_id: input.subjectId, semester: input.semester, lecturer_id: input.lecturerId,
           room_id: input.roomId, capacity: input.capacity,
-        })).error);
-        return ok("Đã tạo lớp và phân công giảng viên.");
+        }).select("id").single();
+        check(created.error);
+        return Response.json({message:"Đã tạo lớp và phân công giảng viên.",courseId:created.data?.id});
       }
       case "schedule": {
         if (input.start + input.periods > 16) throw new HttpError(400, "Tiết kết thúc phải trong khoảng 1–15.");

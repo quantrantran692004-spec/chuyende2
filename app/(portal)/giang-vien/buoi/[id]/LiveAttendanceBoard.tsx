@@ -164,9 +164,7 @@ export function LiveAttendanceBoard({ classSession, students }: { classSession: 
             </button>
           ) : null}
           {isOpen && !expired ? (
-            <Link href={`/chieu/${classSession.id}`} target="_blank" onClick={() => {
-              document.cookie = `ictu-projector=${classSession.id}; Path=/chieu/${classSession.id}; Max-Age=10; SameSite=Strict`;
-            }} className="btn-outline">
+            <Link href={`/chieu/${classSession.id}`} target="_blank" rel="noopener" className="btn-outline">
               Chiếu mã QR
             </Link>
           ) : null}
