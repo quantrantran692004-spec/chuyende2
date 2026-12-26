@@ -22,13 +22,15 @@ it.each(["admin","student","lecturer"] as const)("mỗi mục chính của %s c�
 });
 it("phân biệt chức năng con với mục chung",()=>{
   expect(activeSection("admin","/quan-tri/lop")).toBe(list);
-  expect(activeSection("admin","/quan-tri/nhap")).toBe("/quan-tri/nhap");
-  expect(activeSection("admin","/quan-tri/ai")).toBe("/quan-tri");
+  expect(activeSection("admin","/quan-tri/nhap")).toBe("/quan-tri");
+  expect(activeSection("admin","/quan-tri/ai")).toBe("/quan-tri/he-thong");
+  expect(activeSection("admin","/quan-tri/sinh-vien/abc")).toBe("/quan-tri/sinh-vien");
+  expect(activeSection("admin","/quan-tri/giang-vien/abc")).toBe("/quan-tri/giang-vien");
   expect(activeSection("lecturer",session)).toBe(list);
   expect(activeSection("lecturer",detail+"/diem")).toBe(list);
-  expect(activeSection("student","/diem-danh/lich-su")).toBe("/diem-danh/lich-su");
-  expect(activeSection("student","/diem-danh/quet")).toBe("/diem-danh");
-  expect(activeSection("student","/bai-tap/abc")).toBe("/bai-tap");
+  expect(activeSection("student","/diem-danh/lich-su")).toBe("/lop");
+  expect(activeSection("student","/diem-danh/quet")).toBe("/trang-chu");
+  expect(activeSection("student","/bai-tap/abc")).toBe("/lop");
 });
 it("đổi trang lọc rồi vào buổi và quay lại giữ kết quả cũ",()=>{
   const filtered=list+"?q=K22&page=2";
@@ -42,10 +44,12 @@ it("đổi trang lọc rồi vào buổi và quay lại giữ kết quả cũ",(
 });
 it("liên kết trực tiếp có đường về lớp hoặc mục cha",()=>{
   expect(navigationTargets([],routeTrail("lecturer",session,course)).back?.[1]).toBe(detail);
-  expect(navigationTargets([],routeTrail("lecturer",detail+"/quan-ly",course)).back?.[1]).toBe(detail);
-  expect(navigationTargets([],routeTrail("student","/diem-danh/quet")).back?.[1]).toBe("/diem-danh");
-  expect(navigationTargets([],routeTrail("student","/bai-tap/test",course)).back?.[1]).toBe("/bai-tap?course=demo");
-  expect(navigationTargets([],routeTrail("admin","/quan-tri/phong")).back?.[1]).toBe("/quan-tri");
+  expect(navigationTargets([],routeTrail("lecturer",detail+"/sinh-vien",course)).back?.[1]).toBe(detail);
+  expect(navigationTargets([],routeTrail("student","/diem-danh/quet")).back?.[1]).toBe("/trang-chu");
+  expect(navigationTargets([],routeTrail("student","/bai-tap/test",course)).back?.[1]).toBe("/lop/demo");
+  expect(navigationTargets([],routeTrail("lecturer","/bai-tap/test",course)).back?.[1]).toBe("/bai-tap?course=demo");
+  expect(navigationTargets([],routeTrail("admin","/quan-tri/sinh-vien/abc")).back?.[1]).toBe("/quan-tri/sinh-vien");
+  expect(navigationTargets([],routeTrail("admin","/quan-tri/thong-bao")).back?.[1]).toBe("/quan-tri/he-thong");
   expect(navigationTargets([],routeTrail("admin","/quan-tri")).back).toBeUndefined();
 });
 it("không quay lại bước tạo mã đã thành công",()=>{

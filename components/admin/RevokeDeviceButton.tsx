@@ -1,5 +1,5 @@
 /**
- * File: app/(portal)/quan-tri/thiet-bi/RevokeDeviceButton.tsx
+ * File: components/admin/RevokeDeviceButton.tsx
  * Mục đích: nút "Gỡ" một thiết bị của sinh viên.
  */
 "use client";
@@ -16,8 +16,8 @@ export function RevokeDeviceButton({ deviceId }: { deviceId: string }) {
   }
 
   return (
-    <button className="text-xs text-ictu-red underline" onClick={revokeDevice}>
-      Gỡ
+    <button type="button" className="btn-outline" onClick={revokeDevice}>
+      Gỡ máy này
     </button>
   );
 }

@@ -20,7 +20,7 @@ export async function POST(request: Request) {
     if (!course || course.archived) throw new HttpError(404, "Không tìm thấy lớp");
     if (currentUser.role !== "admin" && course.lecturer_id !== currentUser.id) throw new HttpError(403, "Đây không phải lớp của bạn");
     if (formData.openImmediately && !course.enrollments?.[0]?.count) {
-      throw new HttpError(409, "Lớp chưa có sinh viên. Vào Lớp học, chọn Sinh viên và lịch học để thêm người trước khi mở mã.");
+      throw new HttpError(409, "Lớp chưa có sinh viên. Vào lớp, mở tab Sinh viên để thêm người trước khi mở mã.");
     }
     const opensAt = formData.openImmediately ? new Date() : new Date(formData.opensAt);
     const closesAt = formData.durationMinutes ? new Date(+opensAt + formData.durationMinutes * 60000) : new Date(formData.closesAt);

@@ -5,7 +5,8 @@
  */
 import { notFound } from "next/navigation";
 import { GradeEditor, type GradeRow } from "./GradeEditor";
-import { Card, PageTitle } from "@/components/common/PageParts";
+import { ClassHeader } from "@/components/common/ClassHeader";
+import { Card } from "@/components/common/PageParts";
 import { requireUserForPage } from "@/lib/auth/current-user";
 import { createServerSupabaseClient } from "@/lib/supabase/server-client";
 
@@ -39,7 +40,7 @@ export default async function GradeEntryPage({ params }: { params: Promise<{ id:
 
   return (
     <>
-      <PageTitle title={`Nhập điểm · ${course.code}`} course={{id:courseId,code:course.code}} />
+      <ClassHeader id={courseId} tab="diem" />
       <Card title={(course as any).subjects?.name}>
         <GradeEditor courseId={courseId} initialRows={gradeRows} />
       </Card>

@@ -5,6 +5,8 @@
  */
 import { DeviceRegisterButton } from "./DeviceRegisterButton";
 import { Card, PageTitle } from "@/components/common/PageParts";
+import { SchoolForm } from "@/components/common/SchoolForm";
+import { DEVICE_REQUEST_PREFIX } from "@/lib/common/school";
 import { requireUserForPage } from "@/lib/auth/current-user";
 import { formatDateTime } from "@/lib/common/format-display";
 import { createServerSupabaseClient } from "@/lib/supabase/server-client";
@@ -18,6 +20,8 @@ export default async function DevicePage() {
     .eq("user_id", currentUser.id)
     .is("revoked_at", null)
     .maybeSingle();
+  const { data: pending } = await supabase.from("service_requests").select("created_at").eq("student_id", currentUser.id)
+    .eq("status", "pending").like("content", DEVICE_REQUEST_PREFIX + "%").limit(1);
 
   return (
     <>
@@ -27,7 +31,7 @@ export default async function DevicePage() {
           <ul className="list-disc space-y-1 pl-5 text-sm text-slate-600">
             <li>Mỗi tài khoản chỉ điểm danh được trên một máy đã gắn.</li>
             <li>Dùng cùng một trình duyệt khi gắn thiết bị và quét mã. Không dùng chế độ riêng tư.</li>
-            <li>Đổi máy hoặc xoá dữ liệu trình duyệt thì nhờ quản trị gỡ máy cũ, rồi gắn lại.</li>
+            <li>Đổi máy hoặc xoá dữ liệu trình duyệt thì gửi yêu cầu gỡ máy cũ ở khung bên, rồi gắn lại.</li>
           </ul>
         </Card>
         <Card title="Thiết bị của bạn">
@@ -37,6 +41,12 @@ export default async function DevicePage() {
               <div className="text-slate-600">Ngày gắn: {formatDateTime(myDevice.created_at)}</div>
               <div className="break-all text-xs text-slate-500">{myDevice.user_agent}</div>
               <DeviceRegisterButton buttonLabel="Kiểm tra máy đang dùng" />
+              {pending?.length ? <p className="pt-3 font-semibold text-amber-800">Đã gửi yêu cầu gỡ máy lúc {formatDateTime(pending[0].created_at)}. Chờ quản trị duyệt.</p> :
+                <details className="pt-3"><summary className="text-link cursor-pointer">Đổi điện thoại hoặc laptop? Xin gỡ máy này</summary>
+                  <SchoolForm action="deviceRequest" label="Gửi yêu cầu">
+                    <label className="col-span-full">Lý do<input className="input" name="reason" required minLength={3} maxLength={500} placeholder="Ví dụ: đổi điện thoại mới" /></label>
+                  </SchoolForm>
+                </details>}
             </div>
           ) : (
             <div className="space-y-3 text-sm">

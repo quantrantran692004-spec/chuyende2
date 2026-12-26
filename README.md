@@ -2,23 +2,29 @@
 
 Đồ án sinh viên phục vụ giảng viên, sinh viên và quản trị viên. Bản triển khai ở [diem-danh-qr-three.vercel.app](https://diem-danh-qr-three.vercel.app/dang-nhap). Đây là bản demo độc lập với hệ thống chính thức của trường.
 
+## Sắp xếp trang theo vai trò
+
+- **Quản trị:** Tổng quan (yêu cầu gỡ máy, việc cần làm, lượt quét), Sinh viên, Giảng viên, Lớp học phần, Danh mục (học phần, phòng, học kỳ), Hệ thống (thông báo chung, AI, dữ liệu mẫu).
+- **Giảng viên:** Hôm nay, Lớp của tôi, Lịch, Trợ lý. Mỗi lớp có các tab Điểm danh, Sinh viên, Bài tập, Điểm, Lịch học và thi, Thông báo. Quản trị thấy thêm tab Thiết lập.
+- **Sinh viên:** Hôm nay, Lớp của tôi (chuyên cần, bài, điểm, lịch của từng lớp và xin vào lớp), Lịch, Kết quả, Trợ lý. Thiết bị điểm danh nằm trong Hồ sơ.
+
 ## Quản lý học kỳ
 
-- Vào **Quản trị → Nhập Excel**. Chọn từng loại danh sách, tải mẫu và giữ nguyên tiêu đề. Có thể dán trực tiếp vùng dữ liệu Excel không gồm tiêu đề. Thứ tự nhập là giảng viên, lớp, sinh viên, xếp lớp. Dùng email giảng viên để phân công. Mỗi lớp tạo nhanh có tối đa 300 chỗ.
+- Vào **Tổng quan → Nhập Excel** (hoặc nút Nhập Excel ở trang Sinh viên, Giảng viên, Lớp học phần). Chọn từng loại danh sách, tải mẫu và giữ nguyên tiêu đề. Có thể dán trực tiếp vùng dữ liệu Excel không gồm tiêu đề. Thứ tự nhập là giảng viên, lớp, sinh viên, xếp lớp. Dùng email giảng viên để phân công. Mỗi lớp tạo nhanh có tối đa 300 chỗ.
 - Tệp .xlsx tối đa 20 MB. Xếp lớp tối đa 500 dòng mỗi lô, tạo tài khoản 20 dòng mỗi lô. Chọn lại đúng dữ liệu trong cùng trình duyệt để tiếp tục từ lô đã lưu. Quá trình dừng khi đóng tab. Nếu tạo mật khẩu tự động, dùng tệp vừa tải về để tiếp tục. Kiểm tra báo cáo và sửa các dòng lỗi. Lô đã thành công được lưu ngay. Nếu muốn nhập lại, chỉ chọn các dòng cần sửa. Không đưa danh sách mật khẩu vào Git.
-- Mở **Lớp học**, chọn lớp để sửa sức chứa, đổi giảng viên hoặc duyệt yêu cầu. Sinh viên có tài khoản nhưng chưa được xếp lớp dùng **Điểm danh → Xin vào lớp** với mã lớp và học kỳ. Giảng viên xác nhận trước khi quét.
+- Mở **Lớp học phần**, chọn lớp: tab **Thiết lập** để sửa sĩ số, học kỳ, giảng viên; tab **Sinh viên** để duyệt yêu cầu. Sinh viên có tài khoản nhưng chưa được xếp lớp dùng **Lớp của tôi → Xin vào lớp** với mã lớp và học kỳ. Giảng viên xác nhận trước khi quét. Đổi tên cả học kỳ ở **Danh mục → Học kỳ**.
 - Thời lượng điểm danh 1–240 phút. Chu kỳ đổi QR độc lập với thời lượng. Khi quét lỗi, xác minh tại lớp và chọn **Ghi có mặt** trong khi buổi đang mở. Sau khi chốt, chọn **Sửa**. Sổ cả kỳ và Excel cả kỳ chỉ tính buổi đã chốt.
-- Xóa giảng viên và sinh viên là xóa mềm. Lớp có lịch sử có thể lưu trữ. Chỉ xóa lớp trống, buổi nháp, bài tập chưa có bài nộp và gỡ sinh viên khi chưa có dữ liệu liên quan hoặc buổi đang mở. Phân công lại các lớp trước khi xóa. Trong Tài khoản có thể khôi phục giảng viên.
+- Xóa giảng viên và sinh viên là xóa mềm. Lớp có lịch sử có thể lưu trữ. Chỉ xóa lớp trống, buổi nháp, bài tập chưa có bài nộp và gỡ sinh viên khi chưa có dữ liệu liên quan hoặc buổi đang mở. Phân công lại các lớp trước khi xóa. Ở trang **Giảng viên**, lọc tài khoản đã khóa để khôi phục.
 - Cơ sở dữ liệu đã có bản cũ cần áp dụng các migration còn thiếu theo thứ tự thời gian, gồm `20261226063202_classroom_workflow.sql` và `20261226063747_bulk_roster_and_history.sql`.
 
 ## Mở buổi điểm danh đầu tiên
 
-1. Quản trị viên mở **Quản trị → Cấp tài khoản và tạo lớp**, nhập email giảng viên và đặt mật khẩu tạm. Có thể thêm học phần, phòng, lớp và phân công giảng viên ở đây.
-2. Giảng viên chưa có lớp chọn **Lớp học → Tạo lớp nhanh**. Điền tên học phần, mã lớp, học kỳ, số tín chỉ và chọn phòng nếu đã biết. Lớp tạo nhanh thuộc giảng viên đang đăng nhập.
-3. Trong **Sinh viên và lịch học**, cấp tài khoản mới với họ tên, mã ĐTC, ngày sinh, lớp hành chính, email và mật khẩu tạm riêng. Khoa và điện thoại là tùy chọn. Nếu sinh viên đã có tài khoản, dùng đúng mã ĐTC và email để thêm vào lớp. Hệ thống không tạo hộp thư điện tử.
+1. Quản trị viên làm theo bốn bước ở **Tổng quan**: thêm phòng và học phần ở **Danh mục**, tạo tài khoản ở **Giảng viên**, tạo lớp ở **Lớp học phần**, rồi nhập sinh viên.
+2. Giảng viên chưa có lớp chọn **Lớp của tôi → Tạo lớp nhanh**. Điền tên học phần, mã lớp, học kỳ, số tín chỉ và chọn phòng nếu đã biết. Lớp tạo nhanh thuộc giảng viên đang đăng nhập.
+3. Ở tab **Sinh viên** của lớp, cấp tài khoản mới với họ tên, mã ĐTC, ngày sinh, lớp hành chính, email và mật khẩu tạm riêng. Khoa và điện thoại là tùy chọn. Nếu sinh viên đã có tài khoản, dùng đúng mã ĐTC và email để thêm vào lớp. Hệ thống không tạo hộp thư điện tử.
 4. Bàn giao thông tin đăng nhập qua kênh riêng. Người được cấp phải đổi mật khẩu ở lần đăng nhập đầu. Sinh viên nên cập nhật ảnh chân dung trong hồ sơ và **Gắn thiết bị** trên chính trình duyệt dùng để điểm danh.
-5. Chọn **Tạo buổi QR**, xác nhận lớp, phòng, hạn đóng theo giờ Việt Nam, chu kỳ đổi mã và cách kiểm tra vị trí hoặc mạng. Chọn **Tạo và mở mã QR → Chiếu mã QR**. Lớp trống chỉ lưu được bản nháp. Bản nháp cần được mở thủ công.
-6. Sinh viên mở **Điểm danh → Quét mã QR → Cho phép dùng camera**, đưa mặt vào giữa khung rồi chọn **Chụp ảnh và quét QR**. Cho phép vị trí khi trình duyệt hỏi. Hướng camera sau vào mã hiện trên màn chiếu. Khi mở bằng liên kết QR, vẫn phải chụp ảnh rồi quét mã mới.
+5. Chọn **Mở QR điểm danh** trong lớp, xác nhận lớp, phòng, hạn đóng theo giờ Việt Nam, chu kỳ đổi mã và cách kiểm tra vị trí hoặc mạng. Chọn **Tạo và mở mã QR → Chiếu mã QR**. Lớp trống chỉ lưu được bản nháp. Bản nháp cần được mở thủ công.
+6. Sinh viên mở **Hôm nay → Quét mã QR → Cho phép dùng camera**, đưa mặt vào giữa khung rồi chọn **Chụp ảnh và quét QR**. Cho phép vị trí khi trình duyệt hỏi. Hướng camera sau vào mã hiện trên màn chiếu. Khi mở bằng liên kết QR, vẫn phải chụp ảnh rồi quét mã mới.
 7. Giảng viên mở **Đối chiếu** ở cột **Khi quét** để xem ảnh buổi học cạnh ảnh hồ sơ hiện tại. Kiểm tra các lượt chờ duyệt. Hết giờ sẽ dừng nhận lượt mới. Có thể gia hạn buổi chưa chốt hoặc chọn **Đóng điểm danh** để ghi vắng cho sinh viên chưa quét.
 8. Nếu sinh viên thiếu camera, từ chối quyền hoặc gặp sự cố, giảng viên xác minh trực tiếp tại lớp. Sau khi đóng buổi, chọn **Sửa** trên bản ghi vắng và nhập lý do. Hệ thống lưu người sửa, thời gian, trạng thái trước và sau.
 9. Chọn **Excel buổi này** để lấy tệp .xlsx có giờ quét, trạng thái, lý do và ghi chú. **Xuất Excel chuyên cần cả lớp** tổng hợp các buổi đã đóng. Hai tệp không chứa ảnh.
@@ -29,14 +35,14 @@
 - Trang điểm danh chỉ cung cấp cách chụp trực tiếp. Máy chủ kiểm tra định dạng, kích thước, độ sáng và độ biến thiên của ảnh, sau đó tạo JPEG 280 × 280. Khi chờ quét, cơ sở dữ liệu chỉ giữ mã băm của ảnh cùng tài khoản, thiết bị và thời gian nhận. Mỗi sinh viên chỉ có một xác nhận ảnh mới nhất, hiệu lực 120 giây.
 - Trong cùng giao dịch, máy chủ xác nhận lại điều kiện điểm danh, dùng xác nhận ảnh một lần và lưu kết quả cùng ảnh. Từ chối dùng lại đúng ảnh đã lưu. Không lưu ảnh của lượt thất bại vào sổ. Ảnh buổi học chỉ dành cho giảng viên phụ trách và quản trị viên. Ảnh đã lưu chưa có lịch tự xóa. Cần thống nhất thời hạn lưu và quy trình xử lý yêu cầu về ảnh trước khi dùng với dữ liệu thật.
 - GPS dùng tọa độ và bán kính của phòng. Kiểm tra mạng dùng IP công cộng của trường qua Vercel. Nếu cả hai kiểm tra bị tắt, kết quả luôn chờ duyệt. Một số trường hợp thiếu tín hiệu hoặc sai vị trí cần xác minh thêm. Sai cả vị trí lẫn mạng khi bật cả hai có thể bị từ chối.
-- Mã thiết bị phụ thuộc vào dữ liệu của trình duyệt. Đổi điện thoại hoặc xóa dữ liệu trình duyệt cần quản trị gỡ liên kết cũ sau khi xác minh. Dùng cùng tên miền cho giảng viên và sinh viên.
+- Mã thiết bị phụ thuộc vào dữ liệu của trình duyệt. Đổi điện thoại hoặc xóa dữ liệu trình duyệt thì sinh viên gửi yêu cầu ở **Thiết bị điểm danh**; quản trị xác minh rồi duyệt ở **Tổng quan**. Dùng cùng tên miền cho giảng viên và sinh viên.
 - Ảnh hỗ trợ đối chiếu thủ công. Không có nhận diện khuôn mặt hay kiểm tra người thật. Thời hạn tính từ khi máy chủ nhận ảnh. Dữ liệu trình duyệt, GPS và ảnh đều có giới hạn về độ tin cậy.
 
 ## Nghiệp vụ khác
 
-- **Hôm nay**, **Thời khóa biểu** và **Lịch thi** hiển thị theo vai trò. Trong quản lý lớp, thêm hoặc gỡ lịch tuần và lịch thi. Khi xếp lịch tuần, hệ thống kiểm tra trùng theo lớp, giảng viên và phòng trong cùng học kỳ.
+- **Hôm nay**, **Thời khóa biểu** và **Lịch thi** hiển thị theo vai trò. Trong tab **Lịch học và thi** của lớp, thêm hoặc gỡ lịch tuần và lịch thi. Khi xếp lịch tuần, hệ thống kiểm tra trùng theo lớp, giảng viên và phòng trong cùng học kỳ.
 - **Bài tập** cho phép giảng viên giao bài và đọc bài nộp theo lớp. Sinh viên nộp văn bản hoặc liên kết, sửa trước hạn. Cơ sở dữ liệu kiểm tra hạn nộp và phân quyền xem.
-- **Quản lý tài khoản** hỗ trợ tìm theo email hoặc mã ĐTC, sửa hồ sơ sinh viên, ảnh và cấp lại mật khẩu tạm. **Quên mật khẩu** dùng Supabase Auth, mở liên kết email bằng trình duyệt đã yêu cầu.
+- Trang **Sinh viên** và **Giảng viên** hỗ trợ tìm theo tên, email hoặc mã ĐTC, sửa hồ sơ, ảnh và cấp lại mật khẩu tạm. **Quên mật khẩu** dùng Supabase Auth, mở liên kết email bằng trình duyệt đã yêu cầu.
 - **Trợ lý** có tra cứu nội bộ về lịch hôm nay, hạn bài, số lượt chuyên cần và cách điểm danh. Khi quản trị cấu hình nhà cung cấp trong **Cấu hình AI**, ứng dụng gửi câu hỏi, hướng dẫn theo vai trò và dữ liệu tóm tắt cho mô hình. Trợ lý không nhận ảnh tự động và không có quyền ghi điểm danh. Không nhập thông tin riêng tư vào câu hỏi.
 - Giao diện đã bỏ học phí, đăng ký học phần, đánh giá và dịch vụ hành chính. Các bảng dữ liệu cũ được giữ nguyên khi nâng cấp.
 

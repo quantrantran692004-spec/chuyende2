@@ -5,6 +5,7 @@
  */
 import { myCourses } from "@/lib/common/courses";
 import { Card, EmptyMessage, PageTitle } from "@/components/common/PageParts";
+import { TimeTabs } from "@/components/common/TimeTabs";
 import { requireUserForPage } from "@/lib/auth/current-user";
 import { formatDateTime } from "@/lib/common/format-display";
 import { createServerSupabaseClient } from "@/lib/supabase/server-client";
@@ -22,6 +23,7 @@ export default async function ExamSchedulePage() {
   return (
     <>
       <PageTitle title="Lịch thi" />
+      <TimeTabs exams />
       <Card>
         {exams?.length ? (
           <table className="table">

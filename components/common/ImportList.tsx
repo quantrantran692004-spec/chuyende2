@@ -13,9 +13,9 @@ const formats:Record<string,[string,string]>={
  enroll:["Thêm sinh viên đã có tài khoản","studentCode email"],
  student:["Tạo sinh viên mới và thêm vào lớp",student]
 };
-export function ImportList({courseId,owner}:{courseId?:string;owner:string}){
+export function ImportList({courseId,owner,initial}:{courseId?:string;owner:string;initial?:string}){
  const router=useRouter();
- const [mode,choose]=useState(courseId?"enroll":"lecturer");
+ const [mode,choose]=useState(courseId?"enroll":initial&&["lecturer","batchClass","newStudent","roster"].includes(initial)?initial:"lecturer");
  const roster=mode==="roster"||mode==="enroll";
  const [draft,set]=useState("");
  const [busy,lock]=useState(false);

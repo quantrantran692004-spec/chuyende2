@@ -108,7 +108,7 @@ export function NewSessionForm({ courseOptions, rooms, preselectedCourseId }: Ne
           ))}
         </select>
         <p className="text-sm text-slate-600 sm:col-span-2">Buổi nháp cần mở thủ công. Khi hết giờ, sinh viên không thể quét thêm. Chọn đóng buổi để chốt danh sách vắng.</p>
-      {courseId && <Link href={`/giang-vien/lop/${courseId}/quan-ly`} className="text-link sm:col-span-2">Thêm sinh viên cho lớp đã chọn</Link>}
+      {courseId && <Link href={`/giang-vien/lop/${courseId}/sinh-vien`} className="text-link sm:col-span-2">Thêm sinh viên cho lớp đã chọn</Link>}
       </div>
 
       <div className="sm:col-span-2">

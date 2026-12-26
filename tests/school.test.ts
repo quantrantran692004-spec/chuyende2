@@ -172,3 +172,46 @@ it("chỉ từ chối yêu cầu vào lớp khi có lý do và chuyển lý do c
   expect((await request({...input,note:"Sai lớp"})).status).toBe(200);
   expect(mocks.db.rpc).toHaveBeenCalledWith("reject_join",{p_actor:"teacher",p_course:courseId,p_student:courseId,p_note:"Sai lớp"});
 });
+
+describe("Thao tác mới sau khi sắp xếp lại",()=>{
+  const chain=(data:unknown)=>{
+    const q:any={insert,then:(done:(v:unknown)=>unknown)=>done({data,error:null})};
+    for(const method of ["select","eq","is","like","limit","update"]) q[method]=vi.fn(()=>q);
+    q.single=async()=>({data,error:null});
+    q.maybeSingle=async()=>({data,error:null});
+    return q;
+  };
+  it("thông báo lớp chỉ gửi cho sinh viên trong lớp",async()=>{
+    mocks.db.from.mockReturnValueOnce(chain({lecturer_id:"teacher"})).mockReturnValueOnce(chain({code:"IT01"}))
+      .mockReturnValueOnce(chain([{student_id:"a"},{student_id:"b"}])).mockReturnValue(chain(null));
+    expect((await request({action:"classNotice",courseId,title:"Nghỉ học",body:"Nghỉ tuần này"})).status).toBe(200);
+    expect(insert).toHaveBeenCalledWith(["a","b"].map(user_id=>({user_id,created_by:"teacher",title:"[IT01] Nghỉ học",body:"Nghỉ tuần này"})));
+  });
+  it("không gửi thông báo cho lớp của giảng viên khác",async()=>{
+    mocks.db.from.mockReturnValue(chain({lecturer_id:"other"}));
+    expect((await request({action:"classNotice",courseId,title:"Nghỉ học",body:"x"})).status).toBe(403);
+    expect(insert).not.toHaveBeenCalled();
+  });
+  it("yêu cầu gỡ máy ghi cho chính sinh viên đang đăng nhập",async()=>{
+    mocks.actor.role="student";
+    mocks.actor.id="self";
+    mocks.db.from.mockReturnValueOnce(chain({id:"device"})).mockReturnValueOnce(chain([])).mockReturnValue(chain(null));
+    expect((await request({action:"deviceRequest",reason:"Đổi máy",studentId:"other"})).status).toBe(200);
+    expect(insert).toHaveBeenCalledWith({student_id:"self",kind:"khac",content:"[Gỡ thiết bị] Đổi máy"});
+  });
+  it("chỉ quản trị duyệt gỡ máy và đổi tên học kỳ",async()=>{
+    expect((await request({action:"deviceResolve",requestId:courseId,approve:"yes"})).status).toBe(403);
+    expect((await request({action:"renameSemester",from:"A",to:"2026-2027.1"})).status).toBe(403);
+    expect(mocks.db.from).not.toHaveBeenCalled();
+  });
+  it("duyệt gỡ máy thu hồi thiết bị và báo sinh viên",async()=>{
+    mocks.actor.role="admin";
+    const device=chain(null);
+    mocks.db.from.mockReturnValueOnce(chain({student_id:"s",status:"pending",content:"[Gỡ thiết bị] Đổi máy"}))
+      .mockReturnValueOnce(device).mockReturnValue(chain(null));
+    expect((await request({action:"deviceResolve",requestId:courseId,approve:"yes"})).status).toBe(200);
+    expect(device.update).toHaveBeenCalledWith({revoked_at:expect.any(String)});
+    expect(device.eq).toHaveBeenCalledWith("user_id","s");
+    expect(insert).toHaveBeenCalledWith(expect.objectContaining({user_id:"s",title:"Đã gỡ thiết bị cũ"}));
+  });
+});

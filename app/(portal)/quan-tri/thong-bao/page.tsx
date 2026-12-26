@@ -17,6 +17,7 @@ export default async function AdminNotificationPage() {
   const { data: sentNotifications } = await supabase
     .from("notifications")
     .select("id, title, body, created_at, user_id")
+    .is("user_id", null) // Thông báo riêng từng người (duyệt, lớp) không liệt kê ở đây.
     .order("created_at", { ascending: false })
     .limit(30);
 
@@ -27,13 +28,13 @@ export default async function AdminNotificationPage() {
         <Card title="Thông báo mới">
           <NotificationForm />
         </Card>
-        <Card title="Đã gửi">
+        <Card title="Đã gửi cho tất cả">
           <ul className="divide-y divide-slate-100 text-sm">
             {(sentNotifications ?? []).map((notification) => (
               <li key={notification.id} className="py-2">
                 <div className="font-medium">{notification.title}</div>
                 <div className="text-xs text-slate-500">
-                  {formatDateTime(notification.created_at)} · {notification.user_id ? "Cá nhân" : "Tất cả"}
+                  {formatDateTime(notification.created_at)}
                 </div>
                 <details className="my-2"><summary className="text-link cursor-pointer">Sửa thông báo</summary>
                   <SchoolForm action="noticeEdit" label="Lưu thông báo">

@@ -5,13 +5,11 @@
  * và bảng chi tiết từng buổi.
  */
 import { Card, EmptyMessage, PageTitle, StatusBadge } from "@/components/common/PageParts";
+import { isOverAbsence } from "@/lib/common/absence";
 import { requireUserForPage } from "@/lib/auth/current-user";
 import { formatDateTime } from "@/lib/common/format-display";
 import { ATTENDANCE_STATUS_NAMES } from "@/lib/common/labels";
 import { createServerSupabaseClient } from "@/lib/supabase/server-client";
-
-/** Vắng quá tỉ lệ này thì hiện cảnh báo đỏ. */
-const ABSENCE_WARNING_RATIO = 0.2;
 
 type CourseSummary = { subjectName: string; totalSessions: number; absentSessions: number; present: number; suspect: number; excused: number };
 
@@ -56,12 +54,12 @@ export default async function AttendanceHistoryPage() {
 
   return (
     <>
-      <PageTitle title="Lịch sử chuyên cần" />
+      <PageTitle title="Chuyên cần cả kỳ" />
 
       {/* Thẻ tổng hợp từng học phần */}
       <div className="mb-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {[...summaryByCourseCode.entries()].map(([courseCode, summary]) => {
-          const isOverLimit = summary.totalSessions > 0 && summary.absentSessions / summary.totalSessions > ABSENCE_WARNING_RATIO;
+          const isOverLimit = isOverAbsence(summary.absentSessions, summary.totalSessions);
           return (
             <div key={courseCode} className={`card p-4 ${isOverLimit ? "ring-2 ring-ictu-red/40" : ""}`}>
               <div className="text-sm font-semibold">{summary.subjectName}</div>

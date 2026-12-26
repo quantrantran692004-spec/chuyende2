@@ -17,7 +17,8 @@ export function SchoolForm({ action, label, children, compact, secondary }: {
     event.preventDefault();
     if (pending || (compact && !confirm(label+"? Xác nhận thay đổi dữ liệu."))) return;
     if (action==="accountEmail" && !confirm("Đã xác minh địa chỉ nhận thư khôi phục và muốn đổi email đăng nhập?"))return;
-    if (action==="archive" && !confirm("Xác nhận thay đổi quyền truy cập của giảng viên?")) return;
+    if (action==="archive" && !confirm("Xác nhận thay đổi quyền truy cập của tài khoản này?")) return;
+    if (action==="classNotice" && !confirm("Gửi thông báo này cho cả lớp?")) return;
     if (action === "reset" && !confirm("Đã xác minh danh tính và muốn thay mật khẩu hiện tại bằng mật khẩu tạm?")) return;
     const form = event.currentTarget;
     const data = Object.fromEntries(new FormData(form));
@@ -35,7 +36,7 @@ export function SchoolForm({ action, label, children, compact, secondary }: {
         if(action==="manageClass"){router.push("/giang-vien/lop");router.refresh();return;}
         if(action==="removeFromClass"&&data.kind==="assignments"){router.push("/bai-tap?course="+data.courseId);router.refresh();return;}
         if (action === "course" && courseId) router.push(`/giang-vien/lop/${courseId}`);
-        if (action === "quick" && courseId) router.push(`/giang-vien/lop/${courseId}/quan-ly`);
+        if (action === "quick" && courseId) router.push(`/giang-vien/lop/${courseId}/sinh-vien`);
         if (!data.itemId && action !== "submit" && action !== "profile" && action !== "assignLecturer" && action !== "assign" && action !== "reset") form.reset();
         router.refresh();
       }
@@ -49,7 +50,7 @@ export function SchoolForm({ action, label, children, compact, secondary }: {
       <button type="submit" className={compact ? "text-sm underline text-ictu-red" : secondary ? "btn-outline" : "btn-primary"} disabled={pending}>
         {pending ? "Đang lưu…" : label}
       </button>
-      {feedback?.ok && action==="lecturer" && <Link className="btn-outline" href="/giang-vien/lop">Phân công vào lớp đã có</Link>}
+      {feedback?.ok && action==="lecturer" && <Link className="btn-outline" href="/quan-tri/lop">Tạo lớp cho giảng viên</Link>}
       {feedback && <p role="status" className={feedback.ok ? "text-sm text-emerald-700" : "text-sm text-ictu-red"}>{feedback.message}</p>}
     </div>
   </form>;

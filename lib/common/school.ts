@@ -25,7 +25,11 @@ export const schoolAction = z.discriminatedUnion("action", [
   z.object({action:z.literal("staff"),profileId:id,name,phone:z.string().max(20),faculty:z.string().max(120)}),
   z.object({action:z.literal("archive"),profileId:id,state:z.enum(["yes","no"])}),
   z.object({action:z.literal("assignLecturer"),courseId:id,lecturerId:id}),
-  z.object({action:z.literal("assign"),courseId:id,email,code:name,capacity:z.coerce.number().int().min(1).max(1000)}),
+  z.object({action:z.literal("assign"),courseId:id,email,code:name,capacity:z.coerce.number().int().min(1).max(1000),semester:name.optional(),subjectId:id.optional()}),
+  z.object({action:z.literal("renameSemester"),from:z.string().min(1).max(120),to:name}),
+  z.object({action:z.literal("classNotice"),courseId:id,title:z.string().trim().min(2).max(100),body:z.string().trim().min(1).max(5000)}),
+  z.object({action:z.literal("deviceRequest"),reason:z.string().trim().min(3).max(500)}),
+  z.object({action:z.literal("deviceResolve"),requestId:id,approve:z.enum(["yes","no"]),note:z.string().trim().max(500).optional()}),
   z.object({action:z.literal("batchClass"),code:name,semester:name,email,name,credits:z.coerce.number().int().min(1).max(10)}),
   z.object({action:z.literal("roster"),code:name,semester:name,studentCode,email}),
   z.object({action:z.literal("newStudent"),...studentDetails,name,email,temporaryPassword}),
@@ -54,3 +58,6 @@ export function canManage(role: string, actor: string, lecturer: string | null) 
 export function vietnamInput(date: Date) {
   return new Date(date.getTime() + 7 * 3600000).toISOString().slice(0, 16);
 }
+
+/** Yêu cầu gỡ thiết bị dùng chung bảng service_requests, nhận biết bằng tiền tố này. */
+export const DEVICE_REQUEST_PREFIX = "[Gỡ thiết bị] ";

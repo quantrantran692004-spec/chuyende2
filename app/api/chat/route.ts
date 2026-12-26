@@ -32,8 +32,8 @@ export async function POST(request: Request) {
       "Chuyên cần đã chốt (tối đa 1.000 bản ghi): có mặt " + count("present") + ", vắng " + count("absent") + ", chờ duyệt " + count("suspect") + ", có phép " + count("excused"),
     ];
     const guide = user.role === "student"
-      ? "Mở Thiết bị để gắn điện thoại. Vào Điểm danh, cho phép camera, chụp ảnh chân dung rồi quét QR ở lớp. Dùng đúng trình duyệt đã gắn, cho phép vị trí khi cần. Nếu mã hết hạn, quét mã mới. Liên hệ giảng viên nếu kết quả cần xem lại."
-      : "Mở Lớp học, tạo lớp nếu chưa có. Thêm sinh viên trong Sinh viên và lịch học. Mở Tạo buổi QR, chọn lớp, phòng, thời hạn và kiểm tra GPS hoặc mạng. Chọn Tạo và mở mã QR, rồi Chiếu mã QR. Duyệt các trường hợp cần kiểm tra và đóng buổi để chốt sổ.";
+      ? "Mở Hồ sơ, chọn Thiết bị điểm danh để gắn điện thoại. Ở mục Hôm nay chọn Quét mã, cho phép camera, chụp ảnh chân dung rồi quét QR ở lớp. Dùng đúng trình duyệt đã gắn, cho phép vị trí khi cần. Nếu mã hết hạn, quét mã mới. Liên hệ giảng viên nếu kết quả cần xem lại. Xin vào lớp, xem vắng, bài và điểm từng lớp ở mục Lớp của tôi."
+      : "Mở Lớp của tôi (quản trị: Lớp học phần), tạo lớp nếu chưa có. Vào lớp, thêm sinh viên ở tab Sinh viên. Bấm Mở QR điểm danh, chọn lớp, phòng, thời hạn và kiểm tra GPS hoặc mạng. Chọn Tạo và mở mã QR, rồi Chiếu mã QR. Duyệt các trường hợp cần kiểm tra và đóng buổi để chốt sổ.";
     const aiSettings = await loadAiSettings();
     const {data: allowed, error: limitError} = await adminDatabase.rpc("reserve_question",{p_user:user.id,p_question:question});
     if (limitError) throw limitError;

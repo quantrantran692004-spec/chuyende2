@@ -1,5 +1,6 @@
 import Form from "next/form";
 import Link from "next/link";
+import { ClassHeader } from "@/components/common/ClassHeader";
 import { Card, EmptyMessage, PageTitle, StatusBadge } from "@/components/common/PageParts";
 import { SchoolForm } from "@/components/common/SchoolForm";
 import { requireUserForPage } from "@/lib/auth/current-user";
@@ -26,7 +27,8 @@ export default async function Assignments({searchParams}:{searchParams:Promise<{
     return left-right;
   });
   return <>
-    <PageTitle title="Bài tập" course={selected && {id:selected.id,code:selected.code}} />
+    {!student && selected ? <ClassHeader id={selected.id} tab="bai-tap" />
+      : <PageTitle title="Bài tập" course={selected && {id:selected.id,code:selected.code}} />}
     <div className={student ? "" : "grid items-start gap-6 lg:grid-cols-5"}>
       <Card title="Bài theo lớp" className="lg:col-span-3">
         <Form action="" className="flex items-center gap-2 mb-4">

@@ -49,7 +49,7 @@ export default async function HomePage() {
         {student ? needsDevice ? "Gắn thiết bị" : "Quét mã QR" : "Chọn lớp điểm danh"}
       </Link>
     </div>
-    {student && !courses.length && <Link className="btn-outline mb-5" href="/diem-danh">Chưa có lớp? Gửi yêu cầu vào lớp</Link>}
+    {student && !courses.length && <Link className="btn-outline mb-5" href="/lop">Chưa có lớp? Gửi yêu cầu vào lớp</Link>}
     <div className="dashboard">
       <div className="space-y-5 min-w-0">
         <Card title="Điểm danh trực tiếp" className="live-roll" headerRight={<Link className="text-link" href={student ? "/diem-danh/lich-su" : "/giang-vien/lop"}>{student ? "Chuyên cần" : "Tất cả lớp"}</Link>}>

@@ -42,7 +42,10 @@ export default async function ProfilePage() {
               </div>
             ))}
         </dl>
-        <Link href="/doi-mat-khau" className="btn-outline mt-5">Đổi mật khẩu</Link>
+        <div className="mt-5 flex flex-wrap gap-3">
+          <Link href="/doi-mat-khau" className="btn-outline">Đổi mật khẩu</Link>
+          {currentUser.role === "student" && <Link href="/ca-nhan/thiet-bi" className="btn-outline">Thiết bị điểm danh</Link>}
+        </div>
       </Card>
     </>
   );

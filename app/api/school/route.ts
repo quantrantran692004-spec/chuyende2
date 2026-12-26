@@ -1,5 +1,5 @@
 import { requireUserForApi, HttpError, createErrorResponse } from "@/lib/auth/current-user";
-import { canManage, schoolAction } from "@/lib/common/school";
+import { canManage, schoolAction, DEVICE_REQUEST_PREFIX } from "@/lib/common/school";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin-client";
 
 function check(error: { code: string } | null) {
@@ -41,11 +41,54 @@ export async function POST(request: Request) {
   } catch (error) {return createErrorResponse(error);}
 }
 
+/** Thời điểm gửi lên trùng (đến phút) với thời điểm đang lưu. */
+async function unchanged(table:"exams"|"assignments",column:"exam_at"|"due_at",itemId:string,courseId:string,value:string) {
+  const {data,error}=await createAdminSupabaseClient().from(table).select(column).eq("id",itemId).eq("course_id",courseId).maybeSingle();
+  check(error);
+  const saved=(data as Record<string,string>|null)?.[column];
+  return !!saved && Math.floor(Date.parse(saved)/60000)===Math.floor(Date.parse(value)/60000);
+}
+
 async function handle(input:ReturnType<typeof schoolAction.parse>,actor:Awaited<ReturnType<typeof requireUserForApi>>) {
 
     const db = createAdminSupabaseClient();
     const ok = (message: string) => Response.json({ message });
 
+    if(input.action==="deviceRequest"){
+      if(actor.role!=="student") throw new HttpError(403,"Chỉ sinh viên gửi yêu cầu này.");
+      const device=await db.from("devices").select("id").eq("user_id",actor.id).is("revoked_at",null).maybeSingle();
+      check(device.error);
+      if(!device.data) throw new HttpError(409,"Bạn chưa gắn thiết bị. Hãy gắn máy đang dùng.");
+      const pending=await db.from("service_requests").select("id").eq("student_id",actor.id).eq("status","pending")
+        .like("content",DEVICE_REQUEST_PREFIX+"%").limit(1);
+      check(pending.error);
+      if(pending.data?.length) return ok("Bạn đã gửi yêu cầu. Chờ quản trị duyệt.");
+      check((await db.from("service_requests").insert({student_id:actor.id,kind:"khac",content:DEVICE_REQUEST_PREFIX+input.reason})).error);
+      return ok("Đã gửi yêu cầu gỡ máy cũ. Quản trị duyệt xong bạn sẽ nhận thông báo.");
+    }
+    if(input.action==="deviceResolve"){
+      if(actor.role!=="admin") throw new HttpError(403,"Chỉ quản trị.");
+      const found=await db.from("service_requests").select("student_id,content,status").eq("id",input.requestId).maybeSingle();
+      check(found.error);
+      if(!found.data || found.data.status!=="pending" || !found.data.content.startsWith(DEVICE_REQUEST_PREFIX))
+        throw new HttpError(409,"Yêu cầu đã được xử lý.");
+      const approve=input.approve==="yes";
+      if(approve) check((await db.from("devices").update({revoked_at:new Date().toISOString()})
+        .eq("user_id",found.data.student_id).is("revoked_at",null)).error);
+      check((await db.from("service_requests").update({status:approve?"done":"rejected",admin_note:input.note||null,updated_at:new Date().toISOString()})
+        .eq("id",input.requestId)).error);
+      check((await db.from("notifications").insert({user_id:found.data.student_id,created_by:actor.id,
+        title:approve?"Đã gỡ thiết bị cũ":"Chưa gỡ được thiết bị",
+        body:approve?"Hãy mở Hồ sơ, chọn Thiết bị điểm danh để gắn máy mới.":input.note||"Gặp quản trị để xác minh."})).error);
+      return ok(approve?"Đã gỡ máy cũ và báo cho sinh viên.":"Đã từ chối và báo cho sinh viên.");
+    }
+    if(input.action==="renameSemester"){
+      if(actor.role!=="admin") throw new HttpError(403,"Chỉ quản trị.");
+      const saved=await db.from("courses").update({semester:input.to}).eq("semester",input.from).select("id");
+      check(saved.error);
+      if(!saved.data?.length) throw new HttpError(404,"Không còn lớp nào ở học kỳ này.");
+      return ok(`Đã đổi học kỳ cho ${saved.data.length} lớp.`);
+    }
     if(input.action==="assignLecturer"){
       if(actor.role!=="admin") throw new HttpError(403,"Chỉ quản trị được phân công.");
       const teacher=await db.from("profiles").select("id,full_name").eq("id",input.lecturerId)
@@ -128,7 +171,8 @@ async function handle(input:ReturnType<typeof schoolAction.parse>,actor:Awaited<
       const roster=await db.from("enrollments").select("student_id",{head:true,count:"exact"}).eq("course_id",input.courseId);
       check(roster.error);
       if((roster.count??0)>input.capacity) throw new HttpError(409,"Sức chứa thấp hơn sĩ số.");
-      check((await db.from("courses").update({code:input.code,lecturer_id:teacher.data.id,capacity:input.capacity}).eq("id",input.courseId).select("id").single()).error);
+      check((await db.from("courses").update({code:input.code,lecturer_id:teacher.data.id,capacity:input.capacity,
+        ...(input.semester?{semester:input.semester}:{}),...(input.subjectId?{subject_id:input.subjectId}:{})}).eq("id",input.courseId).select("id").single()).error);
       return ok("Đã cập nhật lớp và phân công.");
     }
     if (input.action === "submit") {
@@ -171,6 +215,19 @@ async function handle(input:ReturnType<typeof schoolAction.parse>,actor:Awaited<
         if(input.kind==="class_sessions")q=q.eq("status","draft");
         check((await q.select("course_id").single()).error);
         return ok("Đã gỡ.");
+      }
+      case "classNotice": {
+        const [course,roster]=await Promise.all([
+          db.from("courses").select("code").eq("id",input.courseId).single(),
+          db.from("enrollments").select("student_id").eq("course_id",input.courseId),
+        ]);
+        check(course.error); check(roster.error);
+        if(!roster.data?.length) throw new HttpError(409,"Lớp chưa có sinh viên.");
+        // Mỗi sinh viên một dòng riêng, để người ngoài lớp không đọc được.
+        check((await db.from("notifications").insert(roster.data.map(row=>({
+          user_id:row.student_id,created_by:actor.id,title:`[${course.data!.code}] ${input.title}`,body:input.body,
+        })))).error);
+        return ok(`Đã gửi tới ${roster.data.length} sinh viên.`);
       }
       case "acceptBatch": {
         const {data,error}=await db.rpc("accept_join_batch",{
@@ -256,7 +313,8 @@ async function handle(input:ReturnType<typeof schoolAction.parse>,actor:Awaited<
         return ok("Đã lưu lịch học.");
       }
       case "exam":
-        if (Date.parse(input.examAt) <= Date.now()) throw new HttpError(400, "Hãy chọn thời gian thi sắp tới.");
+        if (Date.parse(input.examAt) <= Date.now() && !(input.itemId && await unchanged("exams","exam_at",input.itemId,input.courseId,input.examAt)))
+          throw new HttpError(400, "Hãy chọn thời gian thi sắp tới.");
         if(input.itemId){
           check((await db.from("exams").update({exam_at:input.examAt,room:input.room,form:input.form}).eq("course_id",input.courseId).eq("id",input.itemId).select("id").single()).error);
           return ok("Đã cập nhật lịch thi.");
@@ -272,7 +330,9 @@ async function handle(input:ReturnType<typeof schoolAction.parse>,actor:Awaited<
         return ok("Đã gỡ lịch.");
       }
       case "assignment":
-        if (Date.parse(input.dueAt) <= Date.now()) throw new HttpError(400, "Hạn nộp phải ở tương lai.");
+        // Sửa tiêu đề hay nội dung của bài đã hết hạn thì không bắt phải dời hạn.
+        if (Date.parse(input.dueAt) <= Date.now() && !(input.itemId && await unchanged("assignments","due_at",input.itemId,input.courseId,input.dueAt)))
+          throw new HttpError(400, "Hạn nộp phải ở tương lai.");
         if(input.itemId){
           check((await db.from("assignments").update({title:input.title,instructions:input.instructions,due_at:input.dueAt}).eq("course_id",input.courseId).eq("id",input.itemId).select("id").single()).error);
           return ok("Đã cập nhật bài tập.");

@@ -433,3 +433,10 @@ button.text-link.reject-link:hover { background:#fff1f2; }
 @media (prefers-reduced-motion:reduce) {
   .portal-back:hover svg { translate:none; }
 }
+
+/* Thanh tab trong trang lớp và danh mục. */
+.tabs { display:flex; flex-wrap:wrap; gap:4px; margin-bottom:20px; border-bottom:1px solid var(--rule); }
+.tabs a { display:flex; align-items:center; gap:8px; min-height:44px; padding:8px 14px; font-size:.9rem; font-weight:600; color:var(--muted); border-bottom:3px solid transparent; margin-bottom:-1px; border-radius:8px 8px 0 0; }
+.tabs a:hover { background:var(--pale); color:var(--deep); }
+.tabs a[aria-current] { color:var(--navy); border-bottom-color:var(--blue); }
+.tabs b { background:var(--danger); color:var(--surface); border-radius:10px; padding:1px 7px; font-size:.72rem; }
