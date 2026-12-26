@@ -104,15 +104,19 @@ a.list-row:hover, a.list-row:hover strong { color:var(--blue); }
 .time-slot span { color:var(--deep); font-size:.8125rem; }
 
 .auth-shell { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); min-height:100svh; background:var(--surface); }
-.auth-cover { position:relative; isolation:isolate; overflow:hidden; display:flex; flex-direction:column; justify-content:space-between; gap:32px; padding:48px 9% 64px; color:var(--surface); background:linear-gradient(155deg,var(--navy),var(--deep) 65%,var(--blue)); }
+.auth-cover { position:relative; isolation:isolate; overflow:hidden; display:flex; flex-direction:column; justify-content:space-between; gap:24px; padding:40px 9% 44px; color:var(--surface); background:linear-gradient(155deg,var(--navy),var(--deep) 65%,var(--blue)); }
 .auth-cover::before { content:""; position:absolute; inset:0; z-index:-1; background-image:linear-gradient(var(--grid) 1px, transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px); background-size:42px 42px; mask-image:radial-gradient(ellipse, black, transparent 78%); }
 .auth-school { display:flex; align-items:center; gap:16px; color:var(--light); font-size:.875rem; }
 .auth-school img { border-radius:50%; background:var(--surface); padding:4px; }
 .auth-school strong { display:block; font-size:1rem; font-weight:600; margin-top:4px; color:var(--surface); max-width:40ch; text-wrap:balance; }
-.auth-art { position:relative; margin:auto; width:fit-content; }
-.auth-art::before, .auth-art::after { content:""; position:absolute; inset:-36%; z-index:-1; border:1px solid var(--on-dark); border-radius:50%; }
-.auth-art::after { inset:-65%; background: radial-gradient(circle, var(--aura),transparent 70%); }
-.auth-art svg { width:min(30vh,240px); height:auto; }
+.auth-photo { position:relative; margin:auto -5%; padding:16px; }
+/* Bốn góc khung ngắm */
+.auth-photo::before { content:""; position:absolute; inset:0; pointer-events:none; --c:linear-gradient(var(--scan),var(--scan)); background:var(--c) 0 0/44px 3px, var(--c) 0 0/3px 44px, var(--c) 100% 0/44px 3px, var(--c) 100% 0/3px 44px, var(--c) 0 100%/44px 3px, var(--c) 0 100%/3px 44px, var(--c) 100% 100%/44px 3px, var(--c) 100% 100%/3px 44px; background-repeat:no-repeat; }
+.auth-photo img { display:block; width:100%; height:auto; border-radius:14px; box-shadow:0 24px 60px rgb(0 20 45 / 45%); }
+/* Vệt quét đi qua ảnh một lần khi mở trang */
+.auth-photo::after { content:""; position:absolute; left:16px; right:16px; top:16px; height:2px; background:var(--scan); box-shadow:0 0 18px 4px rgb(98 244 218 / 55%); opacity:0; pointer-events:none; animation:photo-scan 2.6s ease-in-out .4s 1; }
+@keyframes photo-scan { 0% { top:16px; opacity:0; } 15%,85% { opacity:1; } 100% { top:calc(100% - 18px); opacity:0; } }
+.auth-mark { position:absolute; right:0; bottom:-22px; width:84px; height:84px; padding:8px; border-radius:16px; background:var(--surface); color:var(--navy); box-shadow:0 12px 28px rgb(0 20 45 / 35%); }
 .cover-title { text-align:center; }
 .cover-title strong { font-size:2.25rem; font-weight:700; }
 .cover-title p { color:var(--light); margin:8px auto 0; }
@@ -139,15 +143,20 @@ a.list-row:hover, a.list-row:hover strong { color:var(--blue); }
   .identity span:last-child { display:none; }
   .brand-link small { display:none; }
   .auth-cover { padding-inline:28px; }
+  .auth-mark { width:68px; height:68px; }
 }
 @media (max-width: 48rem) {
   .auth-shell { display:flex; flex-direction:column; }
-  .auth-cover { padding:24px; gap:24px; }
   .auth-school img { width:48px; }
   .auth-school { font-size:.75rem; }
   .auth-school strong { font-size:.875rem; }
-  .auth-art, .cover-title p { display:none; }
-  .cover-title { text-align:left; }
+  /* Điện thoại: ảnh tràn hết bề ngang, tên ứng dụng nằm trên mặt nước */
+  .cover-title p, .auth-mark, .auth-photo::before, .auth-photo::after { display:none; }
+  .auth-cover { padding:20px 0 0; gap:16px; }
+  .auth-school { padding-inline:20px; }
+  .auth-photo { margin:0; padding:0; }
+  .auth-photo img { height:clamp(130px,22svh,230px); object-fit:cover; object-position:50% 25%; border-radius:0; box-shadow:none; }
+  .cover-title { position:absolute; left:0; right:0; bottom:0; padding:36px 20px 12px; text-align:left; background:linear-gradient(transparent,rgb(6 40 72 / 88%)); }
   .cover-title strong { font-size:1.5rem; }
   .auth-side { flex:1; padding:32px 24px 20px; }
   .auth-form h1 { font-size:1.65rem; }
