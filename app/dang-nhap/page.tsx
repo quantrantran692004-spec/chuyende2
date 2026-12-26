@@ -2,56 +2,77 @@
 
 import Link from "next/link";
 import { AuthShell } from "@/components/layout/AuthShell";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 import { createBrowserSupabaseClient } from "@/lib/supabase/browser-client";
 
-/**
- * Chỉ cho quay lại các trang NỘI BỘ sau khi đăng nhập.
- * Chặn link kiểu "//trang-lừa-đảo.com" hoặc "/\trang-lừa-đảo.com" (open redirect).
- */
-function getSafeReturnPath(requestedPath: string | null): string {
-  if (!requestedPath) return "/trang-chu";
-  const isInternalPath = requestedPath.startsWith("/") && !requestedPath.startsWith("//") && !/[\\\u0000-\u001f]/.test(requestedPath);
-  return isInternalPath ? requestedPath : "/trang-chu";
-}
+import { loginDestination } from "@/lib/auth/login-destination";
+import { AdminKeypad } from "./AdminKeypad";
 
 function LoginForm() {
-  const router = useRouter();
   const searchParams = useSearchParams();
   const [visible, setVisible] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [pin, setPin] = useState("");
   const [pinStep, setPinStep] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  async function handleSubmit(event: React.FormEvent) {
-    event.preventDefault();
-    if (email.trim().toLowerCase() === "admin" && !pinStep) { setPinStep(true); setErrorMessage(null); return; }
-    setIsSubmitting(true);
-    setErrorMessage(null);
+  const admin=email.trim().toLowerCase()==="admin";
 
+  function backToLogin() {
+    setPinStep(false);
+    setPassword("");
+    setVisible(false);
+    setErrorMessage(null);
+  }
+
+  async function login(pin?:string) {
+    if (isSubmitting) return;
+    setErrorMessage(null);
+    if (admin && !pinStep) {
+      setVisible(false);
+      setPinStep(true);
+      return;
+    }
+    if (admin && !pin?.match(/^[0-9]{4}$/)) return;
+    setIsSubmitting(true);
+    setPassword("");
     try {
-      if (email.trim().toLowerCase() === "admin") {
-        const response = await fetch("/api/admin/login", {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({password,pin})});
-        if (!response.ok) return setErrorMessage("Không thể đăng nhập. Kiểm tra tài khoản, mật khẩu và mã.");
+      if (admin) {
+        const response = await fetch("/api/admin/login", {
+          method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({password,pin}),
+        });
+        if (!response.ok) {
+          backToLogin();
+          setErrorMessage("Không thể đăng nhập. Hãy nhập lại mật khẩu và mã quản trị.");
+          setIsSubmitting(false);
+          return;
+        }
       } else {
         const client=createBrowserSupabaseClient();
         const { error } = await client.auth.signInWithPassword({ email: email.trim(), password });
-        if (error) return setErrorMessage("Không thể đăng nhập. Kiểm tra email và mật khẩu của bạn.");
+        if (error) {
+          setErrorMessage("Không thể đăng nhập. Kiểm tra email và mật khẩu của bạn.");
+          setIsSubmitting(false);
+          return;
+        }
       }
-      const next=searchParams.get("next");
-      router.replace(getSafeReturnPath(pinStep && (!next || next==="/trang-chu" || next==="/") ? "/quan-tri" : next));
+      window.location.replace(loginDestination(admin,searchParams));
     } catch {
+      backToLogin();
       setErrorMessage("Không thể kết nối đến máy chủ. Vui lòng thử lại.");
-    } finally { setIsSubmitting(false); }
+      setIsSubmitting(false);
+    }
   }
 
-  return (
-    <form onSubmit={handleSubmit} className="space-y-4">
-      {!pinStep && <><div>
+  if (pinStep) return <AdminKeypad busy={isSubmitting} onConfirm={login} onBack={backToLogin}/>;
+
+  return <>
+    <h1>Đăng nhập</h1>
+    <p className="mb-7">Dùng tài khoản do giảng viên hoặc quản trị viên cấp.</p>
+    <form onSubmit={event=>{event.preventDefault();void login();}} className="space-y-4">
+      <div>
         <label className="label" htmlFor="email">
           Email hoặc tài khoản
         </label>
@@ -78,24 +99,20 @@ function LoginForm() {
           </svg>
         </button></div>
       </div>
-      </>}
-      {pinStep && <><label className="label" htmlFor="admin-pin">Mã 4 số</label><input type="password" id="admin-pin" className="input" inputMode="numeric" pattern="[0-9]{4}" maxLength={4} value={pin} onChange={e => setPin(e.target.value)} autoFocus required /><button type="button" className="text-link" onClick={() => {setPinStep(false);setPin("");setErrorMessage(null);}}>Quay lại</button></>}
       {errorMessage ? <p role="alert" className="text-sm text-ictu-red">{errorMessage}</p> : null}
       <button type="submit" className="btn-primary w-full" disabled={isSubmitting}>
-        {isSubmitting ? "Đang đăng nhập…" : email.trim().toLowerCase() === "admin" && !pinStep ? "Tiếp tục" : "Đăng nhập"}
+        {isSubmitting ? "Đang đăng nhập…" : admin ? "Tiếp tục" : "Đăng nhập"}
       </button>
     </form>
-  );
+    <Link href="/diem-danh-khach" className="btn-outline mt-3 w-full">Chưa có tài khoản? Quét QR tại lớp</Link>
+    <p className="login-hint">Lần đầu đăng nhập, bạn cần đổi mật khẩu tạm và gắn thiết bị trước khi quét mã.</p>
+  </>;
 }
 
 export default function LoginPage() {
   return (
     <AuthShell>
-      <h1>Đăng nhập</h1>
-      <p className="mb-7">Dùng tài khoản do giảng viên hoặc quản trị viên cấp.</p>
       <Suspense fallback={<p>Đang tải biểu mẫu…</p>}><LoginForm /></Suspense>
-      <Link href="/diem-danh-khach" className="btn-outline mt-3 w-full">Chưa có tài khoản? Quét QR tại lớp</Link>
-      <p className="login-hint">Lần đầu đăng nhập, bạn cần đổi mật khẩu tạm và gắn thiết bị trước khi quét mã.</p>
     </AuthShell>
   );
 }

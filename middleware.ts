@@ -53,7 +53,8 @@ export async function middleware(request: NextRequest) {
     const loginUrl = request.nextUrl.clone();
     loginUrl.pathname = "/dang-nhap";
     loginUrl.search = "";
-    loginUrl.searchParams.set("next", path + request.nextUrl.search);
+    // Đăng nhập mới bắt đầu ở trang chính. QR chỉ giữ ý định quét, không mang theo mã cũ.
+    if (path === "/diem-danh/quet") loginUrl.searchParams.set("scan","1");
     const redirect = NextResponse.redirect(loginUrl);
     for (const cookie of response.cookies.getAll()) redirect.cookies.set(cookie);
     redirect.headers.set("Cache-Control","private, no-store");
@@ -69,7 +70,7 @@ export async function middleware(request: NextRequest) {
       }
     }
   }
-  if (!isPublicPath || authData.user) response.headers.set("Cache-Control","private, no-store");
+  if (path === "/dang-nhap" || !isPublicPath || authData.user) response.headers.set("Cache-Control","private, no-store");
   return response;
 }
 

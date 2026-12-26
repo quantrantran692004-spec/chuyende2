@@ -1,5 +1,6 @@
 import { NextRequest } from "next/server";
 import { beforeEach, expect, it, vi } from "vitest";
+import { loginDestination } from "@/lib/auth/login-destination";
 import { middleware } from "../middleware";
 import { sessionCookie } from "@/lib/supabase/session-cookie";
 
@@ -27,12 +28,12 @@ it.each(["/","/quan-tri","/giang-vien/lop?q=DEMO","/diem-danh","/chieu/demo","/d
   expect(response.headers.get("set-cookie")).not.toMatch(/expires|max-age/i);
   expect(response.headers.get("cache-control")).toContain("no-store");
 });
-it("phiên không hợp lệ chuyển tới đăng nhập và giữ đường dẫn",async()=>{
+it("phiên hết hạn chuyển tới đăng nhập và bỏ đường dẫn cũ",async()=>{
   auth.getUser.mockResolvedValueOnce({data:{user:null}});
   const response=await load("/giang-vien/lop?q=DEMO");
   const url=new URL(response.headers.get("location")!);
   expect(url.pathname).toBe("/dang-nhap");
-  expect(url.searchParams.get("next")).toBe("/giang-vien/lop?q=DEMO");
+  expect(url.search).toBe("");
 });
 it("đổi tab và tải Excel không kết thúc phiên",async()=>{
   await load("/quan-tri",{"sec-fetch-dest":"empty",rsc:"1",accept:"*/*"});
@@ -45,4 +46,22 @@ it("đăng nhập và gia hạn dùng cookie phiên",()=>{
 });
 it("đăng xuất vẫn xóa cookie",()=>{
   expect(sessionCookie({maxAge:0,path:"/"})).toEqual({maxAge:0,path:"/"});
+});
+it("trang đăng nhập không được lưu vào bộ nhớ đệm",async()=>{
+  auth.getUser.mockResolvedValueOnce({data:{user:null}});
+  const response=await load("/dang-nhap");
+  expect(response.headers.get("cache-control")).toContain("no-store");
+});
+it("chỉ giữ thao tác quét QR khi sinh viên mở liên kết, bỏ thông tin QR cũ",async()=>{
+  auth.getUser.mockResolvedValueOnce({data:{user:null}});
+  const response=await load("/diem-danh/quet?s=sample&n=1&sig=fixture");
+  const url=new URL(response.headers.get("location")!);
+  expect(url.search).toBe("?scan=1");
+  expect(loginDestination(false,url.searchParams)).toBe("/diem-danh/quet");
+  expect(loginDestination(true,url.searchParams)).toBe("/quan-tri");
+});
+it.each(["","?next=/quan-tri/lop","?next=/giang-vien/buoi/demo","?next=//example.invalid"])("đăng nhập mới luôn về trang chính, bỏ qua %s",query=>{
+  const params=new URLSearchParams(query);
+  expect(loginDestination(true,params)).toBe("/quan-tri");
+  expect(loginDestination(false,params)).toBe("/trang-chu");
 });
