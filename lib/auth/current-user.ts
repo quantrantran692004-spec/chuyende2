@@ -34,17 +34,28 @@ export const ROLE_NAMES: Record<UserRole, string> = {
   admin: "Quản trị",
 };
 
-/** Đọc hồ sơ của người đang đăng nhập. Trả về null nếu chưa đăng nhập hoặc chưa có hồ sơ. */
-export const getCurrentUserProfile = cache(async (): Promise<UserProfile | null> => {
+const readProfile = cache(async (userId: string): Promise<UserProfile | null> => {
   const supabase = await createServerSupabaseClient();
-
-  // getUser() hỏi lại máy chủ Supabase, an toàn hơn đọc thẳng cookie
-  const { data: authData } = await supabase.auth.getUser();
-  if (!authData.user) return null;
-
-  const { data: profile } = await supabase.from("profiles").select("*").eq("id", authData.user.id).single();
+  const { data: profile } = await supabase.from("profiles").select("*").eq("id", userId).single();
   if (profile?.archived) return null;
   return (profile as UserProfile) ?? null;
+});
+
+/**
+ * Hồ sơ người đang đăng nhập, dùng cho TRANG. Trả về null nếu chưa đăng nhập hoặc chưa có hồ sơ.
+ * getClaims() kiểm tra chữ ký phiên ngay tại máy chủ web nên mỗi lần bấm không phải chờ Supabase Auth.
+ */
+export const getCurrentUserProfile = cache(async (): Promise<UserProfile | null> => {
+  const supabase = await createServerSupabaseClient();
+  const { data } = await supabase.auth.getClaims();
+  return data?.claims.sub ? readProfile(data.claims.sub) : null;
+});
+
+/** Dùng cho API ghi dữ liệu: hỏi Supabase Auth để phiên đã bị thu hồi không còn dùng được. */
+export const getVerifiedUserProfile = cache(async (): Promise<UserProfile | null> => {
+  const supabase = await createServerSupabaseClient();
+  const { data } = await supabase.auth.getUser();
+  return data.user ? readProfile(data.user.id) : null;
 });
 
 /**
@@ -74,7 +85,7 @@ export class HttpError extends Error {
  * Ném HttpError 401 nếu chưa đăng nhập, 403 nếu sai vai trò.
  */
 export async function requireUserForApi(allowedRoles?: UserRole[]): Promise<UserProfile> {
-  const profile = await getCurrentUserProfile();
+  const profile = await getVerifiedUserProfile();
   if (!profile) throw new HttpError(401, "Bạn cần đăng nhập");
   if (profile.must_change_password) throw new HttpError(403, "Hãy đổi mật khẩu tạm trước khi tiếp tục");
   if (allowedRoles && !allowedRoles.includes(profile.role)) throw new HttpError(403, "Bạn không có quyền làm việc này");

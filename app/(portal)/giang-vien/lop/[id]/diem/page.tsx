@@ -3,21 +3,14 @@
  * Trang: /giang-vien/lop/<mã lớp>/diem
  * Mục đích: giảng viên nhập điểm quá trình và điểm thi cho cả lớp.
  */
-import { notFound } from "next/navigation";
 import { GradeEditor, type GradeRow } from "./GradeEditor";
 import { ClassHeader } from "@/components/common/ClassHeader";
 import { Card } from "@/components/common/PageParts";
-import { requireUserForPage } from "@/lib/auth/current-user";
-import { createServerSupabaseClient } from "@/lib/supabase/server-client";
+import { loadClass } from "@/lib/common/load-class";
 
 export default async function GradeEntryPage({ params }: { params: Promise<{ id: string }> }) {
-  const currentUser = await requireUserForPage(["lecturer", "admin"]);
   const { id: courseId } = await params;
-  const supabase = await createServerSupabaseClient();
-
-  const { data: course } = await supabase.from("courses").select("id, code, lecturer_id, subjects(name)").eq("id", courseId).maybeSingle();
-  const canEdit = course && (currentUser.role === "admin" || course.lecturer_id === currentUser.id);
-  if (!canEdit) notFound();
+  const { db: supabase, course } = await loadClass(courseId);
 
   const [{ data: enrollments }, { data: savedGrades }] = await Promise.all([
     supabase.from("enrollments").select("profiles(id, full_name, student_code)").eq("course_id", courseId),
@@ -41,7 +34,7 @@ export default async function GradeEntryPage({ params }: { params: Promise<{ id:
   return (
     <>
       <ClassHeader id={courseId} tab="diem" />
-      <Card title={(course as any).subjects?.name}>
+      <Card title={course.subjects?.name}>
         <GradeEditor courseId={courseId} initialRows={gradeRows} />
       </Card>
     </>

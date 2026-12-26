@@ -48,8 +48,10 @@ export async function middleware(request: NextRequest) {
   const path = request.nextUrl.pathname;
   const isPublicPath = path === "/diem-danh-khach" || PUBLIC_PATH_PREFIXES.some((prefix) => path.startsWith(prefix));
 
-  const { data: authData } = await supabase.auth.getUser();
-  if (!authData.user && !isPublicPath) {
+  // Kiểm tra chữ ký phiên tại chỗ (tự làm mới khi hết hạn), không gọi Supabase Auth ở mỗi lần bấm.
+  const { data: authData } = await supabase.auth.getClaims();
+  const signedIn = !!authData?.claims;
+  if (!signedIn && !isPublicPath) {
     const loginUrl = request.nextUrl.clone();
     loginUrl.pathname = "/dang-nhap";
     loginUrl.search = "";
@@ -62,7 +64,7 @@ export async function middleware(request: NextRequest) {
   }
 
   // Chuyển cookie cũ sang cookie phiên khi mở trang, không ghi đè phiên vừa làm mới.
-  if (authData.user && request.headers.get("sec-fetch-dest")==="document" && !response.cookies.getAll().length) {
+  if (signedIn && request.headers.get("sec-fetch-dest")==="document" && !response.cookies.getAll().length) {
     const key = "sb-" + new URL(SUPABASE_URL).hostname.split(".")[0] + "-auth-token";
     for (const {name,value} of request.cookies.getAll()) {
       if (name===key || name.startsWith(key+".")) {
@@ -70,7 +72,7 @@ export async function middleware(request: NextRequest) {
       }
     }
   }
-  if (path === "/dang-nhap" || !isPublicPath || authData.user) response.headers.set("Cache-Control","private, no-store");
+  if (path === "/dang-nhap" || !isPublicPath || signedIn) response.headers.set("Cache-Control","private, no-store");
   return response;
 }
 

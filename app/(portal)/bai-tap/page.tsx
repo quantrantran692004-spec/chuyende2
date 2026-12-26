@@ -6,6 +6,7 @@ import { SchoolForm } from "@/components/common/SchoolForm";
 import { requireUserForPage } from "@/lib/auth/current-user";
 import { myCourses } from "@/lib/common/courses";
 import { formatDateTime } from "@/lib/common/format-display";
+import { loadClass } from "@/lib/common/load-class";
 import { createServerSupabaseClient } from "@/lib/supabase/server-client";
 
 export default async function Assignments({searchParams}:{searchParams:Promise<{course?:string}>}) {
@@ -16,8 +17,10 @@ export default async function Assignments({searchParams}:{searchParams:Promise<{
   const {course} = await searchParams;
   const selected = courses.find(c => c.id === course);
   const ids = selected ? [selected.id] : courses.map(c => c.id);
-  const {data:tasks,error} = ids.length ? await db.from("assignments")
-    .select("id,course_id,title,due_at,submissions(student_id)").in("course_id",ids).order("due_at", { ascending: false }) : {data:[],error:null};
+  const [{data:tasks,error}] = await Promise.all([
+    ids.length ? db.from("assignments").select("id,course_id,title,due_at,submissions(student_id)").in("course_id",ids).order("due_at", { ascending: false }) : {data:[],error:null},
+    !student && selected ? loadClass(selected.id) : null, // tải đầu trang lớp cùng lúc
+  ]);
   if (error) throw error;
   const now = Date.now();
   const ordered = [...tasks].sort((a,b) => {

@@ -1,12 +1,12 @@
 import { z } from "zod";
-import { createErrorResponse, getCurrentUserProfile, HttpError } from "@/lib/auth/current-user";
+import { createErrorResponse, getVerifiedUserProfile, HttpError } from "@/lib/auth/current-user";
 import { createServerSupabaseClient } from "@/lib/supabase/server-client";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin-client";
 
 export async function POST(request: Request) {
   try {
     if (!request.headers.get("content-type")?.startsWith("application/json")) throw new HttpError(415, "Yêu cầu không hợp lệ");
-    const current = await getCurrentUserProfile();
+    const current = await getVerifiedUserProfile();
     if (!current) throw new HttpError(401, "Phiên đã hết hạn. Hãy đăng nhập lại.");
     const { password } = z.object({ password: z.string().min(10).max(72).refine(s => s.trim().length >= 10) }).parse(await request.json());
     const admin = current.must_change_password ? createAdminSupabaseClient() : null;

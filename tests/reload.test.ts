@@ -6,7 +6,7 @@ import { sessionCookie } from "@/lib/supabase/session-cookie";
 
 const auth = vi.hoisted(()=>({
   signOut:vi.fn(),
-  getUser:vi.fn(async():Promise<{data:{user:{id:string}|null}}>=>({data:{user:{id:"demo"}}})),
+  getClaims:vi.fn(async():Promise<{data:{claims:{sub:string}}|null}>=>({data:{claims:{sub:"demo"}}})),
 }));
 vi.mock("@/lib/supabase/environment",()=>({
   SUPABASE_URL:"https://test.supabase.co", SUPABASE_PUBLIC_KEY:"fixture"
@@ -22,14 +22,14 @@ function load(path:string,headers:Record<string,string>={}){
 it.each(["/","/quan-tri","/giang-vien/lop?q=DEMO","/diem-danh","/chieu/demo","/doi-mat-khau"])("mở lại %s giữ phiên hợp lệ",async path=>{
   const response=await load(path);
   expect(response.headers.has("location")).toBe(false);
-  expect(auth.getUser).toHaveBeenCalledOnce();
+  expect(auth.getClaims).toHaveBeenCalledOnce();
   expect(auth.signOut).not.toHaveBeenCalled();
   expect(response.cookies.getAll().map(c=>c.value)).toEqual(["a","b"]);
   expect(response.headers.get("set-cookie")).not.toMatch(/expires|max-age/i);
   expect(response.headers.get("cache-control")).toContain("no-store");
 });
 it("phiên hết hạn chuyển tới đăng nhập và bỏ đường dẫn cũ",async()=>{
-  auth.getUser.mockResolvedValueOnce({data:{user:null}});
+  auth.getClaims.mockResolvedValueOnce({data:null});
   const response=await load("/giang-vien/lop?q=DEMO");
   const url=new URL(response.headers.get("location")!);
   expect(url.pathname).toBe("/dang-nhap");
@@ -38,7 +38,7 @@ it("phiên hết hạn chuyển tới đăng nhập và bỏ đường dẫn cũ
 it("đổi tab và tải Excel không kết thúc phiên",async()=>{
   await load("/quan-tri",{"sec-fetch-dest":"empty",rsc:"1",accept:"*/*"});
   await load("/api/courses/demo/report");
-  expect(auth.getUser).toHaveBeenCalledTimes(1);
+  expect(auth.getClaims).toHaveBeenCalledTimes(1);
   expect(auth.signOut).not.toHaveBeenCalled();
 });
 it("đăng nhập và gia hạn dùng cookie phiên",()=>{
@@ -48,12 +48,12 @@ it("đăng xuất vẫn xóa cookie",()=>{
   expect(sessionCookie({maxAge:0,path:"/"})).toEqual({maxAge:0,path:"/"});
 });
 it("trang đăng nhập không được lưu vào bộ nhớ đệm",async()=>{
-  auth.getUser.mockResolvedValueOnce({data:{user:null}});
+  auth.getClaims.mockResolvedValueOnce({data:null});
   const response=await load("/dang-nhap");
   expect(response.headers.get("cache-control")).toContain("no-store");
 });
 it("chỉ giữ thao tác quét QR khi sinh viên mở liên kết, bỏ thông tin QR cũ",async()=>{
-  auth.getUser.mockResolvedValueOnce({data:{user:null}});
+  auth.getClaims.mockResolvedValueOnce({data:null});
   const response=await load("/diem-danh/quet?s=sample&n=1&sig=fixture");
   const url=new URL(response.headers.get("location")!);
   expect(url.search).toBe("?scan=1");
