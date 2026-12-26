@@ -128,7 +128,7 @@ export default async function CourseDetailPage({ params, searchParams }: { param
             <ul className="divide-y divide-slate-100">
               {classSessions.map((classSession) => (
                 <li key={classSession.id} className="flex items-center justify-between py-2 text-sm">
-                  <Link href={`/giang-vien/buoi/${classSession.id}`} className="hover:text-ictu">
+                  <Link href={`/giang-vien/buoi/${classSession.id}`} className="session-link">
                     <div className="font-medium">{classSession.title}</div>
                     <div className="text-xs text-slate-500">{formatDateTime(classSession.opens_at)}</div>
                   </Link>

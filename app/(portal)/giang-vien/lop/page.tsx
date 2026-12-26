@@ -43,7 +43,7 @@ export default async function CourseListPage({searchParams}:{searchParams:Promis
       {courses?.length ? (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {courses.slice(0,24).map((course: any) => (
-            <Link key={course.id} href={`/giang-vien/lop/${course.id}`} className="card block p-4 transition hover:shadow-md">
+            <Link key={course.id} href={`/giang-vien/lop/${course.id}`} className="card block p-4">
               <div className="text-xs font-semibold text-ictu">
                 {course.code} · {course.semester}
               </div>

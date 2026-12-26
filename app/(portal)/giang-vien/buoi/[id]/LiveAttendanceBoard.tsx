@@ -183,7 +183,7 @@ export function LiveAttendanceBoard({ classSession, students }: { classSession: 
       {/* Ô thống kê, bấm để lọc bảng */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
         {summaryBoxes.map((box) => (
-          <button key={box.filter} onClick={() => setListFilter(box.filter)} className={`card p-3 text-left ${listFilter === box.filter ? "ring-2 ring-ictu" : ""}`}>
+          <button aria-pressed={listFilter === box.filter} key={box.filter} onClick={() => setListFilter(box.filter)} className={`card p-3 text-left ${listFilter === box.filter ? "ring-2 ring-ictu" : ""}`}>
             <div className="text-xs text-slate-500">{box.label}</div>
             <div className="text-2xl font-bold text-ictu-dark">{loaded ? box.count : "—"}</div>
           </button>

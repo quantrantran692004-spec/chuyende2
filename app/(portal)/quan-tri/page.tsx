@@ -46,7 +46,7 @@ export default async function AdminOverviewPage() {
           ["/quan-tri/tai-khoan?role=lecturer","1. Giảng viên","Cấp tài khoản, chỉnh hồ sơ, cấp lại mật khẩu hoặc khôi phục."],
           ["/quan-tri/lop","2. Tạo và phân công lớp","Chọn học phần, phòng học và người phụ trách."],
           ["/giang-vien/lop","3. Quản lý lớp","Thêm sinh viên, đổi giảng viên, mở QR và xem sổ cả kỳ."],
-        ].map(([href,title,description])=><Link className="card p-5 hover:border-ictu" key={href} href={href}><strong className="text-ictu">{title} →</strong><p className="mt-2 text-sm text-slate-600">{description}</p></Link>)}
+        ].map(([href,title,description])=><Link className="card p-5" key={href} href={href}><strong className="text-ictu">{title}</strong><p className="mt-2 text-sm text-slate-600">{description}</p></Link>)}
       </div>
       <div className="mb-6 flex flex-wrap gap-3">
         <Link href="/quan-tri/nhap" className="btn-primary">Nhập hàng loạt từ Excel</Link>
