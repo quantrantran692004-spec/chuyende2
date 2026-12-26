@@ -1,0 +1,39 @@
+import { z } from "zod";
+
+const id = z.string().uuid();
+const email = z.string().trim().email().max(254).toLowerCase();
+const studentCode = z.string().trim().min(2).max(40).toUpperCase();
+const birthday = z.string().date().refine(s => s >= "1900-01-01" && new Date(s + "T00:00:00+07:00") < new Date());
+const studentDetails = {
+  studentCode, className:z.string().trim().min(1).max(80), birthday,
+  faculty:z.string().trim().max(120), phone:z.string().trim().regex(/^(?:[+]?[0-9 ]{8,16})?$/),
+};
+const name = z.string().trim().min(2).max(120);
+const due = z.string().datetime({ offset: true });
+const temporaryPassword = z.string().min(10).max(72).refine(value => value.trim().length >= 10);
+export const schoolAction = z.discriminatedUnion("action", [
+  z.object({ action: z.literal("quick"), code:name, name, semester:name, roomId:z.union([id,z.literal("")]), credits:z.coerce.number().int().min(1).max(10) }),
+  z.object({ action: z.literal("profile"), profileId:id, name, ...studentDetails }),
+  z.object({ action: z.literal("reset"), profileId: id, temporaryPassword }),
+  z.object({ action: z.literal("lecturer"), email, name, temporaryPassword }),
+  z.object({ action: z.literal("student"), courseId: id, ...studentDetails, name, email, temporaryPassword }),
+  z.object({ action: z.literal("enroll"), courseId: id, studentCode, email }),
+  z.object({ action: z.literal("subject"), code: name, name, credits: z.coerce.number().int().min(1).max(10) }),
+  z.object({ action: z.literal("course"), code: name, semester: name, lecturerId: id, roomId: id, subjectId: id, capacity: z.coerce.number().int().min(1).max(300) }),
+  z.object({ action: z.literal("schedule"), courseId: id, roomId: id, weekday: z.coerce.number().int().min(2).max(8), start: z.coerce.number().int().min(1).max(15), periods: z.coerce.number().int().min(1).max(6) }),
+  z.object({ action: z.literal("exam"), courseId: id, examAt: due, room: name, form: name }),
+  z.object({ action: z.literal("removeSchedule"), courseId: id, itemId: id }),
+  z.object({ action: z.literal("removeExam"), courseId: id, itemId: id }),
+  z.object({ action: z.literal("assignment"), courseId: id, title: z.string().trim().min(1).max(160), instructions: z.string().trim().min(1).max(5000), dueAt: due }),
+  z.object({ action: z.literal("submit"), assignmentId: id, content: z.string().trim().min(1).max(8000) }),
+]);
+
+export type SchoolAction = z.infer<typeof schoolAction>;
+
+export function canManage(role: string, actor: string, lecturer: string | null) {
+  return role === "admin" || (role === "lecturer" && actor === lecturer);
+}
+
+export function vietnamInput(date: Date) {
+  return new Date(date.getTime() + 7 * 3600000).toISOString().slice(0, 16);
+}

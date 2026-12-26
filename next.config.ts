@@ -20,6 +20,7 @@ const SECURITY_HEADERS = [
 ];
 
 const nextConfig: NextConfig = {
+  devIndicators: false,
   serverExternalPackages: ["exceljs"],
   async headers() {
     return [{ source: "/:path*", headers: SECURITY_HEADERS }];

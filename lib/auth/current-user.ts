@@ -7,6 +7,7 @@
  * - Trong API:   dùng requireUserForApi()   -> chưa đăng nhập thì trả lỗi 401/403.
  */
 import { redirect } from "next/navigation";
+import { cache } from "react";
 import { createServerSupabaseClient } from "@/lib/supabase/server-client";
 
 export type UserRole = "student" | "lecturer" | "admin";
@@ -15,6 +16,7 @@ export type UserRole = "student" | "lecturer" | "admin";
 export type UserProfile = {
   id: string;
   role: UserRole;
+  must_change_password: boolean;
   full_name: string;
   email: string | null;
   student_code: string | null;
@@ -33,7 +35,7 @@ export const ROLE_NAMES: Record<UserRole, string> = {
 };
 
 /** Đọc hồ sơ của người đang đăng nhập. Trả về null nếu chưa đăng nhập hoặc chưa có hồ sơ. */
-export async function getCurrentUserProfile(): Promise<UserProfile | null> {
+export const getCurrentUserProfile = cache(async (): Promise<UserProfile | null> => {
   const supabase = await createServerSupabaseClient();
 
   // getUser() hỏi lại máy chủ Supabase, an toàn hơn đọc thẳng cookie
@@ -42,7 +44,7 @@ export async function getCurrentUserProfile(): Promise<UserProfile | null> {
 
   const { data: profile } = await supabase.from("profiles").select("*").eq("id", authData.user.id).single();
   return (profile as UserProfile) ?? null;
-}
+});
 
 /**
  * Dùng ở đầu mỗi TRANG cần đăng nhập.
@@ -51,6 +53,7 @@ export async function getCurrentUserProfile(): Promise<UserProfile | null> {
 export async function requireUserForPage(allowedRoles?: UserRole[]): Promise<UserProfile> {
   const profile = await getCurrentUserProfile();
   if (!profile) redirect("/dang-nhap");
+  if (profile.must_change_password) redirect("/doi-mat-khau");
   if (allowedRoles && !allowedRoles.includes(profile.role)) redirect("/trang-chu");
   return profile;
 }
@@ -72,6 +75,7 @@ export class HttpError extends Error {
 export async function requireUserForApi(allowedRoles?: UserRole[]): Promise<UserProfile> {
   const profile = await getCurrentUserProfile();
   if (!profile) throw new HttpError(401, "Bạn cần đăng nhập");
+  if (profile.must_change_password) throw new HttpError(403, "Hãy đổi mật khẩu tạm trước khi tiếp tục");
   if (allowedRoles && !allowedRoles.includes(profile.role)) throw new HttpError(403, "Bạn không có quyền làm việc này");
   return profile;
 }
@@ -91,6 +95,7 @@ export function createErrorResponse(error: unknown) {
     return Response.json({ code: 400, message: "Dữ liệu gửi lên không hợp lệ" }, { status: 400 });
   }
 
-  console.error(error);
+  if (error instanceof SyntaxError) return Response.json({ message: "Nội dung gửi lên không hợp lệ" }, { status: 400 });
+  console.error("Lỗi xử lý API", error instanceof Error ? error.name : "database");
   return Response.json({ code: 500, message: "Lỗi máy chủ, thử lại sau" }, { status: 500 });
 }

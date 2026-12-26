@@ -28,6 +28,10 @@ export async function getDeviceFingerprint(): Promise<string> {
     localStorage.setItem(STORAGE_KEY, randomDeviceId);
   }
 
+  // Giữ mã đã tính lần đầu để xoay màn hình hoặc cập nhật trình duyệt không làm đổi máy.
+  const cachedKey = STORAGE_KEY + "_fingerprint";
+  const existing = localStorage.getItem(cachedKey);
+  if (existing && /^[a-f0-9]{64}$/.test(existing)) return existing;
   const deviceTraits = [
     navigator.userAgent,
     screen.width,
@@ -36,5 +40,7 @@ export async function getDeviceFingerprint(): Promise<string> {
     Intl.DateTimeFormat().resolvedOptions().timeZone,
   ].join("|");
 
-  return hashWithSha256(`${randomDeviceId}|${deviceTraits}`);
+  const fingerprint = await hashWithSha256(`${randomDeviceId}|${deviceTraits}`);
+  localStorage.setItem(cachedKey, fingerprint);
+  return fingerprint;
 }

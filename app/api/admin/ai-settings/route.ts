@@ -29,9 +29,9 @@ export async function POST(request: Request) {
     const formData = aiSettingsSchema.parse(await request.json());
     const adminDatabase = createAdminSupabaseClient();
 
-    const { data: currentSettings } = await adminDatabase.from("ai_settings").select("api_key_enc, api_key_last4").eq("id", 1).maybeSingle();
+    const { data: currentSettings } = await adminDatabase.from("ai_settings").select("provider, api_key_enc, api_key_last4").eq("id", 1).maybeSingle();
     if (!formData.apiKey && !currentSettings) throw new HttpError(400, "Cần nhập API key lần đầu");
-    if (formData.provider === "openai_compatible" && !formData.baseUrl) throw new HttpError(400, "Dịch vụ tương thích OpenAI cần base URL");
+    if (!formData.apiKey && currentSettings?.provider !== formData.provider) throw new HttpError(400, "Cần nhập khóa mới khi đổi nhà cung cấp.");
 
     const newApiKey = formData.apiKey?.trim();
     const settingsRow = {

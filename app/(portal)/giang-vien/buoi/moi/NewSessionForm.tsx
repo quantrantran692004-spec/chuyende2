@@ -4,6 +4,8 @@
  */
 "use client";
 
+import { vietnamInput } from "@/lib/common/school";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
@@ -12,12 +14,6 @@ type RoomOption = { id: string; name: string; hasNetwork: boolean };
 type NewSessionFormProps = { courseOptions: CourseOption[]; rooms: RoomOption[]; preselectedCourseId?: string };
 
 const DEFAULT_OPEN_MINUTES = 15;
-
-/** Đổi Date thành chuỗi "YYYY-MM-DDTHH:mm" cho ô chọn ngày giờ (datetime-local). */
-function toDateTimeInputValue(date: Date): string {
-  const twoDigits = (value: number) => String(value).padStart(2, "0");
-  return `${date.getFullYear()}-${twoDigits(date.getMonth() + 1)}-${twoDigits(date.getDate())}T${twoDigits(date.getHours())}:${twoDigits(date.getMinutes())}`;
-}
 
 export function NewSessionForm({ courseOptions, rooms, preselectedCourseId }: NewSessionFormProps) {
   const router = useRouter();
@@ -29,22 +25,25 @@ export function NewSessionForm({ courseOptions, rooms, preselectedCourseId }: Ne
   const [opensAt, setOpensAt] = useState("");
   const [closesAt, setClosesAt] = useState("");
   const [rotateSeconds, setRotateSeconds] = useState(10);
-  const [checkGps, setCheckGps] = useState(true);
-  const [checkNetwork, setCheckNetwork] = useState(true);
+  const [checkGps, setCheckGps] = useState(Boolean(roomId));
+  const [checkNetwork, setCheckNetwork] = useState(Boolean(rooms.find(r => r.id === roomId)?.hasNetwork));
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
     const now = new Date();
-    setTitle(`Buổi học ngày ${now.toLocaleDateString("vi-VN")}`);
-    setOpensAt(toDateTimeInputValue(now));
-    setClosesAt(toDateTimeInputValue(new Date(now.getTime() + DEFAULT_OPEN_MINUTES * 60_000)));
+    setTitle(`Buổi học ngày ${now.toLocaleDateString("vi-VN", {timeZone:"Asia/Ho_Chi_Minh"})}`);
+    setOpensAt(vietnamInput(now));
+    setClosesAt(vietnamInput(new Date(now.getTime() + DEFAULT_OPEN_MINUTES * 60_000)));
   }, []);
 
   /** Đổi lớp thì tự chọn phòng mặc định của lớp đó. */
   function handleCourseChange(newCourseId: string) {
     setCourseId(newCourseId);
-    setRoomId(courseOptions.find((course) => course.id === newCourseId)?.defaultRoomId ?? "");
+    const room = courseOptions.find((course) => course.id === newCourseId)?.defaultRoomId ?? "";
+    setRoomId(room);
+    setCheckGps(Boolean(room));
+    setCheckNetwork(Boolean(rooms.find(r => r.id === room)?.hasNetwork));
   }
 
   async function handleSubmit(event: React.FormEvent) {
@@ -55,8 +54,8 @@ export function NewSessionForm({ courseOptions, rooms, preselectedCourseId }: Ne
     try {
       const submitter = (event.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null;
       const openImmediately = submitter?.value !== "draft";
-      const openingDate = openImmediately ? new Date() : new Date(opensAt);
-      const closingDate = new Date(closesAt);
+      const openingDate = openImmediately ? new Date() : new Date(opensAt + ":00+07:00");
+      const closingDate = new Date(closesAt + ":00+07:00");
       if (!Number.isFinite(openingDate.getTime()) || !Number.isFinite(closingDate.getTime()) || closingDate <= openingDate) {
         setErrorMessage("Giờ đóng phải sau giờ mở.");
         return;
@@ -106,6 +105,8 @@ export function NewSessionForm({ courseOptions, rooms, preselectedCourseId }: Ne
             </option>
           ))}
         </select>
+        <p className="text-sm text-slate-600 sm:col-span-2">Buổi nháp cần mở thủ công. Khi hết giờ, sinh viên không thể quét thêm. Chọn đóng buổi để chốt danh sách vắng.</p>
+      {courseId && <Link href={`/giang-vien/lop/${courseId}/quan-ly`} className="text-link sm:col-span-2">Thêm sinh viên cho lớp đã chọn</Link>}
       </div>
 
       <div className="sm:col-span-2">
@@ -115,7 +116,7 @@ export function NewSessionForm({ courseOptions, rooms, preselectedCourseId }: Ne
 
       <div>
         <label className="label" htmlFor="session-room">Phòng học</label>
-        <select id="session-room" className="input" value={roomId} onChange={(event) => setRoomId(event.target.value)}>
+        <select id="session-room" className="input" value={roomId} onChange={(event) => { setRoomId(event.target.value); setCheckGps(Boolean(event.target.value)); setCheckNetwork(Boolean(rooms.find(r => r.id === event.target.value)?.hasNetwork)); }}>
           <option value="">Không kiểm tra phòng</option>
           {rooms.map((room) => (
             <option key={room.id} value={room.id}>
@@ -131,12 +132,12 @@ export function NewSessionForm({ courseOptions, rooms, preselectedCourseId }: Ne
       </div>
 
       <div>
-        <label className="label" htmlFor="session-opens">Giờ mở khi lưu nháp</label>
+        <label className="label" htmlFor="session-opens">Giờ dự kiến (Việt Nam)</label>
         <input id="session-opens" type="datetime-local" className="input" value={opensAt} onChange={(event) => setOpensAt(event.target.value)} required />
       </div>
 
       <div>
-        <label className="label" htmlFor="session-closes">Đóng điểm danh</label>
+        <label className="label" htmlFor="session-closes">Giờ kết thúc (Việt Nam)</label>
         <input id="session-closes" type="datetime-local" className="input" value={closesAt} onChange={(event) => setClosesAt(event.target.value)} required />
       </div>
 
@@ -147,6 +148,7 @@ export function NewSessionForm({ courseOptions, rooms, preselectedCourseId }: Ne
         <input type="checkbox" checked={checkNetwork} onChange={(event) => setCheckNetwork(event.target.checked)} /> Kiểm tra mạng wifi của trường
       </label>
 
+      {!checkGps && !checkNetwork && <p className="text-sm text-amber-800 sm:col-span-2">Không có GPS hoặc mạng để đối chiếu. Mọi lượt quét cần giảng viên duyệt.</p>}
       {checkNetwork && roomId && !rooms.find((room) => room.id === roomId)?.hasNetwork ? (
         <p className="text-sm text-amber-800 sm:col-span-2">Phòng chưa có dải IP cho phép. Lượt quét sẽ được đánh dấu nghi vấn cho đến khi quản trị cấu hình mạng.</p>
       ) : null}

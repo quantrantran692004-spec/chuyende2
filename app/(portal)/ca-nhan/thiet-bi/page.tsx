@@ -26,7 +26,7 @@ export default async function DevicePage() {
         <Card title="Vì sao phải gắn thiết bị?">
           <ul className="list-disc space-y-1 pl-5 text-sm text-slate-600">
             <li>Mỗi tài khoản chỉ điểm danh được trên một máy đã gắn.</li>
-            <li>Mỗi máy chỉ điểm danh cho một người trong một buổi, nên không thể đăng nhập nhiều tài khoản để điểm danh hộ.</li>
+            <li>Dùng cùng một trình duyệt khi gắn thiết bị và quét mã. Không dùng chế độ riêng tư.</li>
             <li>Đổi điện thoại hoặc xoá dữ liệu trình duyệt thì nhờ quản trị gỡ máy cũ, rồi gắn lại.</li>
           </ul>
         </Card>

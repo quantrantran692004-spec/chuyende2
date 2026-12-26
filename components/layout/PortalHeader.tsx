@@ -13,46 +13,25 @@ type PortalHeaderProps = { currentUser: UserProfile; unreadNotificationCount: nu
 
 export function PortalHeader({ currentUser, unreadNotificationCount }: PortalHeaderProps) {
   return (
-    <header>
-      <div className="bg-ictu-dark text-white">
-        <div className="mx-auto flex max-w-7xl items-center gap-4 px-4 py-3">
-          {/* Logo và tên trường */}
-          <Link href="/trang-chu" className="flex items-center gap-3">
-            <Image src="/logo-ictu.png" alt="Logo trường" width={56} height={56} className="rounded-full bg-white p-0.5" priority />
-            <div className="leading-tight">
-              <div className="text-[11px] font-semibold uppercase tracking-wider text-sky-200">Đại học Thái Nguyên</div>
-              <div className="text-sm font-bold uppercase sm:text-base">Trường ĐH Công nghệ Thông tin và Truyền thông</div>
-              <div className="text-[11px] text-sky-100/80">Cổng điểm danh &amp; quản lý đào tạo · bản demo đồ án</div>
-            </div>
-          </Link>
-
-          <div className="ml-auto flex items-center gap-4">
-            {/* Chuông thông báo, có số thông báo chưa đọc */}
-            <Link href="/thong-bao" className="relative rounded-full p-2 hover:bg-white/10" aria-label={`Thông báo, ${unreadNotificationCount} chưa đọc`}>
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                <path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" />
-                <path d="M13.7 21a2 2 0 0 1-3.4 0" />
-              </svg>
-              {unreadNotificationCount > 0 ? (
-                <span className="absolute -right-0.5 -top-0.5 rounded-full bg-orange-500 px-1.5 text-[10px] font-bold">{unreadNotificationCount}</span>
-              ) : null}
-            </Link>
-
-            {/* Thông tin người đăng nhập */}
-            <div className="hidden text-right text-xs sm:block">
-              <div className="font-semibold">
-                {currentUser.student_code ? `${currentUser.student_code} · ` : ""}
-                {currentUser.full_name}
-              </div>
-              <div className="text-white/75">
-                {ROLE_NAMES[currentUser.role]}
-                {currentUser.class_name ? ` · Lớp ${currentUser.class_name}` : ""}
-                {currentUser.faculty ? ` · ${currentUser.faculty}` : ""}
-              </div>
-              <LogoutButton />
-            </div>
-          </div>
-        </div>
+    <header className="portal-header">
+      <div className="portal-brand">
+        <Link href="/trang-chu" className="brand-link" aria-label="ICTU, trang chủ">
+          <Image src="/logo-ictu.png" alt="" width={46} height={46} priority />
+          <span><span className="hidden sm:inline">ICTU <span className="brand-divider">/</span> </span>Điểm danh QR
+            <small>Trường Đại học Công nghệ Thông tin và Truyền thông</small>
+          </span>
+        </Link>
+        <Link href="/thong-bao" className="bell" aria-label={`Thông báo, ${unreadNotificationCount} chưa đọc`}>
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
+            <path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M14 20a2 2 0 0 1-4 0" />
+          </svg>
+          {unreadNotificationCount > 0 && <b>{unreadNotificationCount}</b>}
+        </Link>
+        <Link href="/ca-nhan/ho-so" className="identity" aria-label={`Hồ sơ của ${currentUser.full_name}`}>
+          <span className="avatar">{currentUser.full_name.split(" ").at(-1)?.[0]?.toUpperCase()}</span>
+          <span>{currentUser.full_name}<small>{[ROLE_NAMES[currentUser.role],currentUser.student_code].filter(Boolean).join(" / ")}</small></span>
+        </Link>
+        <LogoutButton />
       </div>
       <MenuBar role={currentUser.role} />
     </header>

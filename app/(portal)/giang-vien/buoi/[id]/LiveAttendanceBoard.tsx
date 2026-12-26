@@ -8,6 +8,7 @@
  */
 "use client";
 
+import { ProfilePhoto } from "@/components/common/ProfilePhoto";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
@@ -18,9 +19,9 @@ import { createBrowserSupabaseClient } from "@/lib/supabase/browser-client";
 import { SessionQrPreview } from "./SessionQrPreview";
 
 type AttendanceRecord = { id: string; student_id: string; status: string; reasons: string[]; scanned_at: string | null; edit_note: string | null };
-type Student = { id: string; full_name: string; student_code: string };
+type Student = { id: string; full_name: string; student_code: string; profile_photos: {photo: string}|null };
 /** "all" = tất cả, "not_scanned" = chưa quét, còn lại là trạng thái điểm danh. */
-type ListFilter = "all" | "present" | "suspect" | "absent" | "not_scanned";
+type ListFilter = "all" | "present" | "suspect" | "absent" | "excused" | "not_scanned";
 
 export function LiveAttendanceBoard({ classSession, students }: { classSession: any; students: Student[] }) {
   const router = useRouter();
@@ -29,14 +30,30 @@ export function LiveAttendanceBoard({ classSession, students }: { classSession: 
   const [listFilter, setListFilter] = useState<ListFilter>("all");
   const [isBusy, setIsBusy] = useState(false);
 
+  const [editing, setEditing] = useState<AttendanceRecord | null>(null);
+  const [message, setMessage] = useState("");
+  const [refreshKey, setRefreshKey] = useState(0);
+  const [now, setNow] = useState(() => Date.now());
+  const [search, setSearch] = useState("");
+  const [loaded, setLoaded] = useState(false);
+
   // Tải danh sách điểm danh và lắng nghe thay đổi trực tiếp
   useEffect(() => {
+    let alive = true;
+    let sequence = 0;
     function loadAttendance() {
+      const request = ++sequence;
       supabase
         .from("attendance")
         .select("id, student_id, status, reasons, scanned_at, edit_note")
         .eq("session_id", classSession.id)
-        .then(({ data }) => setAttendanceRecords((data as AttendanceRecord[]) ?? []));
+        .then(({ data, error }) => {
+          if (!alive || request !== sequence) return;
+          if (error) { setMessage("Chưa cập nhật được bảng. Đang thử lại…"); return; }
+          setAttendanceRecords((data as AttendanceRecord[]) ?? []);
+          setLoaded(true);
+          setMessage(previous => previous.startsWith("Chưa cập nhật") ? "" : previous);
+        });
     }
     loadAttendance();
 
@@ -46,10 +63,15 @@ export function LiveAttendanceBoard({ classSession, students }: { classSession: 
       .on("postgres_changes", { event: "*", schema: "public", table: "attendance", filter: `session_id=eq.${classSession.id}` }, loadAttendance)
       .subscribe();
 
+    const backup = setInterval(loadAttendance, 15000);
+    const clock = setInterval(() => setNow(Date.now()), 1000);
     return () => {
+      alive = false;
+      clearInterval(backup);
+      clearInterval(clock);
       supabase.removeChannel(realtimeChannel);
     };
-  }, [supabase, classSession.id]);
+  }, [supabase, classSession.id, refreshKey]);
 
   const recordByStudent = new Map(attendanceRecords.map((record) => [record.student_id, record]));
   const countWithStatus = (status: string) => attendanceRecords.filter((record) => record.status === status).length;
@@ -58,6 +80,7 @@ export function LiveAttendanceBoard({ classSession, students }: { classSession: 
   const visibleRows = students
     .map((student) => ({ student, record: recordByStudent.get(student.id) }))
     .sort((first, second) => (first.student.student_code ?? "").localeCompare(second.student.student_code ?? ""))
+    .filter(({student}) => (student.full_name + " " + student.student_code).toLowerCase().includes(search.trim().toLowerCase()))
     .filter(({ record }) => {
       if (listFilter === "all") return true;
       if (listFilter === "not_scanned") return !record;
@@ -67,7 +90,8 @@ export function LiveAttendanceBoard({ classSession, students }: { classSession: 
   const summaryBoxes: { filter: ListFilter; label: string; count: number }[] = [
     { filter: "all", label: "Sĩ số", count: students.length },
     { filter: "present", label: "Có mặt", count: countWithStatus("present") },
-    { filter: "suspect", label: "Nghi vấn", count: countWithStatus("suspect") },
+    { filter: "suspect", label: "Chờ duyệt", count: countWithStatus("suspect") },
+    { filter: "excused", label: "Có phép", count: countWithStatus("excused") },
     { filter: "absent", label: "Vắng", count: countWithStatus("absent") },
     { filter: "not_scanned", label: "Chưa quét", count: students.length - attendanceRecords.length },
   ];
@@ -75,41 +99,47 @@ export function LiveAttendanceBoard({ classSession, students }: { classSession: 
   /** Gọi API mở hoặc đóng buổi điểm danh. */
   async function changeSessionState(action: "open" | "close") {
     if (action === "close" && !confirm("Đóng điểm danh? Sinh viên chưa quét sẽ bị ghi Vắng.")) return;
+    setMessage("");
     setIsBusy(true);
     try {
       const response = await fetch(`/api/sessions/${classSession.id}/${action}`, { method: "POST" });
-      if (!response.ok) alert((await response.json().catch(() => ({}))).message ?? "Lỗi");
-      else router.refresh();
+      if (!response.ok) setMessage((await response.json().catch(() => ({}))).message ?? "Không cập nhật được buổi.");
+      else { setRefreshKey(k => k+1); router.refresh(); }
     } catch {
-      alert("Không kết nối được máy chủ. Vui lòng thử lại.");
+      setMessage("Không kết nối được máy chủ. Vui lòng thử lại.");
     } finally {
       setIsBusy(false);
     }
   }
 
   /** Sửa tay trạng thái điểm danh của một sinh viên. */
-  async function editRecord(record: AttendanceRecord) {
-    const newStatus = prompt("Trạng thái mới: present (có mặt), absent (vắng), excused (có phép), suspect (nghi vấn)", record.status);
-    if (!newStatus) return;
-    const reason = prompt("Lý do sửa (bắt buộc)");
-    if (!reason) return;
-
-    const response = await fetch(`/api/attendance/${record.id}`, {
-      method: "PATCH",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ status: newStatus.trim(), note: reason }),
-    });
-    if (!response.ok) alert((await response.json().catch(() => ({}))).message ?? "Lỗi");
+  async function editRecord(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!editing) return;
+    setIsBusy(true);
+    setMessage("");
+    try {
+      const response = await fetch(`/api/attendance/${editing.id}`, {
+        method: "PATCH",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(Object.fromEntries(new FormData(event.currentTarget))),
+      });
+      if (!response.ok) return setMessage((await response.json()).message);
+      setEditing(null);
+      setRefreshKey(k => k + 1);
+    } catch { setMessage("Không thể lưu. Hãy kiểm tra kết nối."); }
+    finally { setIsBusy(false); }
   }
 
   const isOpen = classSession.status === "open";
+  const expired = isOpen && now >= Date.parse(classSession.closes_at);
   const isClosed = classSession.status === "closed";
 
   return (
     <div className="space-y-4">
       {/* Thanh điều khiển */}
       <div className="card flex flex-wrap items-center gap-3 p-4">
-        <StatusBadge status={classSession.status}>{CLASS_SESSION_STATUS_NAMES[classSession.status]}</StatusBadge>
+        <StatusBadge status={classSession.status}>{CLASS_SESSION_STATUS_NAMES[expired ? "expired" : classSession.status]}</StatusBadge>
         <span className="text-sm text-slate-600">
           {classSession.courses?.code} · {classSession.rooms?.name ?? "Không kiểm tra phòng"} · {formatTime(classSession.opens_at)}–{formatTime(classSession.closes_at)} · đổi mã{" "}
           {classSession.rotate_seconds}s
@@ -120,9 +150,9 @@ export function LiveAttendanceBoard({ classSession, students }: { classSession: 
               {isOpen ? "Gia hạn 15 phút" : "Mở điểm danh"}
             </button>
           ) : null}
-          {isOpen ? (
+          {isOpen && !expired ? (
             <Link href={`/chieu/${classSession.id}`} target="_blank" className="btn-outline">
-              Chiếu mã QR ↗
+              Chiếu mã QR
             </Link>
           ) : null}
           {isOpen ? (
@@ -133,24 +163,37 @@ export function LiveAttendanceBoard({ classSession, students }: { classSession: 
         </div>
       </div>
 
-      {isOpen ? <SessionQrPreview sessionId={classSession.id} /> : null}
+      {isOpen && !expired ? <SessionQrPreview sessionId={classSession.id} /> : null}
 
       {/* Ô thống kê, bấm để lọc bảng */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
         {summaryBoxes.map((box) => (
           <button key={box.filter} onClick={() => setListFilter(box.filter)} className={`card p-3 text-left ${listFilter === box.filter ? "ring-2 ring-ictu" : ""}`}>
-            <div className="text-xs uppercase text-slate-500">{box.label}</div>
-            <div className="text-2xl font-bold text-ictu-dark">{box.count}</div>
+            <div className="text-xs text-slate-500">{box.label}</div>
+            <div className="text-2xl font-bold text-ictu-dark">{loaded ? box.count : "—"}</div>
           </button>
         ))}
       </div>
 
+      {message && <p role="alert" className="text-ictu-red">{message}</p>}
+      <input type="search" className="input max-w-sm" placeholder="Tìm theo tên hoặc mã sinh viên" aria-label="Tìm sinh viên" value={search} onChange={e => setSearch(e.target.value)} />
+      {editing && <form key={editing.id} className="card school-form p-5" onSubmit={editRecord}>
+        <h2 className="font-semibold col-span-full">Duyệt điểm danh / {students.find(s => s.id === editing.student_id)?.full_name}</h2>
+        <label>Trạng thái<select className="input" name="status" autoFocus defaultValue={editing.status}>
+          {["present","excused","absent","suspect"].map(status => <option key={status} value={status}>{ATTENDANCE_STATUS_NAMES[status]}</option>)}
+        </select></label>
+        <label>Lý do điều chỉnh<input className="input" name="note" required minLength={3} maxLength={500} /></label>
+        <div className="flex gap-2 col-span-full">
+          <button className="btn-primary" disabled={isBusy} type="submit">Lưu kết quả</button>
+          <button className="btn-outline" disabled={isBusy} type="button" onClick={() => setEditing(null)}>Hủy</button>
+        </div>
+      </form>}
       {/* Bảng sinh viên */}
       <div className="card overflow-x-auto">
         <table className="table">
           <thead>
             <tr>
-              <th>Mã SV</th>
+              <th>Hồ sơ</th><th>Khi quét</th><th>Mã ĐTC</th>
               <th>Họ tên</th>
               <th>Giờ quét</th>
               <th>Trạng thái</th>
@@ -159,8 +202,11 @@ export function LiveAttendanceBoard({ classSession, students }: { classSession: 
             </tr>
           </thead>
           <tbody>
-            {visibleRows.map(({ student, record }) => (
+            {(!loaded || !visibleRows.length) && <tr><td colSpan={8}>{loaded ? "Không có sinh viên phù hợp." : "Đang tải danh sách…"}</td></tr>}
+            {loaded && visibleRows.map(({ student, record }) => (
               <tr key={student.id} className={record?.status === "suspect" ? "bg-amber-50/50" : ""}>
+                <td><ProfilePhoto id={student.id} photo={student.profile_photos?.photo}/></td>
+                <td>{record?.scanned_at ? <PhotoCheck id={record.id} student={student} /> : "—"}</td>
                 <td>{student.student_code}</td>
                 <td>{student.full_name}</td>
                 <td>{record?.scanned_at ? formatTime(record.scanned_at) : ""}</td>
@@ -174,8 +220,8 @@ export function LiveAttendanceBoard({ classSession, students }: { classSession: 
                 <td className="text-xs text-slate-600">{[...(record?.reasons ?? []), record?.edit_note ? `Sửa: ${record.edit_note}` : ""].filter(Boolean).join("; ")}</td>
                 <td>
                   {record ? (
-                    <button className="text-xs text-ictu underline" onClick={() => editRecord(record)}>
-                      Sửa
+                    <button className="text-xs text-ictu underline" onClick={() => setEditing(record)}>
+                      {record.status === "suspect" ? "Duyệt" : "Sửa"}
                     </button>
                   ) : null}
                 </td>
@@ -185,9 +231,26 @@ export function LiveAttendanceBoard({ classSession, students }: { classSession: 
         </table>
       </div>
 
+      <a className="btn-primary mr-3" href={`/api/sessions/${classSession.id}/report`}>Excel buổi này</a>
       <a href={`/api/courses/${classSession.course_id}/report`} className="btn-outline">
         Xuất Excel chuyên cần cả lớp
       </a>
     </div>
   );
+}
+
+function PhotoCheck({id,student}:{id:string;student:Student}) {
+  const [missing,setMissing]=useState(false);
+  if (missing) return <span className="text-xs text-slate-500">Thiếu ảnh</span>;
+  return <details>
+    <summary className="cursor-pointer text-ictu text-sm">Đối chiếu</summary>
+    <div className="mt-2 flex gap-2 w-72">
+      <div className="flex-1 text-xs">Hồ sơ
+        {student.profile_photos?.photo ? <img alt="Ảnh hồ sơ" width="136" height="136" src={student.profile_photos.photo} /> : " chưa có ảnh"}
+      </div>
+      <div className="flex-1 text-xs">Khi quét
+        <img loading="lazy" width="136" height="136" alt="Ảnh điểm danh" src={`/api/attendance/${id}/photo`} onError={() => setMissing(true)} />
+      </div>
+    </div>
+  </details>;
 }

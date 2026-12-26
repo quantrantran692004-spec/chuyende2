@@ -3,25 +3,25 @@
  * Trang: /ca-nhan/lich-thi
  * Mục đích: sinh viên xem lịch thi của các lớp mình học.
  */
+import { myCourses } from "@/lib/common/courses";
 import { Card, EmptyMessage, PageTitle } from "@/components/common/PageParts";
 import { requireUserForPage } from "@/lib/auth/current-user";
 import { formatDateTime } from "@/lib/common/format-display";
 import { createServerSupabaseClient } from "@/lib/supabase/server-client";
 
 export default async function ExamSchedulePage() {
-  const currentUser = await requireUserForPage(["student"]);
+  const currentUser = await requireUserForPage();
   const supabase = await createServerSupabaseClient();
 
-  const { data: myEnrollments } = await supabase.from("enrollments").select("course_id").eq("student_id", currentUser.id);
-  const myCourseIds = (myEnrollments ?? []).map((enrollment) => enrollment.course_id);
-
-  const { data: exams } = myCourseIds.length
+  const myCourseIds = (await myCourses(supabase, currentUser)).map(c => c.id);
+  const { data: exams, error } = myCourseIds.length
     ? await supabase.from("exams").select("id, exam_at, room, form, courses(code, subjects(name))").in("course_id", myCourseIds).order("exam_at")
-    : { data: [] as any[] };
+    : { data: [] as any[], error:null };
 
+  if (error) throw error;
   return (
     <>
-      <PageTitle title="Lịch thi" breadcrumb="Thông tin cá nhân" />
+      <PageTitle title="Lịch thi" breadcrumb="Lịch học" />
       <Card>
         {exams?.length ? (
           <table className="table">

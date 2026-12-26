@@ -1,0 +1,101 @@
+import { describe, beforeEach, expect, it, vi } from "vitest";
+
+const mocks = vi.hoisted(() => ({
+  actor: { id: "teacher", role: "lecturer" },
+  db: { from: vi.fn(), rpc: vi.fn(), auth: { admin: {createUser: vi.fn(),updateUserById: vi.fn()} } },
+}));
+vi.mock("@/lib/auth/current-user", () => ({
+  requireUserForApi: async () => mocks.actor,
+  HttpError: class extends Error { constructor(public status: number, message: string) { super(message); } },
+  createErrorResponse: (error: {status?:number; issues?:unknown}) =>
+    Response.json({}, { status: error.status ?? (error.issues ? 400 : 500) }),
+}));
+vi.mock("@/lib/supabase/admin-client", () => ({createAdminSupabaseClient: () => mocks.db}));
+import { POST } from "@/app/api/school/route";
+import { vietnamInput } from "@/lib/common/school";
+
+const courseId = "12345678-1111-4222-8888-123456789abc";
+const student = {
+  action: "student", name: "Student", courseId, className: "K21", birthday:"2004-01-15", phone:"", faculty:"", studentCode: "abc", email:"test@example.invalid",
+  temporaryPassword: "only-for-unit-tests",
+};
+function request(body: object) {
+  return POST(new Request("http://localhost/api/school", {
+    method: "POST", headers: {"content-type":"application/json"}, body:JSON.stringify(body),
+  }));
+}
+
+const insert = vi.fn();
+const upsert = vi.fn();
+function result(data: unknown, count = 0) {
+  return { select: vi.fn().mockReturnThis(), eq: vi.fn().mockReturnThis(), maybeSingle: async () => ({data}), insert, upsert, count };
+}
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  mocks.actor.role = "lecturer";
+  mocks.actor.id = "teacher";
+  insert.mockResolvedValue({error:null});
+  upsert.mockResolvedValue({error:null});
+});
+
+describe("Tài khoản theo lớp", () => {
+  it("không cấp tài khoản sinh viên ở lớp giảng viên khác", async () => {
+    mocks.db.from.mockReturnValue(result({lecturer_id:"someone"}));
+    expect((await request(student)).status).toBe(403);
+    expect(mocks.db.auth.admin.createUser).not.toHaveBeenCalled();
+  });
+  it("giảng viên không thể tạo giảng viên hoặc đặt lại mật khẩu", async () => {
+    expect((await request({...student,action:"lecturer"})).status).toBe(403);
+    expect((await request({...student,action:"reset",profileId:courseId})).status).toBe(403);
+    expect(mocks.db.auth.admin.updateUserById).not.toHaveBeenCalled();
+  });
+  it("chặn tạo tài khoản mới khi đã đủ sĩ số", async () => {
+    mocks.db.from.mockReturnValueOnce(result({lecturer_id:"teacher",capacity:1})).mockReturnValueOnce(result(null,1));
+    expect((await request(student)).status).toBe(409);
+    expect(mocks.db.auth.admin.createUser).not.toHaveBeenCalled();
+  });
+  it("tạo hồ sơ yêu cầu đổi mật khẩu, không lưu mật khẩu trong hồ sơ", async () => {
+    mocks.db.from.mockReturnValueOnce(result({ lecturer_id:"teacher",capacity:1 })).mockReturnValue(result(null));
+    mocks.db.auth.admin.createUser.mockResolvedValue({data:{user:{id:"new"}}});
+    mocks.db.rpc.mockResolvedValue({data:"added"});
+    const res = await request({...student,role:"admin"});
+    expect(res.status).toBe(200);
+    expect(insert).toHaveBeenCalledWith(expect.objectContaining({role:"student",must_change_password:true, student_code:"ABC"}));
+    expect(JSON.stringify(insert.mock.calls)).not.toContain(student.temporaryPassword);
+    expect(await res.text()).not.toContain(student.temporaryPassword);
+    expect(mocks.db.rpc).toHaveBeenCalledWith("add_to_course",{p_actor:"teacher",p_course:courseId,p_student:"new"});
+  });
+  it("không xếp lớp nếu mã đúng nhưng email không khớp", async () => {
+    mocks.db.from.mockReturnValueOnce(result({ lecturer_id:"teacher" })).mockReturnValue(result({id:"student",role:"student",email:"other@example.invalid"}));
+    expect((await request({...student,action:"enroll"})).status).toBe(404);
+    expect(mocks.db.rpc).not.toHaveBeenCalled();
+  });
+});
+
+describe("Lịch và bài nộp", () => {
+  it("đổi ngày khi sang nửa đêm Việt Nam", () => {
+    expect(vietnamInput(new Date("2026-07-11T17:01:00Z"))).toBe("2026-07-12T00:01");
+  });
+  it("không tạo lịch vượt tiết 15", async () => {
+    mocks.db.from.mockReturnValue(result({ lecturer_id:"teacher" }));
+    expect((await request({action:"schedule",courseId,roomId:courseId,weekday:2,start:14,periods:3})).status).toBe(400);
+    expect(insert).not.toHaveBeenCalled();
+  });
+  it("không nhận bài sau hạn hoặc từ sinh viên ngoài lớp", async () => {
+    mocks.actor.role = "student";
+    const submission = {action:"submit",assignmentId:courseId,content:"Test"};
+    mocks.db.from.mockReturnValueOnce(result({course_id:courseId,due_at:"2020-01-01T00:00:00Z"})).mockReturnValueOnce(result({student_id:"teacher"}));
+    expect((await request(submission)).status).toBe(409);
+    mocks.db.from.mockReturnValueOnce(result({course_id:courseId,due_at:"2099-01-01T00:00:00Z"})).mockReturnValueOnce(result(null));
+    expect((await request(submission)).status).toBe(403);
+    expect(upsert).not.toHaveBeenCalled();
+  });
+  it("luôn dùng sinh viên đang đăng nhập dù biểu mẫu gửi id khác", async () => {
+    mocks.actor.role = "student";
+    mocks.actor.id = "self";
+    mocks.db.from.mockReturnValueOnce(result({course_id:courseId,due_at:"2099-01-01T00:00:00Z"})).mockReturnValue(result({student_id:"self"}));
+    expect((await request({action:"submit",assignmentId:courseId,studentId:"another",content:"Test"})).status).toBe(200);
+    expect(upsert).toHaveBeenCalledWith(expect.objectContaining({student_id:"self"}),expect.anything());
+  });
+});

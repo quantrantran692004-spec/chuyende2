@@ -1,22 +1,16 @@
-/**
- * File: app/(portal)/tro-ly-ai/page.tsx
- * Trang: /tro-ly-ai
- * Mục đích: trang trò chuyện với trợ lý AI ở dạng toàn trang.
- */
 import { ChatBox } from "@/components/chatbot/ChatBox";
 import { PageTitle } from "@/components/common/PageParts";
 import { requireUserForPage } from "@/lib/auth/current-user";
+import { loadAiSettings } from "@/lib/chatbot/ai-settings";
 
-export default async function AiAssistantPage() {
+export default async function Assistant() {
   await requireUserForPage();
-
-  return (
-    <>
-      <PageTitle title="Trợ lý AI" breadcrumb="Dịch vụ" />
-      <div className="card flex h-[70vh] flex-col overflow-hidden">
-        <ChatBox />
-      </div>
-      <p className="mt-3 text-xs text-slate-500">Trợ lý chỉ đọc dữ liệu của chính bạn để trả lời và không thay đổi được gì. Mỗi giờ tối đa 20 câu hỏi.</p>
-    </>
-  );
+  const config = await loadAiSettings();
+  return <>
+    <PageTitle title={config ? "Trợ lý AI" : "Trợ lý điểm danh"} breadcrumb="Hỗ trợ" />
+    <p className="mb-4 text-sm text-slate-600">{config
+      ? "Câu hỏi, vai trò, lịch học, hạn nộp và số liệu chuyên cần tổng hợp sẽ gửi đến " + config.provider + ". Không nhập thông tin riêng tư. Trợ lý không thay đổi kết quả."
+      : "Tra cứu nội bộ theo từ khóa. Quản trị chưa bật AI. Bạn có thể hỏi về lịch, bài tập, chuyên cần hoặc cách điểm danh."} Tối đa 20 câu mỗi giờ.</p>
+    <div className="card flex h-[60vh] flex-col overflow-hidden"><ChatBox /></div>
+  </>;
 }

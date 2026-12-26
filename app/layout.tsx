@@ -6,7 +6,7 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Cổng điểm danh & quản lý đào tạo (bản demo đồ án)",
+  title: "ICTU | Điểm danh QR và lịch học (bản demo)",
   description: "Đồ án Chuyên đề 2: hệ thống web điểm danh sinh viên bằng mã QR chống gian lận. Bản demo, không phải hệ thống chính thức của trường.",
   robots: { index: false, follow: false }, // không cho Google đưa bản demo lên kết quả tìm kiếm
 };

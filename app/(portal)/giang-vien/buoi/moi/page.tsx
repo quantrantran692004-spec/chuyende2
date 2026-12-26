@@ -1,3 +1,4 @@
+import Link from "next/link";
 /**
  * File: app/(portal)/giang-vien/buoi/moi/page.tsx
  * Trang: /giang-vien/buoi/moi
@@ -13,20 +14,21 @@ export default async function NewSessionPage({ searchParams }: { searchParams: P
   const { course: preselectedCourseId } = await searchParams;
   const supabase = await createServerSupabaseClient();
 
-  let courseQuery = supabase.from("courses").select("id, code, room_id, subjects(name)").order("code");
+  let courseQuery = supabase.from("courses").select("id, code, room_id, subjects(name), enrollments(count)").order("code");
   if (currentUser.role === "lecturer") courseQuery = courseQuery.eq("lecturer_id", currentUser.id);
   const [{ data: courses }, { data: rooms }] = await Promise.all([courseQuery, supabase.from("rooms").select("id, name, allowed_ip_cidrs").order("name")]);
 
   const courseOptions = (courses ?? []).map((course: any) => ({
     id: course.id,
-    label: `${course.code} · ${course.subjects?.name}`,
+    label: `${course.code} / ${course.subjects?.name} (${course.enrollments?.[0]?.count ?? 0} SV)`,
     defaultRoomId: course.room_id,
   }));
 
   return (
     <>
-      <PageTitle title="Tạo buổi điểm danh" breadcrumb="Giảng dạy" />
+      <PageTitle title="Tạo buổi điểm danh" breadcrumb="Giảng dạy" actions={<Link className="btn-outline" href={currentUser.role === "admin" ? "/quan-tri/lop" : "/giang-vien/lop/moi"}>Tạo lớp mới</Link>} />
       <Card className="max-w-2xl">
+        <p className="mb-5 text-sm text-slate-600">Chọn lớp đã có sinh viên, kiểm tra phòng và giờ đóng, sau đó chọn Tạo và mở mã QR. Nếu chưa có lớp, dùng Tạo lớp mới rồi thêm sinh viên.</p>
         <NewSessionForm courseOptions={courseOptions} rooms={(rooms ?? []).map((room) => ({ id: room.id, name: room.name, hasNetwork: !!room.allowed_ip_cidrs?.length }))} preselectedCourseId={preselectedCourseId} />
       </Card>
     </>

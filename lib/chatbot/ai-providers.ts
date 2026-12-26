@@ -93,7 +93,7 @@ export async function askAiAsStream(
   // ----- Anthropic Claude -----
   if (settings.provider === "anthropic") {
     const response = await fetch("https://api.anthropic.com/v1/messages", {
-      method: "POST",
+      method: "POST", redirect: "error", signal: AbortSignal.timeout(30000),
       headers: { "content-type": "application/json", "x-api-key": settings.apiKey, "anthropic-version": "2023-06-01" },
       body: JSON.stringify({ model: settings.model, max_tokens: MAX_ANSWER_TOKENS, system: systemInstruction, messages: conversation, stream: true }),
     });
@@ -105,7 +105,7 @@ export async function askAiAsStream(
   if (settings.provider === "gemini") {
     const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(settings.model)}:streamGenerateContent?alt=sse`;
     const response = await fetch(geminiUrl, {
-      method: "POST",
+      method: "POST", redirect: "error", signal: AbortSignal.timeout(30000),
       headers: { "content-type": "application/json", "x-goog-api-key": settings.apiKey },
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: systemInstruction }] },
@@ -123,12 +123,13 @@ export async function askAiAsStream(
   }
 
   // ----- OpenAI hoặc dịch vụ tương thích OpenAI -----
-  const baseUrl = (settings.provider === "openai" ? "https://api.openai.com/v1" : settings.baseUrl || "").replace(/\/$/, "");
+  if (settings.provider !== "openai") throw new Error("Nhà cung cấp không được hỗ trợ.");
+  const baseUrl = "https://api.openai.com/v1";
   if (!baseUrl) throw new Error("Chưa nhập địa chỉ base URL cho dịch vụ tương thích OpenAI");
   if (!baseUrl.startsWith("https://")) throw new Error("Base URL phải bắt đầu bằng https://");
 
   const response = await fetch(`${baseUrl}/chat/completions`, {
-    method: "POST",
+    method: "POST", redirect: "error", signal: AbortSignal.timeout(30000),
     headers: { "content-type": "application/json", authorization: `Bearer ${settings.apiKey}` },
     body: JSON.stringify({
       model: settings.model,

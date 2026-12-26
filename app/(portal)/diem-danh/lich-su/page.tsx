@@ -13,18 +13,20 @@ import { createServerSupabaseClient } from "@/lib/supabase/server-client";
 /** Vắng quá tỉ lệ này thì hiện cảnh báo đỏ. */
 const ABSENCE_WARNING_RATIO = 0.2;
 
-type CourseSummary = { subjectName: string; totalSessions: number; absentSessions: number };
+type CourseSummary = { subjectName: string; totalSessions: number; absentSessions: number; present: number; suspect: number; excused: number };
 
 export default async function AttendanceHistoryPage() {
   const currentUser = await requireUserForPage(["student"]);
   const supabase = await createServerSupabaseClient();
 
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from("attendance")
-    .select("id, status, reasons, scanned_at, edit_note, class_sessions(title, opens_at, courses(code, subjects(name)))")
-    .eq("student_id", currentUser.id);
+    .select("id, status, reasons, scanned_at, edit_note, class_sessions!inner(course_id, status, title, opens_at, courses(code, semester, subjects(name)))")
+    .eq("student_id", currentUser.id)
+    .eq("class_sessions.status", "closed");
 
   // Sắp xếp buổi mới nhất lên đầu
+  if (error) throw error;
   const attendanceRecords = (data ?? []).sort((first: any, second: any) =>
     (second.class_sessions?.opens_at ?? "").localeCompare(first.class_sessions?.opens_at ?? ""),
   );
@@ -32,13 +34,17 @@ export default async function AttendanceHistoryPage() {
   // Tổng hợp theo mã lớp học phần
   const summaryByCourseCode = new Map<string, CourseSummary>();
   attendanceRecords.forEach((record: any) => {
-    const courseCode = record.class_sessions?.courses?.code ?? "?";
+    const courseCode = record.class_sessions.course_id;
     const summary = summaryByCourseCode.get(courseCode) ?? {
-      subjectName: record.class_sessions?.courses?.subjects?.name ?? courseCode,
+      subjectName: [record.class_sessions.courses?.subjects?.name, record.class_sessions.courses?.code, record.class_sessions.courses?.semester].filter(Boolean).join(" / "),
+      present: 0, suspect: 0, excused: 0,
       totalSessions: 0,
       absentSessions: 0,
     };
     summary.totalSessions++;
+    if (record.status === "present") summary.present++;
+    if (record.status === "suspect") summary.suspect++;
+    if (record.status === "excused") summary.excused++;
     if (record.status === "absent") summary.absentSessions++;
     summaryByCourseCode.set(courseCode, summary);
   });
@@ -54,9 +60,9 @@ export default async function AttendanceHistoryPage() {
           return (
             <div key={courseCode} className={`card p-4 ${isOverLimit ? "ring-2 ring-ictu-red/40" : ""}`}>
               <div className="text-sm font-semibold">{summary.subjectName}</div>
-              <div className="text-xs text-slate-500">{courseCode}</div>
+              <div className="text-xs text-slate-500">Có phép {summary.excused} / Chờ duyệt {summary.suspect}</div>
               <div className="mt-2 text-2xl font-bold text-ictu-dark">
-                {summary.totalSessions - summary.absentSessions}/{summary.totalSessions}
+                {summary.present}/{summary.totalSessions} có mặt
               </div>
               <div className={`text-xs ${isOverLimit ? "font-semibold text-ictu-red" : "text-slate-500"}`}>
                 {isOverLimit ? "Cảnh báo: vắng quá 20% số buổi" : `Vắng ${summary.absentSessions} buổi`}
@@ -67,7 +73,7 @@ export default async function AttendanceHistoryPage() {
       </div>
 
       {/* Bảng chi tiết */}
-      <Card title="Chi tiết từng buổi">
+      <Card title="Các buổi đã chốt">
         {attendanceRecords.length ? (
           <div className="overflow-x-auto">
             <table className="table">

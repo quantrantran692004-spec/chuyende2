@@ -11,7 +11,7 @@ type DateInput = string | Date | null | undefined;
 /** Ví dụ: "25/12/2026, 08:30" */
 export function formatDateTime(value: DateInput): string {
   if (!value) return "";
-  return new Date(value).toLocaleString("vi-VN", { timeZone: VIETNAM_TIME_ZONE, hour12: false, dateStyle: "short", timeStyle: "short" });
+  return new Date(value).toLocaleString("vi-VN", { timeZone: VIETNAM_TIME_ZONE, hour12: false, year:"numeric", month:"2-digit", day:"2-digit", hour:"2-digit", minute:"2-digit" });
 }
 
 /** Ví dụ: "25/12/2026" */
@@ -24,11 +24,6 @@ export function formatDate(value: DateInput): string {
 export function formatTime(value: DateInput): string {
   if (!value) return "";
   return new Date(value).toLocaleTimeString("vi-VN", { timeZone: VIETNAM_TIME_ZONE, hour12: false, hour: "2-digit", minute: "2-digit" });
-}
-
-/** Ví dụ: 10500000 -> "10.500.000 đ" */
-export function formatMoney(amount: number): string {
-  return amount.toLocaleString("vi-VN") + " đ";
 }
 
 /** Tên thứ theo số thứ kiểu Việt Nam (vị trí 2 = Thứ 2 ... vị trí 8 = Chủ nhật). */

@@ -5,7 +5,7 @@
  * Luồng hoạt động:
  * 1. Mở ra thì tải lịch sử trò chuyện của chính người dùng (RLS chỉ cho đọc tin của mình).
  * 2. Gửi câu hỏi tới /api/chat, đọc câu trả lời dạng luồng và hiện chữ chạy dần.
- * 3. "Xoá lịch sử" gọi DELETE /api/chat (server chỉ ẩn tin nhắn, không xoá hẳn).
+ * 3. "Ẩn lịch sử" gọi DELETE /api/chat (server chỉ ẩn tin nhắn, không xoá hẳn).
  */
 "use client";
 
@@ -32,7 +32,7 @@ export function ChatBox({ isCompact = false }: { isCompact?: boolean }) {
   }, [isCompact]);
 
   // Có tin mới thì tự cuộn xuống cuối
-  useEffect(() => bottomOfListRef.current?.scrollIntoView({ behavior: "smooth" }), [chatLines]);
+  useEffect(() => bottomOfListRef.current?.scrollIntoView({ behavior: "instant", block: "nearest" }), [chatLines]);
 
   async function sendQuestion(event: React.FormEvent) {
     event.preventDefault();
@@ -79,7 +79,7 @@ export function ChatBox({ isCompact = false }: { isCompact?: boolean }) {
   }
 
   async function clearHistory() {
-    if (!confirm("Xoá toàn bộ lịch sử trò chuyện của bạn?")) return;
+    if (!confirm("Ẩn toàn bộ lịch sử trò chuyện của bạn?")) return;
     await fetch("/api/chat", { method: "DELETE" });
     setChatLines([]);
   }
@@ -87,10 +87,10 @@ export function ChatBox({ isCompact = false }: { isCompact?: boolean }) {
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       {/* Danh sách tin nhắn */}
-      <div className={`flex-1 space-y-3 overflow-y-auto p-4 ${isCompact ? "" : "min-h-[50vh]"}`}>
+      <div className={`flex-1 space-y-3 overflow-y-auto p-4 ${isCompact ? "" : "min-h-52"}`}>
         {chatLines.length === 0 ? (
           <div className="rounded-lg bg-ictu/5 p-3 text-sm text-slate-600">
-            Xin chào! Bạn có thể hỏi: “Hôm nay mình học gì?”, “Mình vắng mấy buổi rồi?”, “Học phí kỳ này còn bao nhiêu?”
+            Hỏi về cách tạo QR, gắn máy, lịch hôm nay, hạn nộp bài hoặc số buổi vắng.
           </div>
         ) : null}
 
@@ -112,17 +112,17 @@ export function ChatBox({ isCompact = false }: { isCompact?: boolean }) {
 
       {/* Ô nhập câu hỏi */}
       <form onSubmit={sendQuestion} className="flex gap-2 border-t border-slate-200 p-3">
-        <input className="input" value={questionText} onChange={(event) => setQuestionText(event.target.value)} placeholder="Nhập câu hỏi…" maxLength={2000} />
+        <input aria-label="Câu hỏi" className="input" value={questionText} onChange={(event) => setQuestionText(event.target.value)} placeholder="Nhập câu hỏi…" maxLength={2000} />
         <button className="btn-primary" disabled={isWaitingForAnswer || !questionText.trim()}>
           Gửi
         </button>
       </form>
 
-      <div className="flex items-center justify-between px-3 pb-2 text-[11px] text-slate-400">
-        <span>Do AI tạo, có thể sai. Kiểm tra lại với phòng đào tạo.</span>
+      <div className="flex items-center justify-between px-3 pb-2 text-xs text-slate-600">
+        <span>Cần đối chiếu với dữ liệu gốc.</span>
         {!isCompact ? (
-          <button onClick={clearHistory} className="underline">
-            Xoá lịch sử
+          <button disabled={isWaitingForAnswer} onClick={clearHistory} className="underline">
+            Ẩn lịch sử
           </button>
         ) : null}
       </div>

@@ -1,147 +1,43 @@
-# Cổng quản lý đào tạo + Điểm danh QR chống gian lận
+# ICTU · Điểm danh QR và lịch học
 
-Đồ án môn **Chuyên đề 2**: “Xây dựng hệ thống web điểm danh sinh viên sử dụng mã QR chống gian lận”.
-Đây là **bản demo đồ án sinh viên**, không phải hệ thống chính thức của trường. Dữ liệu là dữ liệu mẫu.
+Đồ án sinh viên phục vụ giảng viên, sinh viên và quản trị viên. Bản triển khai ở [diem-danh-qr-three.vercel.app](https://diem-danh-qr-three.vercel.app/dang-nhap). Đây là bản demo độc lập với hệ thống chính thức của trường.
 
-- Giao diện kiểu cổng thông tin trường đại học (đầu trang, menu chức năng, bảng tin, thông báo), màu theo nhận diện ICTU.
-- Phân hệ trọng tâm: điểm danh bằng **mã QR động** có nhiều lớp chống gian lận.
-- Các phân hệ quản lý trường: chương trình đào tạo, đăng ký học phần, thời khoá biểu, kết quả học tập, lịch thi, đánh giá, học phí, dịch vụ một cửa, thông báo.
-- **Trợ lý AI (chatbot)** gọi AI bên ngoài bằng API key quản trị nhập; key mã hoá ở server.
+## Mở buổi điểm danh đầu tiên
 
-## Công nghệ
+1. Quản trị viên mở **Quản trị → Cấp tài khoản và tạo lớp**, nhập email giảng viên và đặt mật khẩu tạm. Có thể thêm học phần, phòng, lớp và phân công giảng viên ở đây.
+2. Giảng viên chưa có lớp chọn **Lớp học → Tạo lớp nhanh**. Điền tên học phần, mã lớp, học kỳ, số tín chỉ và chọn phòng nếu đã biết. Lớp tạo nhanh thuộc giảng viên đang đăng nhập.
+3. Trong **Sinh viên và lịch học**, cấp tài khoản mới với họ tên, mã ĐTC, ngày sinh, lớp hành chính, email và mật khẩu tạm riêng. Khoa và điện thoại là tùy chọn. Nếu sinh viên đã có tài khoản, dùng đúng mã ĐTC và email để thêm vào lớp. Hệ thống không tạo hộp thư điện tử.
+4. Bàn giao thông tin đăng nhập qua kênh riêng. Người được cấp phải đổi mật khẩu ở lần đăng nhập đầu. Sinh viên nên cập nhật ảnh chân dung trong hồ sơ và **Gắn thiết bị** trên chính trình duyệt dùng để điểm danh.
+5. Chọn **Tạo buổi QR**, xác nhận lớp, phòng, hạn đóng theo giờ Việt Nam, chu kỳ đổi mã và cách kiểm tra vị trí hoặc mạng. Chọn **Tạo và mở mã QR → Chiếu mã QR**. Lớp trống chỉ lưu được bản nháp. Bản nháp cần được mở thủ công.
+6. Sinh viên mở **Điểm danh → Quét mã QR → Cho phép dùng camera**, đưa mặt vào giữa khung rồi chọn **Chụp ảnh và quét QR**. Cho phép vị trí khi trình duyệt hỏi. Hướng camera sau vào mã hiện trên màn chiếu. Khi mở bằng liên kết QR, vẫn phải chụp ảnh rồi quét mã mới.
+7. Giảng viên mở **Đối chiếu** ở cột **Khi quét** để xem ảnh buổi học cạnh ảnh hồ sơ hiện tại. Kiểm tra các lượt chờ duyệt. Hết giờ sẽ dừng nhận lượt mới. Có thể gia hạn buổi chưa chốt hoặc chọn **Đóng điểm danh** để ghi vắng cho sinh viên chưa quét.
+8. Nếu sinh viên thiếu camera, từ chối quyền hoặc gặp sự cố, giảng viên xác minh trực tiếp tại lớp. Sau khi đóng buổi, chọn **Sửa** trên bản ghi vắng và nhập lý do. Hệ thống lưu người sửa, thời gian, trạng thái trước và sau.
+9. Chọn **Excel buổi này** để lấy tệp .xlsx có giờ quét, trạng thái, lý do và ghi chú. **Xuất Excel chuyên cần cả lớp** tổng hợp các buổi đã đóng. Hai tệp không chứa ảnh.
 
-| Lớp | Công nghệ |
-| --- | --- |
-| Giao diện + API | Next.js 15 (App Router, TypeScript), Tailwind CSS, chạy trên **Vercel** |
-| CSDL, đăng nhập, thời gian thực | **Supabase** (PostgreSQL + Row Level Security, Auth, Realtime) |
-| QR | `qrcode.react` (vẽ), `html5-qrcode` (quét bằng camera trong trang) |
-| Khác | Zod (kiểm dữ liệu), ExcelJS (xuất Excel), Vitest (kiểm thử) |
+## Các lớp kiểm tra
 
-## Chống gian lận hoạt động thế nào
+- Máy chủ xác minh chữ ký QR, thời gian, tình trạng buổi, danh sách lớp và thiết bị đang gắn. Mặc định QR đổi mỗi 10 giây, có thể chọn 5–60 giây. Giới hạn 10 lần quét mỗi phút cho một tài khoản. Một lớp chỉ mở một buổi cùng lúc.
+- Trang điểm danh chỉ cung cấp cách chụp trực tiếp. Máy chủ kiểm tra định dạng, kích thước, độ sáng và độ biến thiên của ảnh, sau đó tạo JPEG 280 × 280. Khi chờ quét, cơ sở dữ liệu chỉ giữ mã băm của ảnh cùng tài khoản, thiết bị và thời gian nhận. Mỗi sinh viên chỉ có một xác nhận ảnh mới nhất, hiệu lực 120 giây.
+- Trong cùng giao dịch, máy chủ xác nhận lại điều kiện điểm danh, dùng xác nhận ảnh một lần và lưu kết quả cùng ảnh. Từ chối dùng lại đúng ảnh đã lưu. Không lưu ảnh của lượt thất bại vào sổ. Ảnh buổi học chỉ dành cho giảng viên phụ trách và quản trị viên. Ảnh đã lưu chưa có lịch tự xóa. Cần thống nhất thời hạn lưu và quy trình xử lý yêu cầu về ảnh trước khi dùng với dữ liệu thật.
+- GPS dùng tọa độ và bán kính của phòng. Kiểm tra mạng dùng IP công cộng của trường qua Vercel. Nếu cả hai kiểm tra bị tắt, kết quả luôn chờ duyệt. Một số trường hợp thiếu tín hiệu hoặc sai vị trí cần xác minh thêm. Sai cả vị trí lẫn mạng khi bật cả hai có thể bị từ chối.
+- Mã thiết bị phụ thuộc vào dữ liệu của trình duyệt. Đổi điện thoại hoặc xóa dữ liệu trình duyệt cần quản trị gỡ liên kết cũ sau khi xác minh. Dùng cùng tên miền cho giảng viên và sinh viên.
+- Ảnh hỗ trợ đối chiếu thủ công. Không có nhận diện khuôn mặt hay kiểm tra người thật. Thời hạn tính từ khi máy chủ nhận ảnh. Dữ liệu trình duyệt, GPS và ảnh đều có giới hạn về độ tin cậy.
 
-| Gian lận | Cách chặn | Ở đâu trong code |
-| --- | --- | --- |
-| Chụp mã gửi bạn ở nhà | Mã đổi mỗi 10 giây, sống tối đa 15 giây | `lib/attendance/qr-code-token.ts` |
-| Tự tạo mã giả, sửa mã | Chữ ký HMAC-SHA256 bằng khoá riêng từng buổi, khoá không rời server | `lib/attendance/qr-code-token.ts`, cột `qr_secret` bị che bằng quyền theo cột |
-| Một người đăng nhập nhiều tài khoản để điểm danh hộ | Mỗi tài khoản một thiết bị; mỗi thiết bị một người mỗi buổi | `app/api/attendance/scan/route.ts`, ràng buộc `unique (session_id, device_id)` |
-| Ở ngoài lớp | GPS trong bán kính phòng + IP thuộc mạng trường | `lib/attendance/anti-cheat-checks.ts` |
-| Giả GPS | Đối chiếu mạng; độ chính xác bất thường → Nghi vấn | `lib/attendance/anti-cheat-checks.ts` |
-| Giả địa chỉ IP bằng header | Chỉ đọc header IP khi chạy trên Vercel | `getClientIpAddress` trong `lib/attendance/anti-cheat-checks.ts` |
-| Tự ghi điểm danh qua API Supabase | RLS không có policy ghi; chỉ API (service role) ghi sau khi kiểm đủ | `supabase/migrations` |
-| Dò mã liên tục | Tối đa 10 lần quét mỗi phút | `lib/attendance/rate-limit.ts` |
+## Nghiệp vụ khác
 
-Kết quả quét: **Có mặt**, **Nghi vấn** (giảng viên duyệt) hoặc **Từ chối**. Mọi lần quét ghi vào `scan_logs`.
+- **Hôm nay**, **Thời khóa biểu** và **Lịch thi** hiển thị theo vai trò. Trong quản lý lớp, thêm hoặc gỡ lịch tuần và lịch thi. Khi xếp lịch tuần, hệ thống kiểm tra trùng theo lớp, giảng viên và phòng trong cùng học kỳ.
+- **Bài tập** cho phép giảng viên giao bài và đọc bài nộp theo lớp. Sinh viên nộp văn bản hoặc liên kết, sửa trước hạn. Cơ sở dữ liệu kiểm tra hạn nộp và phân quyền xem.
+- **Quản lý tài khoản** hỗ trợ tìm theo email hoặc mã ĐTC, sửa hồ sơ sinh viên, ảnh và cấp lại mật khẩu tạm. **Quên mật khẩu** dùng Supabase Auth, mở liên kết email bằng trình duyệt đã yêu cầu.
+- **Trợ lý** có tra cứu nội bộ về lịch hôm nay, hạn bài, số lượt chuyên cần và cách điểm danh. Khi quản trị cấu hình nhà cung cấp trong **Cấu hình AI**, ứng dụng gửi câu hỏi, hướng dẫn theo vai trò và dữ liệu tóm tắt cho mô hình. Trợ lý không nhận ảnh tự động và không có quyền ghi điểm danh. Không nhập thông tin riêng tư vào câu hỏi.
+- Giao diện đã bỏ học phí, đăng ký học phần, đánh giá và dịch vụ hành chính. Các bảng dữ liệu cũ được giữ nguyên khi nâng cấp.
 
-## Tạo và chiếu mã điểm danh
+## Phát triển và triển khai
 
-1. Đăng nhập tài khoản giảng viên đã được phân công lớp hoặc tài khoản quản trị.
-2. Vào **Giảng dạy → Tạo buổi điểm danh**, chọn lớp, phòng và giờ đóng.
-3. Bấm **Tạo và mở mã QR** để hiển thị mã ngay trên bảng theo dõi. Bấm **Chiếu mã QR** để mở màn chiếu riêng.
-4. Nếu muốn lưu trước, chọn **Lưu buổi nháp** rồi mở thủ công khi bắt đầu.
-5. Sinh viên gắn thiết bị tại **Thông tin cá nhân → Thiết bị điểm danh**, sau đó quét mã đang hiển thị.
+Ứng dụng dùng Next.js App Router, React, TypeScript, Supabase Auth, PostgreSQL với RLS, Realtime, html5-qrcode, Sharp và ExcelJS. Dùng Node.js 22 hoặc 24 bản cập nhật và npm.
 
-Khi bật kiểm tra mạng, quản trị cần điền dải IP công cộng của trường trong **Quản trị → Phòng học**. Phòng chưa có dải IP sẽ khiến lượt quét được đánh dấu nghi vấn.
-Khi chạy ngoài Vercel, ứng dụng không tin header IP từ máy khách. Lượt quét có kiểm tra mạng sẽ cần giảng viên xem lại. Trên Vercel, xem [tài liệu về request headers](https://vercel.com/docs/headers/request-headers).
-
-## Các lớp bảo mật khác
-
-- Người chưa đăng nhập không đọc được bảng nào, không gọi được hàm nào trong CSDL.
-- Đã tắt tự đăng ký tài khoản trên Supabase: chỉ quản trị tạo tài khoản.
-- Đăng nhập xong chỉ chuyển về trang nội bộ (chặn link chuyển hướng sang trang lạ).
-- Header bảo mật cho mọi trang: chống nhúng iframe, chỉ cho chính trang dùng camera và GPS (`next.config.ts`).
-- API key AI mã hoá AES-256-GCM; trình duyệt chỉ thấy 4 ký tự cuối. "Xoá lịch sử chat" chỉ ẩn tin nhắn nên không lách được giới hạn 20 câu mỗi giờ.
-- Không có mật khẩu nào viết sẵn trong code: mật khẩu tài khoản demo do quản trị tự đặt khi tạo dữ liệu mẫu.
-
-## Chạy trên máy (local)
-
-Cần: Node.js 22+, Docker Desktop, [Supabase CLI](https://supabase.com/docs/guides/cli).
-
-```bash
-npm install
-supabase init                # lần đầu, nếu chưa có supabase/config.toml
-supabase start               # chạy Postgres, Auth, Realtime trên máy; in ra URL và các khoá
-supabase db reset            # tạo bảng + RLS từ supabase/migrations
-cp .env.example .env.local   # điền URL, anon key, service role key in ra ở trên, và DEMO_PASSWORD
-npm run seed                 # tạo dữ liệu mẫu (mật khẩu là DEMO_PASSWORD bạn đặt)
-npm run dev                  # mở http://localhost:3000
-```
-
-**Thử quét bằng điện thoại thật:** camera và GPS chỉ chạy trên HTTPS. Dùng `npm run dev:https` và mở bằng IP máy tính trong cùng wifi, hoặc thử trên bản deploy Vercel.
-
-## Deploy lên Vercel + Supabase
-
-1. Tạo dự án trên [supabase.com](https://supabase.com) (vùng Asia-Pacific).
-2. Supabase → SQL Editor: dán toàn bộ file `supabase/migrations/20261225000000_init.sql` rồi bấm Run.
-3. Supabase → Authentication → Sign In / Providers: tắt "Allow new users to sign up".
-4. Supabase → Authentication → Users → Add user: tạo tài khoản quản trị (email + mật khẩu của bạn), rồi trong SQL Editor chạy:
-   `insert into public.profiles (id, role, full_name, email) select id, 'admin', 'Quản trị hệ thống', email from auth.users where email = 'email-cua-ban@...';`
-5. Đưa code lên Vercel (`npx vercel deploy --prod` hoặc Import từ GitHub).
-6. Vercel → Settings → Environment Variables, thêm (lấy ở Supabase → Project Settings → API Keys):
-   - `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`
-   - `SUPABASE_SERVICE_ROLE_KEY` (chỉ đặt ở đây, **không** đưa lên GitHub)
-   - `ENCRYPTION_KEY` không bắt buộc: bỏ trống thì khoá mã hoá được suy ra từ service role key.
-   Thêm xong thì Redeploy.
-7. Supabase → Authentication → URL Configuration: đặt **Site URL** là tên miền vercel.app.
-8. Đăng nhập bằng tài khoản quản trị → **Quản trị → Dữ liệu mẫu**: đặt mật khẩu chung rồi bấm Tạo.
-9. **Phòng học**: sửa toạ độ phòng thật (nút "Lấy vị trí hiện tại" khi đứng trong phòng), thêm dải IP wifi trường nếu biết.
-10. **Cấu hình AI**: chọn nhà cung cấp, nhập API key, bấm **Kiểm tra key**.
-
-Gói miễn phí: Vercel Hobby dùng cho dự án cá nhân không thương mại; dự án Supabase miễn phí có thể bị tạm dừng khi lâu không dùng, nên mở lại vài ngày trước buổi báo cáo.
-
-## Kiểm thử
-
-```bash
-npm test        # kiểm thử tạo buổi, mã QR, chống gian lận, lấy IP, mã hoá API key
-npm run lint    # kiểm kiểu TypeScript
-npm run build   # build bản production
-```
-
-Kịch bản gian lận cần chứng minh bị chặn (làm bảng kết quả trong báo cáo): mã quá 15 giây, sửa chữ ký, hai tài khoản một máy, máy chưa gắn, ngoài phòng nhưng dùng wifi trường (Nghi vấn), ngoài phòng dùng 4G (Từ chối), quét sau khi đóng buổi, quét hai lần, tự ghi qua API Supabase bằng anon key, gửi 30 request/phút.
-
-## Cấu trúc thư mục
-
-Mỗi file đều có chú thích ở đầu nói file đó làm gì. Tên biến, tên hàm viết đầy đủ, không viết tắt.
-
-```
-diem-danh-qr/
-├── app/                              Các trang web và API (Next.js: mỗi thư mục là một đường dẫn)
-│   ├── layout.tsx                    Khung HTML gốc, font chữ
-│   ├── globals.css                   CSS dùng chung (card, nút, bảng...)
-│   ├── dang-nhap/                    Trang đăng nhập
-│   ├── chieu/[id]/                   Màn chiếu mã QR toàn màn hình cho giảng viên
-│   ├── (portal)/                     Các trang sau khi đăng nhập (có đầu trang, menu, nút chat)
-│   │   ├── trang-chu/                Trang chủ: thông báo, lịch hôm nay
-│   │   ├── diem-danh/                Sinh viên: buổi đang mở, quét mã, lịch sử chuyên cần
-│   │   ├── giang-vien/               Giảng viên: lớp, tạo buổi, theo dõi trực tiếp, nhập điểm
-│   │   ├── quan-tri/                 Quản trị: tổng quan, phòng, thiết bị, thông báo, dịch vụ, AI, dữ liệu mẫu
-│   │   ├── dao-tao/ dang-ky/ ca-nhan/ danh-gia/ tai-chinh/ dich-vu/ thong-bao/ tro-ly-ai/
-│   └── api/                          API phía server (mỗi file route.ts là một API)
-│       ├── attendance/scan/          Lõi chống gian lận khi quét mã
-│       ├── sessions/                 Tạo, mở, đóng buổi; lấy mã QR mới
-│       ├── devices/ registrations/ grades/ courses/ chat/
-│       └── admin/                    API chỉ quản trị dùng (cấu hình AI, gỡ thiết bị, dữ liệu mẫu)
-├── components/                       Mảnh giao diện dùng lại
-│   ├── layout/                       Đầu trang, menu, nút đăng xuất
-│   ├── chatbot/                      Khung chat và nút chat nổi
-│   └── common/                       Tiêu đề trang, khung Card, nhãn trạng thái
-├── lib/                              Code xử lý (không phải giao diện)
-│   ├── supabase/                     3 kiểu kết nối CSDL: trình duyệt, server, quản trị
-│   ├── auth/                         Lấy người đang đăng nhập, kiểm tra vai trò
-│   ├── attendance/                   Mã QR động, kiểm tra GPS/IP, mã thiết bị, giới hạn tần suất
-│   ├── chatbot/                      Gọi AI bên ngoài, mã hoá API key
-│   ├── common/                       Định dạng ngày giờ/tiền, nhãn tiếng Việt, kiểm tra dữ liệu
-│   └── demo-data/                    Tạo dữ liệu mẫu
-├── supabase/migrations/              File SQL: bảng, ràng buộc, phân quyền RLS, Realtime
-├── scripts/seed.mts                  Tạo dữ liệu mẫu từ máy tính
-├── tests/                            Kiểm thử tự động (Vitest)
-├── middleware.ts                     Chạy trước mỗi trang: chưa đăng nhập thì về trang đăng nhập
-└── next.config.ts                    Cấu hình Next.js và header bảo mật
-```
-
-## Hạn chế (ghi trong báo cáo)
-
-- Mã thiết bị lưu trong trình duyệt; xoá dữ liệu trình duyệt thì phải nhờ quản trị gỡ máy cũ.
-- GPS trong nhà có thể lệch 20–50 m nên chỉ đánh dấu Nghi vấn, không từ chối khi mạng đúng.
-- Trên Vercel, IP là IP công cộng của cả trường: biết có dùng wifi trường, không biết phòng nào.
-- Không chặn được việc đưa cả điện thoại cho bạn mang tới lớp; giảm bằng gọi tên kiểm tra ngẫu nhiên.
-- Trang web không chặn được chụp màn hình; hệ thống làm ảnh chụp vô dụng sau 15 giây.
+1. Cài các gói theo tệp khóa bằng `npm ci`. Sao chép `.env.example` thành `.env.local`. Đặt `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`. Có thể dùng tên khóa publishable và secret như trong `lib/supabase/environment.ts`. Khóa dịch vụ và `ENCRYPTION_KEY` chỉ dùng trên máy chủ.
+2. Với cơ sở dữ liệu mới, chạy các tệp trong `supabase/migrations` theo thứ tự tên. Dự án cũ đã có bảng gốc chỉ cần bản nâng cấp `20261226014500_ictu_attendance_portal.sql` nếu chưa áp dụng. Không chạy lại migration đã áp dụng. Dự án Supabase của bản triển khai trên đã được nâng cấp.
+3. Khi khởi tạo môi trường riêng, chủ hệ thống tạo tài khoản quản trị đầu tiên trong Supabase Auth, liên kết `public.profiles.id` với UUID của tài khoản, điền họ tên, email và vai trò `admin`. Không đặt mật khẩu hoặc khóa thật trong mã nguồn. Dữ liệu mẫu chỉ dùng cho môi trường thử nghiệm.
+4. Chạy `npm run dev` và mở localhost. Trên điện thoại sử dụng HTTPS với chứng chỉ được thiết bị tin cậy. Trong Vercel chọn Next.js và đặt các biến môi trường tương ứng.
+5. Kiểm tra Site URL, cho phép đường dẫn `/auth/khoi-phuc` trên tên miền triển khai và kiểm tra SMTP trước khi gửi email khôi phục cho sinh viên. Xem [hướng dẫn khôi phục mật khẩu](https://supabase.com/docs/guides/auth/passwords) và [cấu hình thư đi](https://supabase.com/docs/guides/auth/auth-smtp).
+6. Chạy `npm test`, `npm run build` và `npm run lint`. Kiểm tra thêm trên hai thiết bị với tài khoản thử riêng, gồm thu hồi quyền camera, mã hết hạn, thiếu GPS, quét trùng, đóng buổi, duyệt thủ công và xuất Excel.

@@ -17,7 +17,7 @@ export function LogoutButton() {
   }
 
   return (
-    <button className="text-xs text-white/80 underline-offset-2 hover:text-white hover:underline" onClick={handleLogout}>
+    <button className="logout-link" onClick={handleLogout}>
       Đăng xuất
     </button>
   );

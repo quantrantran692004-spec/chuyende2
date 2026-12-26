@@ -31,7 +31,7 @@ export function ProjectorScreen({ sessionId, sessionTitle, subjectName, courseCo
           </div>
         </div>
         <div className="ml-auto text-right">
-          <div className="text-sm uppercase text-sky-200">Đã điểm danh</div>
+          <div className="text-sm text-sky-200">Có mặt</div>
           <div className="text-4xl font-bold">{qrCode ? `${qrCode.presentCount}/${qrCode.totalStudents}` : "—"}</div>
         </div>
       </div>
@@ -40,19 +40,19 @@ export function ProjectorScreen({ sessionId, sessionTitle, subjectName, courseCo
       <div className="flex flex-1 flex-col items-center justify-center gap-6 pb-10">
         {qrCode ? (
           <>
-            <div className="rounded-2xl bg-white p-6 shadow-2xl">
-              <QRCodeSVG value={qrCode.url} size={420} level="M" marginSize={4} />
+            <div className="mx-4 rounded-2xl bg-white p-6 shadow-2xl">
+              <QRCodeSVG value={qrCode.url} size={420} className="max-w-full h-auto" level="M" marginSize={4} />
             </div>
-            <div className="w-[468px]">
+            <div className="w-full max-w-[468px] px-4">
               <div className="mb-1 flex justify-between text-sm text-sky-100">
                 <span>Mã đổi sau</span>
                 <b className="text-lg">{secondsLeft}s</b>
               </div>
               <div className="h-2 overflow-hidden rounded-full bg-white/20">
-                <div className="h-2 rounded-full bg-sky-300 transition-all duration-1000 ease-linear" style={{ width: `${progressPercent}%` }} />
+                <div className="h-2 origin-left rounded-full bg-sky-300 transition-transform duration-1000 ease-linear" style={{ transform: `scaleX(${progressPercent / 100})` }} />
               </div>
             </div>
-            <p className="text-sky-100">Mở cổng sinh viên → Điểm danh → Quét mã. Ảnh chụp mã sẽ hết hạn sau vài giây.</p>
+            <p className="text-sky-100 px-4 text-center">Mở mục Điểm danh và quét trực tiếp mã trên màn chiếu.</p>
           </>
         ) : (
           <div className="text-xl text-sky-100">{errorMessage ?? "Đang tải mã…"}</div>

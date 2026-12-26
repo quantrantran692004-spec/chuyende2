@@ -2,7 +2,7 @@
  * File: lib/demo-data/create-demo-data.ts
  * Mục đích: tạo DỮ LIỆU MẪU để chạy thử hệ thống:
  *   2 giảng viên, 30 sinh viên, ngành CNTT, 10 học phần, 6 lớp học phần, lịch học,
- *   điểm, lịch thi, học phí, thông báo và một buổi điểm danh mẫu đã đóng.
+ *   điểm, lịch thi, thông báo và một buổi điểm danh mẫu đã đóng.
  *
  * Được gọi từ 2 nơi:
  *   - Trang Quản trị → Dữ liệu mẫu (app/api/admin/demo-data/route.ts)
@@ -129,29 +129,16 @@ export async function createDemoData(database: SupabaseClient, demoPassword: str
     );
   }
 
-  // ---------- 4. Đợt đăng ký, lớp học phần và lịch học ----------
+  // ---------- 4. Lớp học phần và lịch học ----------
   const now = new Date();
-  const [registrationPeriod] = await runOrThrow(
-    database
-      .from("registration_periods")
-      .insert({
-        name: "Đợt đăng ký học kỳ 2",
-        semester: "2026-2027.2",
-        opens_at: new Date(now.getTime() - ONE_DAY_MILLISECONDS).toISOString(),
-        closes_at: new Date(now.getTime() + 30 * ONE_DAY_MILLISECONDS).toISOString(),
-      })
-      .select(),
-    "Đợt đăng ký",
-  );
-
   // schedule: danh sách [thứ, tiết bắt đầu, số tiết]
   const courseList = [
-    { code: "CNTT402.01", subject: "CNTT402", lecturerId: firstLecturerId, roomIndex: 0, semester: "2026-2027.1", schedule: [[3, 1, 3]], openForRegistration: false },
-    { code: "CNTT403.01", subject: "CNTT403", lecturerId: secondLecturerId, roomIndex: 1, semester: "2026-2027.1", schedule: [[5, 4, 3]], openForRegistration: false },
-    { code: "CNTT401.01", subject: "CNTT401", lecturerId: firstLecturerId, roomIndex: 2, semester: "2026-2027.1", schedule: [[2, 7, 3], [6, 1, 2]], openForRegistration: false },
-    { code: "CNTT303.01", subject: "CNTT303", lecturerId: secondLecturerId, roomIndex: 0, semester: "2025-2026.2", schedule: [[4, 1, 3]], openForRegistration: false },
-    { code: "CNTT302.02", subject: "CNTT302", lecturerId: firstLecturerId, roomIndex: 1, semester: "2026-2027.2", schedule: [[3, 7, 3]], openForRegistration: true },
-    { code: "CNTT301.02", subject: "CNTT301", lecturerId: secondLecturerId, roomIndex: 2, semester: "2026-2027.2", schedule: [[4, 4, 3]], openForRegistration: true },
+    { code: "CNTT402.01", subject: "CNTT402", lecturerId: firstLecturerId, roomIndex: 0, semester: "2026-2027.1", schedule: [[3, 1, 3]] },
+    { code: "CNTT403.01", subject: "CNTT403", lecturerId: secondLecturerId, roomIndex: 1, semester: "2026-2027.1", schedule: [[5, 4, 3]] },
+    { code: "CNTT401.01", subject: "CNTT401", lecturerId: firstLecturerId, roomIndex: 2, semester: "2026-2027.1", schedule: [[2, 7, 3], [6, 1, 2]] },
+    { code: "CNTT303.01", subject: "CNTT303", lecturerId: secondLecturerId, roomIndex: 0, semester: "2025-2026.2", schedule: [] },
+    { code: "CNTT302.02", subject: "CNTT302", lecturerId: firstLecturerId, roomIndex: 1, semester: "2026-2027.2", schedule: [[3, 7, 3]] },
+    { code: "CNTT301.02", subject: "CNTT301", lecturerId: secondLecturerId, roomIndex: 2, semester: "2026-2027.2", schedule: [[4, 4, 3]] },
   ];
 
   const courseIdByCode: Record<string, string> = {};
@@ -168,7 +155,6 @@ export async function createDemoData(database: SupabaseClient, demoPassword: str
             lecturer_id: course.lecturerId,
             room_id: roomId,
             capacity: 40,
-            period_id: course.openForRegistration ? registrationPeriod.id : null,
           },
           { onConflict: "code,semester" },
         )
@@ -197,9 +183,9 @@ export async function createDemoData(database: SupabaseClient, demoPassword: str
   const enrollments = enrolledCourseCodes.flatMap((courseCode) =>
     studentIds.map((studentId) => ({ course_id: courseIdByCode[courseCode], student_id: studentId })),
   );
-  await runOrThrow(database.from("enrollments").upsert(enrollments), "Đăng ký học");
+  await runOrThrow(database.from("enrollments").upsert(enrollments), "Danh sách lớp");
 
-  // ---------- 6. Điểm kỳ trước, lịch thi, học phí ----------
+  // ---------- 6. Điểm kỳ trước, lịch thi ----------
   await runOrThrow(
     database.from("grades").upsert(
       studentIds.map((studentId, index) => ({
@@ -222,23 +208,10 @@ export async function createDemoData(database: SupabaseClient, demoPassword: str
     "Lịch thi",
   );
 
-  await runOrThrow(
-    database.from("tuition").upsert(
-      studentIds.flatMap((studentId, index) => [
-        { student_id: studentId, semester: "2025-2026.2", amount_due: 9_800_000, amount_paid: 9_800_000, due_date: "2026-03-15" },
-        { student_id: studentId, semester: "2026-2027.1", amount_due: 10_500_000, amount_paid: index % 4 === 0 ? 5_000_000 : 10_500_000, due_date: "2026-10-15" },
-      ]),
-      { onConflict: "student_id,semester" },
-    ),
-    "Học phí",
-  );
-
   // ---------- 7. Thông báo ----------
   await runOrThrow(
     database.from("notifications").insert([
-      { title: "Thông báo lịch đăng ký học phần học kỳ 2", body: "Đợt đăng ký học kỳ 2 năm học 2026-2027 đang mở. Sinh viên vào mục Đăng kí → Đăng ký học phần.", created_by: adminUserId },
-      { title: "Hướng dẫn điểm danh bằng mã QR", body: "Từ tuần này các lớp điểm danh bằng mã QR. Sinh viên gắn thiết bị ở mục Thông tin cá nhân → Thiết bị điểm danh trước buổi học.", created_by: adminUserId },
-      { title: "Nhắc nộp học phí", body: "Một số sinh viên còn nợ học phí học kỳ 1. Kiểm tra ở mục Tài chính → Học phí.", created_by: adminUserId },
+      { title: "Hướng dẫn điểm danh bằng mã QR", body: "Từ tuần này các lớp điểm danh bằng mã QR. Sinh viên gắn thiết bị ở mục Thiết bị trước buổi học.", created_by: adminUserId },
     ]),
     "Thông báo",
   );

@@ -23,10 +23,10 @@ export default async function DemoDataPage() {
             <li>Ngành CNTT, 10 học phần, 3 phòng học (toạ độ mẫu)</li>
             <li>2 giảng viên: gv01@demo.edu.vn, gv02@demo.edu.vn</li>
             <li>30 sinh viên: sv01@demo.edu.vn … sv30@demo.edu.vn</li>
-            <li>6 lớp học phần, lịch học, điểm, lịch thi, học phí, thông báo</li>
+            <li>6 lớp học phần, lịch học, điểm, lịch thi, thông báo</li>
             <li>1 buổi điểm danh mẫu đã đóng để xem báo cáo</li>
           </ul>
-          <p className="mt-3 text-xs text-slate-500">Bấm lại lần nữa vẫn an toàn: tài khoản đã có sẽ được giữ nguyên.</p>
+          <p className="mt-3 text-xs text-slate-500">Chỉ tạo một lần trên cơ sở dữ liệu thử nghiệm. Chạy lại có thể ghi đè lịch và phòng mẫu.</p>
         </Card>
       </div>
     </>

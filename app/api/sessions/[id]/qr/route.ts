@@ -19,19 +19,22 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     if (new Date(classSession.opens_at) > now) throw new HttpError(409, "Chưa đến giờ điểm danh");
     if (new Date(classSession.closes_at) <= now) throw new HttpError(409, "Đã hết giờ điểm danh");
 
-    const currentCode = createCurrentCode(classSession.qr_secret, sessionId, classSession.rotate_seconds, now.getTime());
     const websiteOrigin = new URL(request.url).origin;
 
     const [{ count: presentCount }, { count: totalStudents }] = await Promise.all([
-      adminDatabase.from("attendance").select("id", { count: "exact", head: true }).eq("session_id", sessionId).in("status", ["present", "suspect"]),
+      adminDatabase.from("attendance").select("id", { count: "exact", head: true }).eq("session_id", sessionId).eq("status", "present"),
       adminDatabase.from("enrollments").select("student_id", { count: "exact", head: true }).eq("course_id", classSession.course_id),
     ]);
 
+    const generatedAt = Date.now();
+    const remaining = new Date(classSession.closes_at).getTime() - generatedAt;
+    if (remaining <= 0) throw new HttpError(409, "Đã hết giờ điểm danh");
+    const currentCode = createCurrentCode(classSession.qr_secret, sessionId, classSession.rotate_seconds, generatedAt);
     return Response.json(
       {
         url: createScanLink(websiteOrigin, sessionId, currentCode.timeSlotNumber, currentCode.signature),
         secondsUntilNextCode: currentCode.secondsUntilNextCode,
-        millisecondsUntilNextCode: currentCode.millisecondsUntilNextCode,
+        millisecondsUntilNextCode: Math.min(remaining, currentCode.millisecondsUntilNextCode),
         rotateSeconds: classSession.rotate_seconds,
         presentCount: presentCount ?? 0,
         totalStudents: totalStudents ?? 0,

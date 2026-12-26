@@ -1,11 +1,7 @@
-/**
- * File: app/dang-nhap/page.tsx
- * Mục đích: trang đăng nhập. Bên trái giới thiệu hệ thống, bên phải là form email + mật khẩu.
- * Tài khoản do quản trị cấp (hệ thống đã tắt tự đăng ký).
- */
 "use client";
 
-import Image from "next/image";
+import Link from "next/link";
+import { AuthShell } from "@/components/layout/AuthShell";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 import { createBrowserSupabaseClient } from "@/lib/supabase/browser-client";
@@ -16,58 +12,76 @@ import { createBrowserSupabaseClient } from "@/lib/supabase/browser-client";
  */
 function getSafeReturnPath(requestedPath: string | null): string {
   if (!requestedPath) return "/trang-chu";
-  const isInternalPath = requestedPath.startsWith("/") && !requestedPath.startsWith("//") && !requestedPath.includes("\\");
+  const isInternalPath = requestedPath.startsWith("/") && !requestedPath.startsWith("//") && !/[\\\u0000-\u001f]/.test(requestedPath);
   return isInternalPath ? requestedPath : "/trang-chu";
 }
 
 function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const [visible, setVisible] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [pin, setPin] = useState("");
+  const [pinStep, setPinStep] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   async function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
+    if (email.trim().toLowerCase() === "admin" && !pinStep) { setPinStep(true); setErrorMessage(null); return; }
     setIsSubmitting(true);
     setErrorMessage(null);
 
-    const { error } = await createBrowserSupabaseClient().auth.signInWithPassword({ email: email.trim(), password });
-    setIsSubmitting(false);
-
-    // Không nói rõ sai email hay sai mật khẩu, để kẻ gian không dò được email nào có tài khoản
-    if (error) return setErrorMessage("Email hoặc mật khẩu không đúng");
-
-    router.replace(getSafeReturnPath(searchParams.get("next")));
-    router.refresh();
+    try {
+      if (email.trim().toLowerCase() === "admin") {
+        const response = await fetch("/api/admin/login", {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({password,pin})});
+        if (!response.ok) return setErrorMessage("Không thể đăng nhập. Kiểm tra tài khoản, mật khẩu và mã.");
+      } else {
+        const { error } = await createBrowserSupabaseClient().auth.signInWithPassword({ email: email.trim(), password });
+        if (error) return setErrorMessage("Không thể đăng nhập. Kiểm tra email và mật khẩu của bạn.");
+      }
+      router.replace(getSafeReturnPath(searchParams.get("next")));
+      router.refresh();
+    } catch {
+      setErrorMessage("Không thể kết nối đến máy chủ. Vui lòng thử lại.");
+    } finally { setIsSubmitting(false); }
   }
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
-      <div>
+      {!pinStep && <><div>
         <label className="label" htmlFor="email">
-          Email
+          Email hoặc tài khoản
         </label>
-        <input id="email" type="email" className="input" value={email} onChange={(event) => setEmail(event.target.value)} required autoComplete="username" />
+        <input id="email" name="email" placeholder="Email được cấp hoặc admin" type="text" className="input" value={email} onChange={(event) => setEmail(event.target.value)} required autoComplete="username" />
       </div>
       <div>
-        <label className="label" htmlFor="password">
-          Mật khẩu
-        </label>
+        <div className="flex items-baseline justify-between gap-2">
+          <label className="label" htmlFor="password">Mật khẩu</label>
+          <Link className="text-link" href="/quen-mat-khau">Quên mật khẩu?</Link>
+        </div>
+        <div className="relative">
         <input
-          id="password"
-          type="password"
+          id="password" name="password" placeholder="Nhập mật khẩu"
+          type={visible ? "text" : "password"}
           className="input"
           value={password}
           onChange={(event) => setPassword(event.target.value)}
           required
           autoComplete="current-password"
         />
+        <button type="button" className="toggle-password" aria-label={visible ? "Ẩn mật khẩu" : "Hiện mật khẩu"} aria-pressed={visible} onClick={() => setVisible(!visible)}>
+          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
+            <path d="M2 12Q12 -4 22 12Q12 28 2 12Z"/><circle cx="12" cy="12" r="3"/>{visible && <path d="M3 3L21 21"/>}
+          </svg>
+        </button></div>
       </div>
-      {errorMessage ? <p className="text-sm text-ictu-red">{errorMessage}</p> : null}
-      <button className="btn-primary w-full" disabled={isSubmitting}>
-        {isSubmitting ? "Đang đăng nhập…" : "Đăng nhập"}
+      </>}
+      {pinStep && <><label className="label" htmlFor="admin-pin">Mã 4 số</label><input id="admin-pin" className="input" inputMode="numeric" pattern="[0-9]{4}" maxLength={4} value={pin} onChange={e => setPin(e.target.value)} autoFocus required /><button type="button" className="text-link" onClick={() => {setPinStep(false);setPin("");setErrorMessage(null);}}>Quay lại</button></>}
+      {errorMessage ? <p role="alert" className="text-sm text-ictu-red">{errorMessage}</p> : null}
+      <button type="submit" className="btn-primary w-full" disabled={isSubmitting}>
+        {isSubmitting ? "Đang đăng nhập…" : email.trim().toLowerCase() === "admin" && !pinStep ? "Tiếp tục" : "Đăng nhập"}
       </button>
     </form>
   );
@@ -75,47 +89,11 @@ function LoginForm() {
 
 export default function LoginPage() {
   return (
-    <div className="grid min-h-screen lg:grid-cols-2">
-      {/* Cột trái: giới thiệu (ẩn trên điện thoại) */}
-      <div className="relative hidden flex-col justify-between bg-ictu-dark p-10 text-white lg:flex">
-        <div className="flex items-center gap-3">
-          <Image src="/logo-ictu.png" alt="Logo trường" width={64} height={64} className="rounded-full bg-white p-0.5" />
-          <div>
-            <div className="text-xs uppercase tracking-wider text-sky-200">Đại học Thái Nguyên</div>
-            <div className="font-bold uppercase">Trường ĐH Công nghệ Thông tin và Truyền thông</div>
-          </div>
-        </div>
-        <div>
-          <h1 className="text-3xl font-bold leading-tight">
-            Điểm danh bằng mã QR
-            <br />
-            chống gian lận
-          </h1>
-          <ul className="mt-6 space-y-2 text-sm text-sky-100">
-            <li>• Mã QR đổi mỗi 10 giây, ảnh chụp gửi bạn không dùng được</li>
-            <li>• Mỗi tài khoản gắn một thiết bị</li>
-            <li>• Kiểm tra vị trí và mạng wifi của lớp</li>
-            <li>• Danh sách có mặt cập nhật ngay trên màn giảng viên</li>
-          </ul>
-        </div>
-        <p className="text-xs text-sky-200/80">Đồ án môn Chuyên đề 2 · Bản demo sinh viên, không phải hệ thống chính thức của trường.</p>
-      </div>
-
-      {/* Cột phải: form đăng nhập */}
-      <div className="flex items-center justify-center p-6">
-        <div className="w-full max-w-sm">
-          <div className="mb-6 flex items-center gap-3 lg:hidden">
-            <Image src="/logo-ictu.png" alt="Logo trường" width={48} height={48} />
-            <div className="text-sm font-bold uppercase text-ictu-dark">Cổng điểm danh (bản demo)</div>
-          </div>
-          <h2 className="text-xl font-bold text-ictu-dark">Đăng nhập</h2>
-          <p className="mb-6 mt-1 text-sm text-slate-500">Dùng tài khoản do quản trị cấp.</p>
-          {/* useSearchParams cần nằm trong Suspense */}
-          <Suspense>
-            <LoginForm />
-          </Suspense>
-        </div>
-      </div>
-    </div>
+    <AuthShell>
+      <h1>Đăng nhập</h1>
+      <p className="mb-7">Dùng tài khoản do giảng viên hoặc quản trị viên cấp.</p>
+      <Suspense fallback={<p>Đang tải biểu mẫu…</p>}><LoginForm /></Suspense>
+      <p className="login-hint">Lần đầu đăng nhập, bạn cần đổi mật khẩu tạm và gắn thiết bị trước khi quét mã.</p>
+    </AuthShell>
   );
 }

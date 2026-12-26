@@ -24,6 +24,7 @@ export function useSessionQr(sessionId: string) {
 
     async function refreshCode() {
       try {
+        const started = Date.now();
         const response = await fetch(`/api/sessions/${sessionId}/qr`, { cache: "no-store", signal: controller.signal });
         const body = await response.json();
         if (!active) return;
@@ -36,13 +37,14 @@ export function useSessionQr(sessionId: string) {
         // Dùng đúng địa chỉ trình duyệt đang mở, kể cả khi chạy sau proxy.
         const link = new URL(body.url);
         const url = new URL(link.pathname + link.search, window.location.origin).toString();
-        deadline = Date.now() + body.millisecondsUntilNextCode;
+        deadline = started + body.millisecondsUntilNextCode;
+        const ttl = Math.max(0, deadline - Date.now());
         clearTimeout(expiryTimer);
-        expiryTimer = setTimeout(() => setCode(null), body.millisecondsUntilNextCode + 1500);
-        setCode({ ...body, url });
+        expiryTimer = setTimeout(() => setCode(null), ttl);
+        setCode(ttl > 0 ? { ...body, url } : null);
         setError(null);
-        setSecondsLeft(Math.ceil(body.millisecondsUntilNextCode / 1000));
-        timer = setTimeout(refreshCode, Math.max(100, body.millisecondsUntilNextCode + 100));
+        setSecondsLeft(Math.ceil(ttl / 1000));
+        timer = setTimeout(refreshCode, Math.max(100, ttl + 100));
       } catch {
         if (!active) return;
         setCode(null);

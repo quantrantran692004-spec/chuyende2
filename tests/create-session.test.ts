@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   user: { id: "lecturer-1", role: "lecturer" },
-  course: { id: "11111111-1111-4111-8111-111111111111", lecturer_id: "lecturer-1", room_id: null },
+  course: { id: "11111111-1111-4111-8111-111111111111", lecturer_id: "lecturer-1", room_id: null, enrollments: [{count: 2}] },
   room: { id: "22222222-2222-4222-8222-222222222222" },
   insert: vi.fn(),
 }));
@@ -51,6 +51,7 @@ function request(changes = {}) {
 
 beforeEach(() => {
   mocks.insert.mockClear();
+  mocks.course.enrollments[0].count=2;
   mocks.course.lecturer_id = "lecturer-1";
 });
 
@@ -62,6 +63,13 @@ describe("Tạo buổi điểm danh", () => {
     expect(mocks.insert).toHaveBeenCalledWith(expect.objectContaining({
       status: "open", qr_secret: expect.stringMatching(/^[a-f0-9]{64}$/), room_id: body.roomId,
     }));
+  });
+
+  it("chỉ cho lưu nháp khi lớp chưa có sinh viên", async () => {
+    mocks.course.enrollments[0].count=0;
+    expect((await POST(request({openImmediately:true}))).status).toBe(409);
+    expect(mocks.insert).not.toHaveBeenCalled();
+    expect((await POST(request())).status).toBe(200);
   });
 
   it("lưu nháp với giờ mở đã chọn", async () => {

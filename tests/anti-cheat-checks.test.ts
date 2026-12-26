@@ -83,3 +83,14 @@ describe("Lấy địa chỉ IP của người gửi (chống giả IP)", () => 
     expect(getClientIpAddress(headers, true)).toBe("14.231.1.1");
   });
 });
+
+it("CIDR thiếu độ dài, có nhiều dấu / hoặc cho phép cả Internet bị từ chối", () => {
+  for (const range of ["203.162.10.0/", "203.162.10.0/24/1", "0.0.0.0/0"])
+    expect(isIpInRange("203.162.10.1",range)).toBe(false);
+});
+
+it("thiếu IP tin cậy không được báo sai mạng hoặc tự công nhận có mặt", () => {
+  const result = checkLocationAndNetwork(sampleClassroom, {...checkEverything, ipAddress:null});
+  expect(result.status).toBe("suspect");
+  expect(result.reasons.join(" ")).toContain("Không xác định được mạng");
+});

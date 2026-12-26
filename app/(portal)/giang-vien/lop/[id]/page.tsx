@@ -1,3 +1,4 @@
+import { ProfilePhoto } from "@/components/common/ProfilePhoto";
 /**
  * File: app/(portal)/giang-vien/lop/[id]/page.tsx
  * Trang: /giang-vien/lop/<mã lớp>
@@ -24,8 +25,8 @@ export default async function CourseDetailPage({ params }: { params: Promise<{ i
   if (!canView) notFound();
 
   const [{ data: classSessions }, { data: enrollments }, { data: attendanceRecords }] = await Promise.all([
-    supabase.from("class_sessions").select("id, title, status, opens_at").eq("course_id", courseId).order("opens_at", { ascending: false }),
-    supabase.from("enrollments").select("profiles(id, full_name, student_code, class_name)").eq("course_id", courseId),
+    supabase.from("class_sessions").select("id, title, status, opens_at, closes_at").eq("course_id", courseId).order("opens_at", { ascending: false }),
+    supabase.from("enrollments").select("profiles(id, full_name, student_code, class_name, email, must_change_password, date_of_birth, profile_photos(photo))").eq("course_id", courseId),
     supabase.from("attendance").select("student_id, status, class_sessions!inner(course_id)").eq("class_sessions.course_id", courseId),
   ]);
 
@@ -44,12 +45,14 @@ export default async function CourseDetailPage({ params }: { params: Promise<{ i
     <>
       <PageTitle
         title={`${(course as any).subjects?.name} · ${course.code}`}
-        breadcrumb="Giảng dạy / Lớp"
+        breadcrumb="Lớp học"
         actions={
           <div className="flex flex-wrap gap-2">
             <Link href={`/giang-vien/buoi/moi?course=${courseId}`} className="btn-primary">
               Tạo buổi điểm danh
             </Link>
+            <Link href={`/giang-vien/lop/${courseId}/quan-ly`} className="btn-outline">Sinh viên và lịch học</Link>
+            <Link href={`/bai-tap?course=${courseId}`} className="btn-outline">Giao bài</Link>
             <Link href={`/giang-vien/lop/${courseId}/diem`} className="btn-outline">
               Nhập điểm
             </Link>
@@ -70,7 +73,7 @@ export default async function CourseDetailPage({ params }: { params: Promise<{ i
                     <div className="font-medium">{classSession.title}</div>
                     <div className="text-xs text-slate-500">{formatDateTime(classSession.opens_at)}</div>
                   </Link>
-                  <StatusBadge status={classSession.status}>{CLASS_SESSION_STATUS_NAMES[classSession.status]}</StatusBadge>
+                  <StatusBadge status={classSession.status}>{CLASS_SESSION_STATUS_NAMES[classSession.status === "open" && Date.parse(classSession.closes_at) <= Date.now() ? "expired" : classSession.status]}</StatusBadge>
                 </li>
               ))}
             </ul>
@@ -83,7 +86,7 @@ export default async function CourseDetailPage({ params }: { params: Promise<{ i
           <table className="table">
             <thead>
               <tr>
-                <th>Mã SV</th>
+                <th>Ảnh</th><th>Mã ĐTC</th>
                 <th>Họ tên</th>
                 <th>Lớp</th>
                 <th>Số buổi vắng</th>
@@ -94,8 +97,8 @@ export default async function CourseDetailPage({ params }: { params: Promise<{ i
                 const absentCount = absentCountByStudent.get(student.id) ?? 0;
                 return (
                   <tr key={student.id}>
-                    <td>{student.student_code}</td>
-                    <td>{student.full_name}</td>
+                    <td><ProfilePhoto photo={student.profile_photos?.photo} id={student.id}/></td><td>{student.student_code}</td>
+                    <td>{student.full_name}<small className="block text-slate-600">{student.email}</small><small className="block">{student.date_of_birth && new Date(student.date_of_birth).toLocaleDateString("vi-VN",{timeZone:"Asia/Ho_Chi_Minh"})}</small>{student.must_change_password && <small className="block text-amber-800">Chưa đổi mật khẩu</small>}</td>
                     <td>{student.class_name}</td>
                     <td className={absentCount >= ABSENCE_HIGHLIGHT_COUNT ? "font-semibold text-ictu-red" : ""}>{absentCount}</td>
                   </tr>

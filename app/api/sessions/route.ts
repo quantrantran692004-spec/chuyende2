@@ -15,10 +15,13 @@ export async function POST(request: Request) {
     const formData = createClassSessionSchema.parse(await request.json());
     const adminDatabase = createAdminSupabaseClient();
 
-    const { data: course, error: courseError } = await adminDatabase.from("courses").select("id, lecturer_id, room_id").eq("id", formData.courseId).maybeSingle();
+    const { data: course, error: courseError } = await adminDatabase.from("courses").select("id, lecturer_id, room_id, enrollments(count)").eq("id", formData.courseId).maybeSingle();
     if (courseError) throw courseError;
     if (!course) throw new HttpError(404, "Không tìm thấy lớp");
     if (currentUser.role !== "admin" && course.lecturer_id !== currentUser.id) throw new HttpError(403, "Đây không phải lớp của bạn");
+    if (formData.openImmediately && !course.enrollments?.[0]?.count) {
+      throw new HttpError(409, "Lớp chưa có sinh viên. Vào Lớp học, chọn Sinh viên và lịch học để thêm người trước khi mở mã.");
+    }
     const opensAt = formData.openImmediately ? new Date() : new Date(formData.opensAt);
     const closesAt = new Date(formData.closesAt);
     if (closesAt <= opensAt) throw new HttpError(400, "Giờ đóng phải sau giờ mở");
@@ -48,6 +51,7 @@ export async function POST(request: Request) {
       })
       .select("id")
       .single();
+    if (error?.code === "P0001") throw new HttpError(409,"Lớp đã có buổi đang mở. Hãy vào bảng điểm danh của buổi đó.");
     if (error) throw error;
 
     return Response.json({ id: newSession.id });

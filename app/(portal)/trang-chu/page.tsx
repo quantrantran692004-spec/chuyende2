@@ -1,155 +1,103 @@
-/**
- * File: app/(portal)/trang-chu/page.tsx
- * Trang: /trang-chu
- * Mục đích: trang chủ sau khi đăng nhập: lời chào, các ô truy cập nhanh theo vai trò,
- * thông báo mới, lịch học hôm nay và các buổi điểm danh sắp/đang mở.
- */
 import Link from "next/link";
 import { Card, EmptyMessage, StatusBadge } from "@/components/common/PageParts";
-import { requireUserForPage, type UserRole } from "@/lib/auth/current-user";
-import { formatDateTime, formatTime, getVietnameseWeekday, WEEKDAY_NAMES } from "@/lib/common/format-display";
-import { CLASS_SESSION_STATUS_NAMES } from "@/lib/common/labels";
+import { SessionRefresh } from "@/components/common/SessionRefresh";
+import { requireUserForPage } from "@/lib/auth/current-user";
+import { formatDate, formatDateTime, formatTime, getVietnameseWeekday, WEEKDAY_NAMES } from "@/lib/common/format-display";
+import { myCourses } from "@/lib/common/courses";
+import { ATTENDANCE_STATUS_NAMES } from "@/lib/common/labels";
 import { createServerSupabaseClient } from "@/lib/supabase/server-client";
 
-type QuickLinkTile = { label: string; href: string; colorClass: string };
-
-/** Các ô truy cập nhanh, khác nhau theo vai trò. */
-const QUICK_LINKS_BY_ROLE: Record<UserRole, QuickLinkTile[]> = {
-  student: [
-    { label: "Quét mã điểm danh", href: "/diem-danh", colorClass: "bg-[#0072BA]" },
-    { label: "Thời khoá biểu", href: "/dang-ky/thoi-khoa-bieu", colorClass: "bg-[#0B8A5F]" },
-    { label: "Kết quả học tập", href: "/ca-nhan/ket-qua", colorClass: "bg-[#C98A06]" },
-    { label: "Học phí", href: "/tai-chinh/hoc-phi", colorClass: "bg-[#7A3E12]" },
-  ],
-  lecturer: [
-    { label: "Lớp đang dạy", href: "/giang-vien/lop", colorClass: "bg-[#0072BA]" },
-    { label: "Tạo buổi điểm danh", href: "/giang-vien/buoi/moi", colorClass: "bg-[#0B8A5F]" },
-    { label: "Thời khoá biểu", href: "/dang-ky/thoi-khoa-bieu", colorClass: "bg-[#C98A06]" },
-    { label: "Trợ lý AI", href: "/tro-ly-ai", colorClass: "bg-[#7A3E12]" },
-  ],
-  admin: [
-    { label: "Tổng quan", href: "/quan-tri", colorClass: "bg-[#0072BA]" },
-    { label: "Phòng học", href: "/quan-tri/phong", colorClass: "bg-[#0B8A5F]" },
-    { label: "Yêu cầu dịch vụ", href: "/quan-tri/dich-vu", colorClass: "bg-[#C98A06]" },
-    { label: "Cấu hình AI", href: "/quan-tri/ai", colorClass: "bg-[#7A3E12]" },
-  ],
-};
-
 export default async function HomePage() {
-  const currentUser = await requireUserForPage();
-  const supabase = await createServerSupabaseClient();
-  const todayWeekday = getVietnameseWeekday();
-
-  const [{ data: notifications }, { data: classSessions }, { data: todaySchedules }] = await Promise.all([
-    supabase
-      .from("notifications")
-      .select("id, title, body, created_at")
-      .or(`user_id.is.null,user_id.eq.${currentUser.id}`)
-      .order("created_at", { ascending: false })
-      .limit(6),
-    supabase.from("class_sessions").select("id, title, status, opens_at, closes_at, courses(code, subjects(name))").in("status", ["open", "draft"]).order("opens_at").limit(6),
-    supabase
-      .from("course_schedules")
-      .select("start_period, periods, rooms(name), courses!inner(id, code, lecturer_id, subjects(name))")
-      .eq("weekday", todayWeekday)
-      .order("start_period"),
+  const user = await requireUserForPage();
+  const db = await createServerSupabaseClient();
+  const student = user.role === "student";
+  const now = new Date();
+  const iso = now.toISOString();
+  const weekday = getVietnameseWeekday(now);
+  const courses = await myCourses(db,user);
+  const ids = courses.map(c => c.id);
+  const empty = {data:[],error:null};
+  const [sessions, schedules, device, tasks, exams, notices, marks] = await Promise.all([
+    ids.length ? db.from("class_sessions").select("id,course_id,title,status,opens_at,closes_at,rooms(name)")
+      .in("course_id",ids).in("status",student ? ["open"] : ["open","draft"]).order("status",{ascending:false}).order("closes_at",{ascending:false}) : empty,
+    ids.length ? db.from("course_schedules").select("id,course_id,start_period,periods,rooms(name)")
+      .in("course_id",ids).eq("weekday",weekday).order("start_period") : empty,
+    student ? db.from("devices").select("id").eq("user_id",user.id).is("revoked_at",null).maybeSingle() : {data:null,error:null},
+    ids.length ? db.from("assignments").select("id,title,due_at,course_id,submissions(student_id)").in("course_id",ids).gt("due_at",iso).order("due_at") : empty,
+    ids.length ? db.from("exams").select("id,course_id,room,exam_at").in("course_id",ids).gte("exam_at",iso).order("exam_at").limit(3) : empty,
+    db.from("notifications").select("id,title,created_at").or(`user_id.is.null,user_id.eq.${user.id}`).order("created_at",{ascending:false}).limit(3),
+    student ? db.from("attendance").select("session_id,status,class_sessions!inner(status)").eq("student_id",user.id).eq("class_sessions.status","open") : empty,
   ]);
-
-  // Lọc lịch hôm nay: sinh viên chỉ xem lớp mình học, giảng viên chỉ xem lớp mình dạy
-  let mySchedules = todaySchedules ?? [];
-  if (currentUser.role === "student") {
-    const { data: myEnrollments } = await supabase.from("enrollments").select("course_id").eq("student_id", currentUser.id);
-    const myCourseIds = new Set((myEnrollments ?? []).map((enrollment) => enrollment.course_id));
-    mySchedules = mySchedules.filter((schedule: any) => myCourseIds.has(schedule.courses.id));
-  } else if (currentUser.role === "lecturer") {
-    mySchedules = mySchedules.filter((schedule: any) => schedule.courses.lecturer_id === currentUser.id);
-  }
-
-  return (
-    <div className="space-y-6">
-      {/* Lời chào */}
-      <div className="rounded-lg bg-gradient-to-r from-ictu-dark to-ictu p-5 text-white">
-        <div className="text-sm text-white/80">Chào mừng đến với cổng thông tin</div>
-        <div className="text-xl font-bold">{currentUser.full_name}</div>
-      </div>
-
-      {/* Ô truy cập nhanh */}
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        {QUICK_LINKS_BY_ROLE[currentUser.role].map((tile) => (
-          <Link key={tile.href} href={tile.href} className={`${tile.colorClass} rounded-lg p-4 text-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-md`}>
-            <div className="text-sm font-semibold uppercase tracking-wide">{tile.label}</div>
-            <div className="mt-6 text-xs text-white/80">Xem chi tiết →</div>
-          </Link>
-        ))}
-      </div>
-
-      <div className="grid gap-6 lg:grid-cols-3">
-        {/* Thông báo */}
-        <Card
-          title="Thông báo"
-          className="lg:col-span-2"
-          headerRight={
-            <Link href="/thong-bao" className="text-xs normal-case text-ictu">
-              Xem tất cả
-            </Link>
-          }
-        >
-          {notifications?.length ? (
-            <ul className="divide-y divide-slate-100">
-              {notifications.map((notification) => (
-                <li key={notification.id} className="py-3">
-                  <div className="text-sm font-semibold text-slate-800">{notification.title}</div>
-                  <div className="line-clamp-2 text-sm text-slate-600">{notification.body}</div>
-                  <div className="mt-1 text-xs text-slate-400">{formatDateTime(notification.created_at)}</div>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <EmptyMessage>Chưa có thông báo</EmptyMessage>
-          )}
+  if ([sessions, schedules, device, exams, notices, marks].some(result => result.error)) throw new Error("Không tải được dữ liệu hôm nay.");
+  const findCourse = (id: string) => courses.find(c => c.id === id);
+  const active = (sessions.data ?? []).filter(s => s.status === "open" && Date.parse(s.opens_at) <= +now && +now < Date.parse(s.closes_at));
+  const pending = (sessions.data ?? []).filter(s => !student && !active.includes(s));
+  const work = tasks.data?.filter(t => !student || !t.submissions.length).slice(0,4);
+  const needsDevice = student && !device.data;
+  return <>
+    <SessionRefresh />
+    <div className="day-heading">
+      <div><h1>{WEEKDAY_NAMES[weekday]}, {formatDate(now)}</h1><p>{student ? "Lịch học và điểm danh" : user.role === "admin" ? "Hoạt động của các lớp" : "Lịch giảng dạy và điểm danh"}</p></div>
+      <Link className="btn-primary" href={student ? needsDevice ? "/ca-nhan/thiet-bi" : "/diem-danh/quet" : "/giang-vien/buoi/moi"}>
+        <svg width="20" height="20" viewBox="0 0 24 24" stroke="currentColor" fill="none" strokeWidth="2" aria-hidden="true">
+          <path d="M3 8V3h5M16 3h5v5M3 16v5h5M21 16v5h-5M8 8h3v3H8zM14 8h2v2h-2zM8 14h2v2H8zM13 14h3v3"/>
+        </svg>
+        {student ? needsDevice ? "Gắn thiết bị" : "Quét mã QR" : "Tạo buổi điểm danh"}
+      </Link>
+    </div>
+    {user.role==="admin" && !courses.length && <p className="mb-5">
+      Chưa có lớp. <Link href="/quan-tri/lop" className="text-link">Tạo giảng viên và lớp học</Link> hoặc <Link href="/quan-tri/du-lieu-mau" className="text-link">xem dữ liệu mẫu</Link>.
+    </p>}
+    <div className="dashboard">
+      <div className="space-y-5 min-w-0">
+        <Card title="Điểm danh trực tiếp" className="live-roll" headerRight={<Link className="text-link" href={student ? "/diem-danh/lich-su" : "/giang-vien/lop"}>{student ? "Chuyên cần" : "Tất cả lớp"}</Link>}>
+          {needsDevice && <p className="text-sm text-amber-800 mb-3">Gắn trình duyệt trên điện thoại của bạn trước khi quét lần đầu.</p>}
+          {active.length ? active.map((s:any) => {
+            const c = findCourse(s.course_id);
+            const mark = marks.data?.find(m => m.session_id === s.id);
+            return <div className="list-row" key={s.id}>
+              <div><strong>{c?.subjects?.name}</strong><small>{c?.code} / {s.title} / {s.rooms?.name ?? "Chưa xếp phòng"}</small>
+                <small>{formatTime(s.opens_at)} – {formatTime(s.closes_at)}</small></div>
+              {mark ? <StatusBadge status={mark.status}>{ATTENDANCE_STATUS_NAMES[mark.status]}</StatusBadge> :
+                student ? <StatusBadge status="open">Đang mở</StatusBadge> : <Link className="btn-outline" href={`/giang-vien/buoi/${s.id}`}>Mở bảng QR</Link>}
+            </div>;
+          }) : <div className="empty-roll">
+            <strong>Chưa có buổi đang mở</strong>
+            <p>{student ? "Khi giảng viên mở điểm danh, hãy chụp ảnh tại lớp rồi quét mã trên màn chiếu." : "Chọn một lớp trong lịch hôm nay hoặc tạo buổi mới."}</p>
+          </div>}
         </Card>
-
-        <div className="space-y-6">
-          {/* Lịch hôm nay */}
-          <Card title={`Lịch hôm nay · ${WEEKDAY_NAMES[todayWeekday]}`}>
-            {mySchedules.length ? (
-              <ul className="space-y-2">
-                {mySchedules.map((schedule: any, index: number) => (
-                  <li key={index} className="rounded-md border-l-4 border-ictu bg-ictu/5 px-3 py-2 text-sm">
-                    <div className="font-semibold">{schedule.courses.subjects?.name}</div>
-                    <div className="text-xs text-slate-600">
-                      Tiết {schedule.start_period}–{schedule.start_period + schedule.periods - 1} · {schedule.rooms?.name ?? "Chưa xếp phòng"} · {schedule.courses.code}
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <EmptyMessage>Hôm nay không có lịch</EmptyMessage>
-            )}
-          </Card>
-
-          {/* Buổi điểm danh (RLS chỉ trả về buổi của lớp mình) */}
-          <Card title="Buổi điểm danh">
-            {classSessions?.length ? (
-              <ul className="space-y-2">
-                {classSessions.map((classSession: any) => (
-                  <li key={classSession.id} className="flex items-center justify-between gap-2 text-sm">
-                    <div>
-                      <div className="font-medium">{classSession.courses?.subjects?.name}</div>
-                      <div className="text-xs text-slate-500">
-                        {classSession.title} · {formatTime(classSession.opens_at)}–{formatTime(classSession.closes_at)}
-                      </div>
-                    </div>
-                    <StatusBadge status={classSession.status}>{CLASS_SESSION_STATUS_NAMES[classSession.status]}</StatusBadge>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <EmptyMessage>Không có buổi nào đang mở</EmptyMessage>
-            )}
-          </Card>
-        </div>
+        <Card title="Lịch hôm nay" headerRight={<Link className="text-link" href="/thoi-khoa-bieu">Thời khóa biểu</Link>}>
+          {schedules.data?.length ? schedules.data.map((s:any) => {
+            const c = findCourse(s.course_id);
+            return <div className="list-row" key={s.id}>
+              <span className="period">Tiết {s.start_period}–{s.start_period+s.periods-1}</span>
+              <div className="flex-1"><strong>{c?.subjects?.name}</strong><small>{c?.code} / {s.rooms?.name || "Chưa xếp phòng"} / {c?.semester}</small></div>
+              {!student && <Link href={`/giang-vien/lop/${s.course_id}`} className="text-link">Vào lớp</Link>}
+            </div>;
+          }) : <EmptyMessage>Hôm nay chưa có lịch học.</EmptyMessage>}
+        </Card>
+        {pending.length > 0 && <Card title="Buổi cần xử lý">
+          {pending.map(s => <Link className="list-row" key={s.id} href={`/giang-vien/buoi/${s.id}`}>
+            <div>{s.title}<small>{findCourse(s.course_id)?.code} / {formatDateTime(s.opens_at)}</small></div>
+            <span>{s.status === "draft" ? "Bản nháp" : "Chờ chốt sổ"}</span>
+          </Link>)}
+        </Card>}
+      </div>
+      <div className="space-y-5 min-w-0">
+        <Card title={student ? "Bài cần nộp" : "Bài sắp đến hạn"} headerRight={<Link className="text-link" href="/bai-tap">{student ? "Tất cả bài" : "Giao bài"}</Link>}>
+          {tasks.error ? <p role="alert">Chưa tải được danh sách bài tập.</p> : work?.length ? work.map(t => <Link className="list-row" key={t.id} href={`/bai-tap/${t.id}`}>
+            <div><strong>{t.title}</strong><small>{findCourse(t.course_id)?.code} / {formatDateTime(t.due_at)}</small></div>
+          </Link>) : <EmptyMessage>Chưa có bài đến hạn.</EmptyMessage>}
+        </Card>
+        <Card title="Lịch thi sắp tới" headerRight={<Link className="text-link" href="/ca-nhan/lich-thi">Xem lịch thi</Link>}>
+          {exams.data?.length ? exams.data.map(e => <div className="list-row" key={e.id}><div>
+            <strong>{findCourse(e.course_id)?.subjects?.name}</strong><small>{formatDateTime(e.exam_at)} / {e.room}</small>
+          </div></div>) : <EmptyMessage>Chưa có lịch thi mới.</EmptyMessage>}
+        </Card>
+        <Card title="Thông báo" headerRight={<Link className="text-link" href="/thong-bao">Xem tất cả</Link>}>
+          {notices.data?.length ? notices.data.map(n => <Link className="list-row" key={n.id} href="/thong-bao"><div>{n.title}<small>{formatDate(n.created_at)}</small></div></Link>) : <EmptyMessage>Chưa có thông báo.</EmptyMessage>}
+        </Card>
       </div>
     </div>
-  );
+  </>;
 }

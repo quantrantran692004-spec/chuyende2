@@ -41,6 +41,7 @@ function ipv4ToNumber(ipAddress: string): number | null {
  * Viết một IP đơn (không có "/") cũng được.
  */
 export function isIpInRange(ipAddress: string, cidrRange: string): boolean {
+  if (cidrRange.includes("/") && !/^[^/]+\/\d{1,2}$/.test(cidrRange.trim())) return false;
   const [rangeStart, prefixLengthText] = cidrRange.trim().split("/");
   const ipNumber = ipv4ToNumber(ipAddress);
   const rangeStartNumber = ipv4ToNumber(rangeStart);
@@ -50,7 +51,7 @@ export function isIpInRange(ipAddress: string, cidrRange: string): boolean {
 
   const prefixLength = prefixLengthText === undefined ? 32 : Number(prefixLengthText);
   if (!Number.isInteger(prefixLength) || prefixLength < 0 || prefixLength > 32) return false;
-  if (prefixLength === 0) return true;
+  if (prefixLength === 0) return false;
 
   // Mặt nạ mạng: prefixLength bit đầu là 1, còn lại là 0
   const networkMask = prefixLength === 32 ? 0xffffffff : (0xffffffff << (32 - prefixLength)) >>> 0;
@@ -137,7 +138,9 @@ export function checkLocationAndNetwork(classroom: ClassroomLocation | null, sca
   }
 
   // ----- Kiểm tra mạng wifi (địa chỉ IP) -----
-  if (isNetworkChecked && !isIpAllowed(scan.ipAddress, classroom.allowed_ip_cidrs)) {
+  if (isNetworkChecked && !scan.ipAddress) {
+    reasons.push("Không xác định được mạng của thiết bị");
+  } else if (isNetworkChecked && !isIpAllowed(scan.ipAddress, classroom.allowed_ip_cidrs)) {
     reasons.push("Không dùng mạng wifi của trường");
     isNetworkWrong = true;
   }

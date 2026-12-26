@@ -25,9 +25,12 @@ export default async function CourseListPage() {
         title={currentUser.role === "admin" ? "Tất cả lớp học phần" : "Lớp đang dạy"}
         breadcrumb="Giảng dạy"
         actions={
+          <div className="flex flex-wrap gap-2">
+          {currentUser.role === "lecturer" && <Link href="/giang-vien/lop/moi" className="btn-outline">Tạo lớp nhanh</Link>}
+          {currentUser.role === "admin" && <Link href="/quan-tri/lop" className="btn-outline">Thiết lập lớp học</Link>}
           <Link href="/giang-vien/buoi/moi" className="btn-primary">
             Tạo buổi điểm danh
-          </Link>
+          </Link></div>
         }
       />
       {courses?.length ? (

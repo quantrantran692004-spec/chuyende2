@@ -1,0 +1,65 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import type { SchoolAction } from "@/lib/common/school";
+
+export function SchoolForm({ action, label, children, compact, secondary }: {
+  action: SchoolAction["action"]; label: string; children: React.ReactNode; compact?: boolean; secondary?: boolean;
+}) {
+  const [pending, setPending] = useState(false);
+  const [feedback, setFeedback] = useState<{ ok: boolean; message: string }>();
+  const router = useRouter();
+
+  async function send(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (pending || (compact && !confirm("Gỡ lịch này khỏi lớp?"))) return;
+    if (action === "reset" && !confirm("Đã xác minh danh tính và muốn thay mật khẩu hiện tại bằng mật khẩu tạm?")) return;
+    const form = event.currentTarget;
+    const data = Object.fromEntries(new FormData(form));
+    for (const key of ["examAt", "dueAt"]) if (data[key]) data[key] += ":00+07:00";
+    setFeedback(undefined);
+    setPending(true);
+    try {
+      const response = await fetch("/api/school", {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...data, action }),
+      });
+      const { message, courseId } = await response.json();
+      setFeedback({ ok: response.ok, message });
+      if (response.ok) {
+        if (action === "quick" && courseId) router.push(`/giang-vien/lop/${courseId}/quan-ly`);
+        if (action !== "submit" && action !== "profile") form.reset();
+        router.refresh();
+      }
+    } catch { setFeedback({ ok: false, message: "Lỗi kết nối. Hãy tải lại để kiểm tra trước khi thử lại." }); }
+    finally { setPending(false); }
+  }
+
+  return <form className={compact ? "" : "school-form"} onSubmit={send}>
+    {children}
+    <div className="col-span-full flex flex-wrap items-center gap-3">
+      <button type="submit" className={compact ? "text-sm underline text-ictu-red" : secondary ? "btn-outline" : "btn-primary"} disabled={pending}>
+        {pending ? "Đang lưu…" : label}
+      </button>
+      {feedback && <p role="status" className={feedback.ok ? "text-sm text-emerald-700" : "text-sm text-ictu-red"}>{feedback.message}</p>}
+    </div>
+  </form>;
+}
+
+export function AccountFields({ student, existing }: { student?: boolean; existing?: boolean }) {
+  return <>
+    {student && <label>Mã ĐTC<input placeholder="DTC…" className="input" name="studentCode" minLength={2} maxLength={40} required /></label>}
+    {!existing && <label>Họ và tên<input className="input" name="name" minLength={2} maxLength={120} required /></label>}
+    {student && !existing && <>
+      <label>Ngày sinh<input className="input" type="date" name="birthday" required /></label>
+      <label>Lớp hành chính<input className="input" name="className" maxLength={80} required /></label>
+      <label>Khoa<input className="input" name="faculty" maxLength={120} /></label>
+      <label>Điện thoại<input className="input" name="phone" type="tel" /></label>
+    </>}
+    <label>Email đăng nhập<input className="input" type="email" name="email" autoComplete="off" required /></label>
+    {!existing && <>
+      <label className="col-span-full">Mật khẩu tạm<input className="input" name="temporaryPassword" type="password" minLength={10} maxLength={72} autoComplete="new-password" required /></label>
+      <p className="col-span-full text-sm text-slate-600">Dùng email người nhận truy cập được. Đặt mật khẩu riêng từ 10 ký tự và bàn giao trực tiếp. Người nhận phải đổi mật khẩu khi đăng nhập lần đầu.</p>
+    </>}
+  </>;
+}

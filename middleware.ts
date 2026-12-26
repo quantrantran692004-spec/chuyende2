@@ -12,7 +12,7 @@ import { SUPABASE_PUBLIC_KEY, SUPABASE_URL } from "@/lib/supabase/environment";
 type CookieToSet = { name: string; value: string; options: CookieOptions };
 
 /** Các đường dẫn không cần đăng nhập. */
-const PUBLIC_PATH_PREFIXES = ["/dang-nhap", "/api", "/_next"];
+const PUBLIC_PATH_PREFIXES = ["/dang-nhap", "/quen-mat-khau", "/auth/khoi-phuc", "/api", "/_next"];
 
 export async function middleware(request: NextRequest) {
   if (!SUPABASE_URL || !SUPABASE_PUBLIC_KEY) {
@@ -23,9 +23,19 @@ export async function middleware(request: NextRequest) {
     return NextResponse.redirect(new URL("/cau-hinh", request.url));
   }
 
+  // Supabase may fall back to the configured site URL for a recovery link.
+  if (request.nextUrl.pathname === "/" && request.nextUrl.searchParams.has("code")) {
+    const callback = request.nextUrl.clone();
+    callback.pathname = "/auth/khoi-phuc";
+    return NextResponse.redirect(callback);
+  }
   if (request.nextUrl.pathname === "/cau-hinh") {
     return NextResponse.redirect(new URL("/", request.url));
   }
+
+  // Các API tự xác thực và làm mới phiên bằng server client của chúng.
+  // Tránh thêm một lượt gọi Auth cho từng yêu cầu quét QR và cập nhật trực tiếp.
+  if (request.nextUrl.pathname.startsWith("/api/")) return NextResponse.next();
 
   let response = NextResponse.next({ request });
 

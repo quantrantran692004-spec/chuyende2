@@ -11,7 +11,6 @@ const PROVIDER_OPTIONS = [
   { id: "openai", label: "OpenAI", suggestedModel: "gpt-4o-mini" },
   { id: "anthropic", label: "Anthropic Claude", suggestedModel: "claude-haiku-4-5" },
   { id: "gemini", label: "Google Gemini", suggestedModel: "gemini-2.5-flash" },
-  { id: "openai_compatible", label: "Dịch vụ tương thích OpenAI", suggestedModel: "" },
 ];
 
 export function AiSettingsForm() {
@@ -36,6 +35,8 @@ export function AiSettingsForm() {
   }, []);
 
   function handleProviderChange(newProvider: string) {
+    setBaseUrl("");
+    setApiKey("");
     setProvider(newProvider);
     setModel(PROVIDER_OPTIONS.find((option) => option.id === newProvider)?.suggestedModel ?? "");
   }

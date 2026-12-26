@@ -1,3 +1,4 @@
+import { SessionRefresh } from "@/components/common/SessionRefresh";
 /**
  * File: app/(portal)/diem-danh/page.tsx
  * Trang: /diem-danh
@@ -20,7 +21,8 @@ export default async function AttendanceHomePage() {
       .from("class_sessions")
       .select("id, title, opens_at, closes_at, courses(code, subjects(name))")
       .eq("status", "open")
-      .gte("closes_at", new Date().toISOString())
+      .lte("opens_at", new Date().toISOString())
+      .gt("closes_at", new Date().toISOString())
       .order("opens_at"),
     supabase.from("devices").select("id").eq("user_id", currentUser.id).is("revoked_at", null).maybeSingle(),
     supabase.from("attendance").select("session_id, status"),
@@ -29,12 +31,13 @@ export default async function AttendanceHomePage() {
 
   return (
     <>
+      <SessionRefresh />
       <PageTitle
         title="Điểm danh"
         breadcrumb="Điểm danh"
         actions={
-          <Link href="/diem-danh/quet" className="btn-primary">
-            Quét mã QR
+          <Link href={myDevice ? "/diem-danh/quet" : "/ca-nhan/thiet-bi"} className="btn-primary">
+            {myDevice ? "Quét mã QR" : "Gắn thiết bị"}
           </Link>
         }
       />
@@ -67,8 +70,8 @@ export default async function AttendanceHomePage() {
                   {myStatus ? (
                     <StatusBadge status={myStatus}>{ATTENDANCE_STATUS_NAMES[myStatus]}</StatusBadge>
                   ) : (
-                    <Link href="/diem-danh/quet" className="btn-outline px-3 py-1">
-                      Quét mã
+                    <Link href={myDevice ? "/diem-danh/quet" : "/ca-nhan/thiet-bi"} className="btn-outline">
+                      {myDevice ? "Quét mã" : "Gắn thiết bị"}
                     </Link>
                   )}
                 </li>
@@ -79,7 +82,7 @@ export default async function AttendanceHomePage() {
           <EmptyMessage>Không có buổi nào đang mở. Khi giảng viên chiếu mã, buổi học sẽ hiện ở đây.</EmptyMessage>
         )}
       </Card>
-      <p className="mt-4 text-xs text-slate-500">Mã QR trên màn chiếu đổi mỗi vài giây. Ảnh chụp mã gửi qua tin nhắn sẽ hết hạn trước khi dùng được.</p>
+      <p className="mt-4 text-xs text-slate-500">Mã QR trên màn chiếu đổi mỗi vài giây. Hãy quét trực tiếp tại lớp trước giờ đóng buổi.</p>
     </>
   );
 }

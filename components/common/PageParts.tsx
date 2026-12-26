@@ -12,7 +12,7 @@ type PageTitleProps = { title: string; breadcrumb?: string; actions?: React.Reac
 
 export function PageTitle({ title, breadcrumb, actions }: PageTitleProps) {
   return (
-    <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+    <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
       <div>
         <div className="text-xs text-slate-500">
           <Link href="/trang-chu" className="hover:text-ictu">
@@ -20,7 +20,7 @@ export function PageTitle({ title, breadcrumb, actions }: PageTitleProps) {
           </Link>
           {breadcrumb ? <> / {breadcrumb}</> : null}
         </div>
-        <h1 className="mt-1 text-xl font-bold text-ictu-dark">{title}</h1>
+        <h1 className="mt-1 text-2xl font-bold text-ictu-dark">{title}</h1>
       </div>
       {actions}
     </div>
@@ -34,11 +34,11 @@ export function Card({ title, headerRight, children, className = "" }: CardProps
     <section className={`card ${className}`}>
       {title ? (
         <div className="card-head">
-          <span>{title}</span>
+          <h2>{title}</h2>
           {headerRight}
         </div>
       ) : null}
-      <div className="p-4">{children}</div>
+      <div className="card-body">{children}</div>
     </section>
   );
 }

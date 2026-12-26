@@ -22,7 +22,7 @@ export default async function AiSettingsPage() {
             <li>Key gửi lên qua HTTPS và được mã hoá AES-256-GCM ở server trước khi lưu.</li>
             <li>Trình duyệt không bao giờ nhận lại key; trang chỉ hiện 4 ký tự cuối.</li>
             <li>Mọi câu hỏi đi qua server rồi mới tới nhà cung cấp AI.</li>
-            <li>Mỗi người tối đa 20 câu mỗi giờ để không tốn tiền key.</li>
+            <li>Mỗi người tối đa 20 câu mỗi giờ để giới hạn chi phí sử dụng.</li>
           </ul>
         </Card>
       </div>

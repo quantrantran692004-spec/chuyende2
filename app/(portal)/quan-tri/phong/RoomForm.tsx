@@ -5,6 +5,7 @@
  */
 "use client";
 
+import { isIpInRange } from "@/lib/attendance/anti-cheat-checks";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { createBrowserSupabaseClient } from "@/lib/supabase/browser-client";
@@ -40,6 +41,15 @@ export function RoomForm() {
         .map((ipRange) => ipRange.trim())
         .filter(Boolean),
     };
+    if (!roomRow.name || !formValues.latitude.trim() || !formValues.longitude.trim() ||
+        !Number.isFinite(roomRow.lat) || Math.abs(roomRow.lat) > 90 ||
+        !Number.isFinite(roomRow.lng) || Math.abs(roomRow.lng) > 180) {
+      return setResultMessage("Tên hoặc tọa độ phòng không hợp lệ.");
+    }
+    if (roomRow.allowed_ip_cidrs.some(range => {
+      const address = range.split("/")[0];
+      return !/^\d{1,3}(\.\d{1,3}){3}$/.test(address) || address.split(".").some(n => +n > 255) || !isIpInRange(address,range);
+    })) return setResultMessage("Hãy nhập IPv4 hoặc CIDR từ /1 đến /32.");
     const { error } = await createBrowserSupabaseClient().from("rooms").upsert(roomRow, { onConflict: "name" });
     setResultMessage(error ? "Lỗi: " + error.message : "Đã lưu phòng " + roomRow.name);
     if (!error) router.refresh();
