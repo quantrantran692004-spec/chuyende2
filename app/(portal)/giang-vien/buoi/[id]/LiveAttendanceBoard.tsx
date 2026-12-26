@@ -85,10 +85,11 @@ export function LiveAttendanceBoard({ classSession, students }: { classSession: 
   const recordByStudent = useMemo(()=>new Map(attendanceRecords.map((record) => [record.student_id, record])),[attendanceRecords]);
   const countWithStatus = (status: string) => attendanceRecords.filter((record) => record.status === status).length;
 
-  // Ghép sinh viên với bản ghi điểm danh, sắp theo mã SV, rồi lọc theo ô đang chọn
+  // Ghép sinh viên với bản ghi điểm danh, lượt chờ duyệt lên đầu rồi theo mã SV, lọc theo ô đang chọn
   const visibleRows = useMemo(()=>students
     .map((student) => ({ student, record: recordByStudent.get(student.id) }))
-    .sort((first, second) => (first.student.student_code ?? "").localeCompare(second.student.student_code ?? ""))
+    .sort((first, second) => Number(second.record?.status === "suspect") - Number(first.record?.status === "suspect")
+      || (first.student.student_code ?? "").localeCompare(second.student.student_code ?? ""))
     .filter(({student}) => (student.full_name + " " + student.student_code).toLowerCase().includes(search.trim().toLowerCase()))
     .filter(({ record }) => {
       if (listFilter === "all") return true;
@@ -116,6 +117,9 @@ export function LiveAttendanceBoard({ classSession, students }: { classSession: 
   const current=Math.min(page,pageCount);
   const pageRows=visibleRows.slice((current-1)*50,current*50);
   const archived=classSession.courses?.archived;
+  // Cột chưa có gì để xem thì ẩn đi cho bảng gọn.
+  const hasScans=attendanceRecords.some(record=>record.scanned_at);
+  const hasNotes=attendanceRecords.some(record=>record.reasons?.length || record.edit_note);
   const locked=isBusy || !!decision || !!editing || archived;
 
   function resetView() {
@@ -291,7 +295,7 @@ export function LiveAttendanceBoard({ classSession, students }: { classSession: 
           <button className="btn-outline" disabled={isBusy} type="button" onClick={() => setEditing(null)}>Hủy</button>
         </div>
       </form>}
-      <p className="text-sm">Quét lỗi? Xác minh tại lớp, tìm sinh viên rồi chọn Ghi có mặt hoặc Sửa. <Link className="text-link" href={"/giang-vien/lop/"+classSession.course_id}>Xem yêu cầu xin vào lớp</Link></p>
+      <p className="text-sm">Quét lỗi? Xác minh tại lớp, tìm sinh viên rồi chọn Ghi có mặt hoặc Sửa. <Link className="text-link" href={"/giang-vien/lop/"+classSession.course_id+"/sinh-vien"}>Xem yêu cầu xin vào lớp</Link></p>
       {pageCount>1 && <div className="flex items-center gap-3">
         <button className="btn-outline" disabled={current===1} onClick={()=>setPage(current-1)}>Trước</button>
         <span>Trang {current}/{pageCount} · {visibleRows.length} sinh viên</span>
@@ -303,14 +307,13 @@ export function LiveAttendanceBoard({ classSession, students }: { classSession: 
             <tr>
               <th>Sinh viên</th>
               <th>Thao tác</th>
-              <th>Ảnh đối chiếu</th>
-              <th>Giờ quét</th>
+              {hasScans && <><th>Ảnh đối chiếu</th><th>Giờ quét</th></>}
               <th>Trạng thái</th>
-              <th>Lý do / ghi chú</th>
+              {hasNotes && <th>Lý do / ghi chú</th>}
             </tr>
           </thead>
           <tbody>
-            {(!loaded || !visibleRows.length) && <tr><td colSpan={6}>{loaded ? "Không có sinh viên phù hợp." : "Đang tải danh sách…"}</td></tr>}
+            {(!loaded || !visibleRows.length) && <tr><td colSpan={3 + (hasScans ? 2 : 0) + (hasNotes ? 1 : 0)}>{loaded ? "Không có sinh viên phù hợp." : "Đang tải danh sách…"}</td></tr>}
             {loaded && pageRows.map(({ student, record }) => (
               <tr key={student.id} className={record?.status === "suspect" ? "bg-amber-50/50" : ""}>
 
@@ -327,8 +330,8 @@ export function LiveAttendanceBoard({ classSession, students }: { classSession: 
                   </>}
                   <button className="text-link" disabled={locked} onClick={()=>{setEditing(record);setEditStatus(record.status);setSuccess("");setMessage("")}}>Sửa</button>
                 </div> : isOpen && <button disabled={locked} className="text-link whitespace-nowrap" onClick={()=>manual(student)}>Ghi có mặt</button>)}</td>
-                <td data-label="Ảnh">{record?.scanned_at ? <PhotoCheck id={record.id} student={student} /> : "—"}</td>
-                <td data-label="Giờ quét">{record?.scanned_at ? formatTime(record.scanned_at) : ""}</td>
+                {hasScans && <><td data-label="Ảnh">{record?.scanned_at ? <PhotoCheck id={record.id} student={student} /> : "—"}</td>
+                <td data-label="Giờ quét">{record?.scanned_at ? formatTime(record.scanned_at) : ""}</td></>}
                 <td>
                   {record ? (
                     <StatusBadge status={record.status}>{ATTENDANCE_STATUS_NAMES[record.status]}</StatusBadge>
@@ -336,7 +339,7 @@ export function LiveAttendanceBoard({ classSession, students }: { classSession: 
                     <span className="text-sm text-slate-600">Chưa quét</span>
                   )}
                 </td>
-                <td className="roll-note">{[...(record?.reasons ?? []), record?.edit_note ? `Sửa: ${record.edit_note}` : ""].filter(Boolean).join("; ")}</td>
+                {hasNotes && <td className="roll-note">{[...(record?.reasons ?? []), record?.edit_note ? `Sửa: ${record.edit_note}` : ""].filter(Boolean).join("; ")}</td>}
               </tr>
             ))}
           </tbody>

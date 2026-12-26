@@ -3,7 +3,7 @@ import Link from "next/link";
 import { PageTitle } from "@/components/common/PageParts";
 import { loadClass } from "@/lib/common/load-class";
 
-export type ClassTab = "diem-danh" | "sinh-vien" | "bai-tap" | "diem" | "lich" | "thong-bao" | "thiet-lap";
+export type ClassTab = "diem-danh" | "sinh-vien" | "bai-tap" | "diem" | "lich" | "thiet-lap";
 
 export async function ClassHeader({ id, tab }: { id: string; tab: ClassTab }) {
   const { user, course, openSession: open, students, pending } = await loadClass(id);
@@ -14,8 +14,7 @@ export async function ClassHeader({ id, tab }: { id: string; tab: ClassTab }) {
     ...(course.archived ? [] : [
       ["bai-tap", "Bài tập", "/bai-tap?course=" + id],
       ["diem", "Điểm", base + "/diem"],
-      ["lich", "Lịch học và thi", base + "/lich"],
-      ["thong-bao", "Thông báo", base + "/thong-bao"],
+      ["lich", "Lịch và thông báo", base + "/lich"],
     ] as [ClassTab, string, string][]),
     ...(user.role === "admin" ? [["thiet-lap", "Thiết lập", base + "/thiet-lap"] as [ClassTab, string, string]] : []),
   ];

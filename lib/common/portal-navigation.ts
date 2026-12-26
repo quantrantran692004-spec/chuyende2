@@ -28,7 +28,7 @@ const labels:Record<string,string>={
 };
 
 const classTabs:Record<string,string>={
-  "sinh-vien":"Sinh viên", diem:"Điểm", lich:"Lịch học và thi", "thong-bao":"Thông báo lớp", "thiet-lap":"Thiết lập lớp",
+  "sinh-vien":"Sinh viên", diem:"Điểm", lich:"Lịch và thông báo", "thong-bao":"Thông báo lớp", "thiet-lap":"Thiết lập lớp",
 };
 
 export function pageLabel(path:string) {

@@ -33,14 +33,14 @@ export default async function Assignments({searchParams}:{searchParams:Promise<{
     {!student && selected ? <ClassHeader id={selected.id} tab="bai-tap" />
       : <PageTitle title="Bài tập" course={selected && {id:selected.id,code:selected.code}} />}
     <div className={student ? "" : "grid items-start gap-6 lg:grid-cols-5"}>
-      <Card title="Bài theo lớp" className="lg:col-span-3">
-        <Form action="" className="flex items-center gap-2 mb-4">
+      <Card title={!student && selected ? "Bài đã giao" : "Bài theo lớp"} className="lg:col-span-3">
+        {(student || !selected) && <Form action="" className="flex items-center gap-2 mb-4">
           <select name="course" aria-label="Lọc theo lớp" className="input min-w-0" defaultValue={selected?.id}>
             <option value="">Tất cả lớp</option>
             {courses.map(c => <option key={c.id} value={c.id}>{c.code} / {c.subjects?.name} / {c.semester}</option>)}
           </select>
-          <button type="submit" className="btn-outline">Lọc</button>
-        </Form>
+          <button type="submit" className="btn-outline shrink-0">Lọc</button>
+        </Form>}
         {!ordered.length && <EmptyMessage>Chưa có bài tập trong các lớp đã chọn.</EmptyMessage>}
         {ordered.map(t => {
           const c = courses.find(c => c.id === t.course_id);
@@ -56,9 +56,10 @@ export default async function Assignments({searchParams}:{searchParams:Promise<{
       </Card>
       {!student && <Card title="Giao bài tập" className="lg:col-span-2">
         {courses.length ? <SchoolForm action="assignment" label="Giao bài">
-          <label className="col-span-full">Lớp nhận bài<select name="courseId" className="input" required defaultValue={selected?.id}>
-            {courses.map(c => <option key={c.id} value={c.id}>{c.code} / {c.subjects?.name} / {c.semester}</option>)}
-          </select></label>
+          {selected ? <input type="hidden" name="courseId" value={selected.id}/> :
+            <label className="col-span-full">Lớp nhận bài<select name="courseId" className="input" required>
+              {courses.map(c => <option key={c.id} value={c.id}>{c.code} / {c.subjects?.name} / {c.semester}</option>)}
+            </select></label>}
           <label className="col-span-full">Tiêu đề<input name="title" className="input" required maxLength={160}/></label>
           <label className="col-span-full">Yêu cầu<textarea name="instructions" maxLength={5000} rows={5} required className="input" /></label>
           <label className="col-span-full">Hạn nộp (giờ Việt Nam)<input className="input" type="datetime-local" name="dueAt" required/></label>

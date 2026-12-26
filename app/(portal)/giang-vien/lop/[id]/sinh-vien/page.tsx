@@ -18,7 +18,7 @@ export default async function ClassStudents({ params, searchParams }: { params: 
   const { q = "", p } = await searchParams;
   const page = Math.max(1, parseInt(p || "1") || 1);
   const [enrollments, pending, marks, closed] = await Promise.all([
-    db.from("enrollments").select("profiles(id, full_name, student_code, class_name, email, must_change_password, date_of_birth)").eq("course_id", courseId),
+    db.from("enrollments").select("profiles(id, full_name, student_code, class_name, email, must_change_password)").eq("course_id", courseId),
     createAdminSupabaseClient().from("join_requests").select("student_id,profiles(full_name,student_code,class_name)").eq("course_id", courseId).order("created_at"),
     closedMarks(db, courseId),
     db.from("class_sessions").select("id", { count: "exact", head: true }).eq("course_id", courseId).eq("status", "closed"),
@@ -38,8 +38,9 @@ export default async function ClassStudents({ params, searchParams }: { params: 
     {!!pending.data?.length && <Card className="mb-5" title={"Xin vào lớp · " + pending.data.length}>
       <JoinRequests courseId={courseId} rows={pending.data as any} archived={course.archived} />
     </Card>}
-    {!course.archived && <Card className="mb-5" title="Thêm sinh viên">
-      <div className="space-y-3">
+    {!course.archived && <details className="card mb-5 p-4" open={!students.length}>
+      <summary className="cursor-pointer font-semibold text-ictu-dark">+ Thêm sinh viên vào lớp</summary>
+      <div className="mt-4 space-y-3">
         <details open={!students.length}><summary className="text-link cursor-pointer">Cả danh sách từ Excel (nhanh nhất)</summary>
           <div className="mt-3 max-w-2xl"><ImportList courseId={courseId} owner={user.id} /></div></details>
         <details><summary className="text-link cursor-pointer">Một người đã có tài khoản</summary>
@@ -48,7 +49,7 @@ export default async function ClassStudents({ params, searchParams }: { params: 
           <div className="mt-3 max-w-2xl"><SchoolForm action="student" label="Tạo tài khoản và thêm vào lớp">{courseField}<AccountFields student /></SchoolForm></div></details>
       </div>
       <p className="mt-4 text-sm text-slate-600">Sinh viên cũng tự xin vào được: mục <strong>Lớp của tôi</strong>, nhập mã <strong>{course.code}</strong> và học kỳ <strong>{course.semester}</strong>.</p>
-    </Card>}
+    </details>}
     <Card title={`Danh sách lớp · ${students.length}/${course.capacity}`}>
       <Form action="" className="mb-3 flex flex-wrap items-center gap-3">
         <input name="q" type="search" className="input max-w-xs" defaultValue={q} placeholder="Tìm tên, mã ĐTC, lớp, email" aria-label="Tìm sinh viên" />
@@ -60,14 +61,12 @@ export default async function ClassStudents({ params, searchParams }: { params: 
       </Form>
       {!students.length ? <EmptyMessage>Lớp chưa có sinh viên.</EmptyMessage> :
         <table className="table">
-          <thead><tr><th>Mã ĐTC</th><th>Họ tên</th><th>Lớp</th><th>Số buổi vắng</th><th></th></tr></thead>
+          <thead><tr><th>Sinh viên</th><th>Lớp</th><th>Số buổi vắng</th><th></th></tr></thead>
           <tbody>{visible.map((student: any) => {
             const absent = absences.get(student.id) ?? 0;
             return <tr key={student.id}>
-              <td>{student.student_code}</td>
-              <td>{user.role === "admin" ? <Link className="text-link" prefetch={false} href={"/quan-tri/sinh-vien/" + student.id}>{student.full_name}</Link> : student.full_name}
-                <small className="block text-slate-600">{student.email}</small>
-                <small className="block">{student.date_of_birth && new Date(student.date_of_birth).toLocaleDateString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })}</small>
+              <td title={student.email}>{user.role === "admin" ? <Link className="text-link" prefetch={false} href={"/quan-tri/sinh-vien/" + student.id}>{student.full_name}</Link> : <strong>{student.full_name}</strong>}
+                <small className="block text-slate-600">{student.student_code}</small>
                 {student.must_change_password && <small className="block text-amber-800">Chưa đổi mật khẩu</small>}</td>
               <td>{student.class_name}</td>
               <td className={isOverAbsence(absent, closed.count ?? 0) ? "font-semibold text-ictu-red" : ""}>{absent}</td>

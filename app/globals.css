@@ -484,3 +484,11 @@ a.stat.card { padding-right:3.25rem; }
 /* Chỉ hiện khi phải chờ quá 120ms. */
 .nav-progress { position:fixed; inset:0 0 auto; height:3px; z-index:50; background:linear-gradient(90deg,var(--scan),var(--blue)); transform-origin:left; animation:nav-grow 8s cubic-bezier(.1,.7,.2,1) 120ms both; }
 @keyframes nav-grow { from { transform:scaleX(0); } 4% { transform:scaleX(.35); } to { transform:scaleX(.95); } }
+/* Bảng buổi điểm danh trên điện thoại: mỗi buổi thành một khối, không phải cuộn ngang. */
+@media (max-width:640px) {
+  .session-table thead { display:none; }
+  .session-table tr { display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; padding:12px 0; border-top:1px solid var(--rule); }
+  .session-table td, .session-table td:first-child { display:block; min-width:0; padding:0; border:0; position:static; box-shadow:none; }
+  .session-table td:first-child { flex-basis:100%; }
+  .session-table td:last-child { margin-left:auto; }
+}
