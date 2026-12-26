@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { TemporaryPasswordField } from "./TemporaryPasswordField";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { SchoolAction } from "@/lib/common/school";
@@ -35,7 +36,7 @@ export function SchoolForm({ action, label, children, compact, secondary }: {
         if(action==="removeFromClass"&&data.kind==="assignments"){router.push("/bai-tap?course="+data.courseId);router.refresh();return;}
         if (action === "course" && courseId) router.push(`/giang-vien/lop/${courseId}`);
         if (action === "quick" && courseId) router.push(`/giang-vien/lop/${courseId}/quan-ly`);
-        if (!data.itemId && action !== "submit" && action !== "profile" && action !== "assignLecturer" && action !== "assign") form.reset();
+        if (!data.itemId && action !== "submit" && action !== "profile" && action !== "assignLecturer" && action !== "assign" && action !== "reset") form.reset();
         router.refresh();
       }
     } catch { setFeedback({ ok: false, message: "Lỗi kết nối. Hãy tải lại để kiểm tra trước khi thử lại." }); }
@@ -66,7 +67,7 @@ export function AccountFields({ student, existing }: { student?: boolean; existi
     </>}
     <label>Email đăng nhập<input className="input" type="email" name="email" autoComplete="off" required /></label>
     {!existing && <>
-      <label className="col-span-full">Mật khẩu tạm<input className="input" name="temporaryPassword" type="password" minLength={10} maxLength={72} autoComplete="new-password" required /></label>
+      <TemporaryPasswordField />
       <p className="col-span-full text-sm text-slate-600">Dùng email người nhận truy cập được. Đặt mật khẩu riêng từ 10 ký tự và bàn giao trực tiếp. Người nhận phải đổi mật khẩu khi đăng nhập lần đầu.</p>
     </>}
   </>;

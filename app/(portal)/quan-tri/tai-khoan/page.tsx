@@ -1,4 +1,5 @@
 import Form from "next/form";
+import { TemporaryPasswordField } from "@/components/common/TemporaryPasswordField";
 import { ProfilePhoto } from "@/components/common/ProfilePhoto";
 import Link from "next/link";
 import { Card, EmptyMessage, PageTitle } from "@/components/common/PageParts";
@@ -69,12 +70,10 @@ export default async function Accounts({searchParams}:{searchParams:Promise<{q?:
               <label className="col-span-full">Email nhận thư khôi phục<input type="email" className="input" name="email" required defaultValue={profile.email}/></label>
             </SchoolForm>
           </details>
-          <p className="mb-4 text-sm">Chỉ cấp lại sau khi xác minh danh tính. Nếu còn truy cập email, người dùng có thể chọn Quên mật khẩu ở trang đăng nhập.</p>
+          <p className="mb-4 text-sm">Không xem lại được mật khẩu hiện tại. Nhập mật khẩu tạm mới, bấm Hiện để xem và bàn giao riêng. Người dùng sẽ đổi mật khẩu khi đăng nhập. Hãy xác minh danh tính trước khi cấp lại.</p>
           <SchoolForm action="reset" label="Cấp lại mật khẩu" secondary>
             <input type="hidden" name="profileId" value={profile.id}/>
-            <label className="col-span-full">Mật khẩu tạm mới (10–72 ký tự)
-              <input type="password" name="temporaryPassword" autoComplete="new-password" className="input" required minLength={10} maxLength={72} />
-            </label>
+            <TemporaryPasswordField label="Mật khẩu tạm mới (10–72 ký tự)" />
           </SchoolForm>
         </div>
       </details>)}
