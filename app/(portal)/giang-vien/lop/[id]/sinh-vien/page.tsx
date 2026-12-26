@@ -65,7 +65,7 @@ export default async function ClassStudents({ params, searchParams }: { params: 
             const absent = absences.get(student.id) ?? 0;
             return <tr key={student.id}>
               <td>{student.student_code}</td>
-              <td>{user.role === "admin" ? <Link className="text-link" href={"/quan-tri/sinh-vien/" + student.id}>{student.full_name}</Link> : student.full_name}
+              <td>{user.role === "admin" ? <Link className="text-link" prefetch={false} href={"/quan-tri/sinh-vien/" + student.id}>{student.full_name}</Link> : student.full_name}
                 <small className="block text-slate-600">{student.email}</small>
                 <small className="block">{student.date_of_birth && new Date(student.date_of_birth).toLocaleDateString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })}</small>
                 {student.must_change_password && <small className="block text-amber-800">Chưa đổi mật khẩu</small>}</td>

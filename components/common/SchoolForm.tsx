@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { TemporaryPasswordField } from "./TemporaryPasswordField";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
 import type { SchoolAction } from "@/lib/common/school";
 
@@ -12,6 +12,7 @@ export function SchoolForm({ action, label, children, compact, secondary }: {
   const [pending, setPending] = useState(false);
   const [feedback, setFeedback] = useState<{ ok: boolean; message: string }>();
   const router = useRouter();
+  const pathname = usePathname();
 
   async function send(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -35,7 +36,7 @@ export function SchoolForm({ action, label, children, compact, secondary }: {
       if (response.ok) {
         if(action==="manageClass"){router.push("/giang-vien/lop");router.refresh();return;}
         if(action==="removeFromClass"&&data.kind==="assignments"){router.push("/bai-tap?course="+data.courseId);router.refresh();return;}
-        if (action === "course" && courseId) router.push(`/giang-vien/lop/${courseId}`);
+        if (action === "course" && courseId) router.push(`/giang-vien/lop/${courseId}/sinh-vien`);
         if (action === "quick" && courseId) router.push(`/giang-vien/lop/${courseId}/sinh-vien`);
         if (!data.itemId && action !== "submit" && action !== "profile" && action !== "assignLecturer" && action !== "assign" && action !== "reset") form.reset();
         router.refresh();
@@ -50,7 +51,7 @@ export function SchoolForm({ action, label, children, compact, secondary }: {
       <button type="submit" className={compact ? "text-sm underline text-ictu-red" : secondary ? "btn-outline" : "btn-primary"} disabled={pending}>
         {pending ? "Đang lưu…" : label}
       </button>
-      {feedback?.ok && action==="lecturer" && <Link className="btn-outline" href="/quan-tri/lop">Tạo lớp cho giảng viên</Link>}
+      {feedback?.ok && action==="lecturer" && pathname!=="/quan-tri/lop" && <Link className="btn-outline" href="/quan-tri/lop">Tạo lớp cho giảng viên</Link>}
       {feedback && <p role="status" className={feedback.ok ? "text-sm text-emerald-700" : "text-sm text-ictu-red"}>{feedback.message}</p>}
     </div>
   </form>;

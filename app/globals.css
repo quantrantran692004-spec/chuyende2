@@ -440,3 +440,47 @@ button.text-link.reject-link:hover { background:#fff1f2; }
 .tabs a:hover { background:var(--pale); color:var(--deep); }
 .tabs a[aria-current] { color:var(--navy); border-bottom-color:var(--blue); }
 .tabs b { background:var(--danger); color:var(--surface); border-radius:10px; padding:1px 7px; font-size:.72rem; }
+
+/* Mỗi mục một màu để nhìn là biết đang ở đâu. */
+[data-section] { --accent:var(--blue); --accent-soft:var(--pale); }
+[data-section="sinh-vien"] { --accent:#0369a1; --accent-soft:#e3f3fd; }
+[data-section="giang-vien"] { --accent:#0f766e; --accent-soft:#e2f5f1; }
+[data-section="lop"] { --accent:#5443c3; --accent-soft:#eeebfc; }
+[data-section="danh-muc"] { --accent:#9a5506; --accent-soft:#fcf0dc; }
+[data-section="he-thong"] { --accent:#475569; --accent-soft:#ebeff4; }
+[data-section="lich"] { --accent:#a83264; --accent-soft:#fbe9f1; }
+.portal-nav a { gap:8px; }
+.section-badge { display:grid; place-items:center; flex-shrink:0; width:48px; height:48px; border-radius:14px; background:var(--accent); color:#fff; box-shadow:0 6px 16px rgb(9 59 101 / 14%); }
+[data-section] .card-head { border-radius:14px 14px 0 0; }
+[data-section] .card-head h2 { display:flex; align-items:center; gap:10px; }
+[data-section] .card-head h2::before { content:""; width:4px; height:18px; border-radius:4px; background:var(--accent); }
+[data-section] .table th { background:var(--accent-soft); }
+[data-section] .table tbody tr:hover td { background:var(--canvas); }
+[data-section] .tabs a[aria-current] { color:var(--accent); border-bottom-color:var(--accent); }
+.person-avatar { display:grid; place-items:center; flex-shrink:0; width:38px; height:38px; border-radius:50%; background:var(--accent-soft); color:var(--accent); font-weight:700; font-size:.875rem; }
+.chip { display:inline-flex; align-items:center; gap:6px; padding:3px 10px; border-radius:999px; background:var(--accent-soft); color:var(--accent); font-size:.8125rem; font-weight:600; white-space:nowrap; }
+.chip-warn { background:#fdf0d8; color:#8a4b00; }
+.chip-muted { background:#eef1f5; color:#475569; }
+.stat { display:flex; align-items:center; gap:14px; padding:16px; }
+.stat .section-badge { width:42px; height:42px; border-radius:12px; box-shadow:none; background:var(--accent-soft); color:var(--accent); }
+.stat b { display:block; font-size:1.6rem; line-height:1.15; color:var(--navy); }
+.stat small { color:var(--muted); font-size:.8125rem; }
+a.stat.card { padding-right:3.25rem; }
+.accent-card { border-top:3px solid var(--accent); }
+.step-number { display:inline-grid; place-items:center; width:26px; height:26px; border-radius:50%; background:var(--accent); color:#fff; font-size:.8125rem; font-weight:700; margin-right:10px; }
+.form-step { grid-column:1/-1; display:flex; align-items:center; margin-top:6px; padding-top:14px; border-top:1px solid var(--rule); color:var(--navy); font-weight:600; }
+.form-step:first-child { margin-top:0; padding-top:0; border-top:0; }
+@media (max-width: 48rem) {
+  .table .person-avatar { display:none; }
+  .table td:first-child { min-width:11rem; }
+}
+@media (max-width: 35rem) {
+  .stat { gap:10px; padding:12px; }
+  .stat .section-badge { display:none; }
+  a.stat.card { padding-right:2.75rem; }
+  a.stat.card::before { right:6px; }
+  a.stat.card::after { right:14px; }
+}
+/* Chỉ hiện khi phải chờ quá 120ms. */
+.nav-progress { position:fixed; inset:0 0 auto; height:3px; z-index:50; background:linear-gradient(90deg,var(--scan),var(--blue)); transform-origin:left; animation:nav-grow 8s cubic-bezier(.1,.7,.2,1) 120ms both; }
+@keyframes nav-grow { from { transform:scaleX(0); } 4% { transform:scaleX(.35); } to { transform:scaleX(.95); } }

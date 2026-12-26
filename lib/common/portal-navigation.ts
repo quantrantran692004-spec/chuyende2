@@ -19,7 +19,7 @@ const labels:Record<string,string>={
   "/trang-chu":"Hôm nay", "/quan-tri":"Tổng quan", "/quan-tri/lop":"Tạo lớp học phần",
   "/quan-tri/sinh-vien":"Sinh viên", "/quan-tri/giang-vien":"Giảng viên",
   "/quan-tri/danh-muc":"Danh mục", "/quan-tri/he-thong":"Hệ thống",
-  "/quan-tri/ai":"Cấu hình AI", "/quan-tri/du-lieu-mau":"Dữ liệu mẫu", "/quan-tri/nhap":"Nhập Excel",
+  "/quan-tri/ai":"Cấu hình AI", "/quan-tri/nhat-ky":"Nhật ký quét mã", "/quan-tri/du-lieu-mau":"Dữ liệu mẫu", "/quan-tri/nhap":"Nhập Excel",
   "/quan-tri/thong-bao":"Gửi thông báo", "/ca-nhan/ho-so":"Hồ sơ cá nhân", "/thong-bao":"Thông báo",
   "/ca-nhan/ket-qua":"Kết quả học tập", "/ca-nhan/lich-thi":"Lịch thi", "/ca-nhan/thiet-bi":"Thiết bị điểm danh",
   "/thoi-khoa-bieu":"Thời khóa biểu", "/tro-ly-ai":"Trợ lý", "/lop":"Lớp của tôi",
@@ -50,7 +50,7 @@ const sections:Record<UserRole,[prefix:string,section:string][]>={
     ["/giang-vien/","/giang-vien/lop"],["/quan-tri/lop","/giang-vien/lop"],["/bai-tap","/giang-vien/lop"],
     ["/thoi-khoa-bieu","/giang-vien/lop"],["/ca-nhan/lich-thi","/giang-vien/lop"],
     ["/quan-tri/thong-bao","/quan-tri/he-thong"],["/quan-tri/ai","/quan-tri/he-thong"],
-    ["/quan-tri/du-lieu-mau","/quan-tri/he-thong"],["/quan-tri/nhap","/quan-tri"],["/tro-ly-ai","/quan-tri"],
+    ["/quan-tri/du-lieu-mau","/quan-tri/he-thong"],["/quan-tri/nhat-ky","/quan-tri/he-thong"],["/quan-tri/nhap","/quan-tri"],["/tro-ly-ai","/quan-tri"],
   ],
   lecturer:[["/giang-vien/","/giang-vien/lop"],["/bai-tap","/giang-vien/lop"],["/ca-nhan/lich-thi","/thoi-khoa-bieu"]],
   student:[["/diem-danh/lich-su","/lop"],["/diem-danh","/trang-chu"],["/bai-tap","/lop"],["/ca-nhan/lich-thi","/thoi-khoa-bieu"]],
@@ -85,7 +85,7 @@ export function routeTrail(role:UserRole,path:string,course?:CourseContext):Entr
   if(path==="/ca-nhan/thiet-bi")trail.push(["Hồ sơ cá nhân","/ca-nhan/ho-so"]);
   const person=path.match(/^(\/quan-tri\/(sinh-vien|giang-vien))\/[^/]+$/);
   if(person)trail.push([pageLabel(person[1]),person[1]]);
-  if(/^\/quan-tri\/(thong-bao|ai|du-lieu-mau)$/.test(path))trail.push(["Hệ thống","/quan-tri/he-thong"]);
+  if(/^\/quan-tri\/(thong-bao|ai|du-lieu-mau|nhat-ky)$/.test(path))trail.push(["Hệ thống","/quan-tri/he-thong"]);
   trail.push([path===classPath && course ? course.code : pageLabel(path)||"Trang hiện tại",path]);
   return trail;
 }
@@ -95,7 +95,7 @@ export type Visit={path:string;href:string};
 export function visit(path:string,query:string):Visit {
   const filters=new URLSearchParams();
   const params=new URLSearchParams(query);
-  for(const key of ["q","p","page","archive","by","course","semester","tab","lop","locked","lecturer","room"]){
+  for(const key of ["q","p","page","archive","by","course","semester","tab","lop","locked","lecturer","room","result"]){
     const value=params.get(key);
     if(value) filters.set(key,value);
   }

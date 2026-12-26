@@ -9,7 +9,14 @@ import { AccountFields, SchoolForm } from "@/components/common/SchoolForm";
 import { createServerSupabaseClient } from "@/lib/supabase/server-client";
 
 export type AccountSearch = { q?: string; lop?: string; locked?: string; page?: string };
-const PAGE = 25;
+const PAGE = 24;
+
+const initial = (name: string) => name.trim().split(/\s+/).at(-1)?.[0]?.toUpperCase() ?? "?";
+
+function AccountState({ locked, temporary }: { locked: boolean; temporary: boolean }) {
+  return locked ? <span className="chip chip-muted">Đã khóa</span>
+    : temporary ? <span className="chip chip-warn">Chưa đổi mật khẩu</span> : <span className="chip">Đang dùng</span>;
+}
 
 export async function AccountList({ role, search }: { role: "student" | "lecturer"; search: AccountSearch }) {
   const student = role === "student";
@@ -20,7 +27,9 @@ export async function AccountList({ role, search }: { role: "student" | "lecture
   const locked = search.locked === "1";
   const page = Math.max(1, Number.parseInt(search.page || "1") || 1);
   const db = await createServerSupabaseClient();
-  let query = db.from("profiles").select("id,student_code,email,full_name,class_name,faculty,must_change_password", { count: "exact" })
+  // Kèm lớp và thiết bị để hai loại tài khoản hiện đúng thông tin cần xem.
+  const related = student ? "enrollments(count),devices(revoked_at)" : "courses!courses_lecturer_id_fkey(id,code,archived)";
+  let query = db.from("profiles").select("id,student_code,email,full_name,class_name,faculty,must_change_password," + related, { count: "exact" })
     .eq("role", role).eq("archived", locked).order("created_at", { ascending: false }).order("id")
     .range((page - 1) * PAGE, page * PAGE - 1);
   if (className) query = query.eq("class_name", className);
@@ -55,17 +64,34 @@ export async function AccountList({ role, search }: { role: "student" | "lecture
         <button type="submit" className="btn-outline">Tìm</button>
         {(term || className || locked) && <Link className="text-link" href={path}>Xóa bộ lọc</Link>}
       </Form>
-      {!data.length ? <EmptyMessage>{term || className ? "Không tìm thấy. Thử gõ một phần họ tên hoặc mã." : `Chưa có ${noun}.`}</EmptyMessage> :
+      {!data.length ? <EmptyMessage>{term || className ? "Không tìm thấy. Thử gõ một phần họ tên hoặc mã." : `Chưa có ${noun}.`}</EmptyMessage> : student ?
         <table className="table">
-          <thead><tr><th>Họ tên</th>{student && <><th>Mã ĐTC</th><th>Lớp</th></>}<th>Email</th><th>Trạng thái</th><th></th></tr></thead>
-          <tbody>{data.map(person => <tr key={person.id}>
-            <td><Link className="text-link" href={path + "/" + person.id}>{person.full_name}</Link></td>
-            {student && <><td>{person.student_code}</td><td>{person.class_name}</td></>}
-            <td>{person.email}</td>
-            <td>{locked ? "Đã khóa" : person.must_change_password ? "Chưa đổi mật khẩu" : "Đã kích hoạt"}</td>
-            <td><Link className="btn-outline" href={path + "/" + person.id}>Xem, sửa</Link></td>
+          <thead><tr><th>Sinh viên</th><th>Lớp hành chính</th><th>Lớp học phần</th><th>Điện thoại điểm danh</th><th>Tài khoản</th></tr></thead>
+          <tbody>{(data as any[]).map(person => <tr key={person.id}>
+            <td><div className="flex items-center gap-3"><span className="person-avatar" aria-hidden="true">{initial(person.full_name)}</span>
+              <div className="min-w-0"><Link className="text-link" prefetch={false} href={path + "/" + person.id}>{person.full_name}</Link>
+                <small className="block text-slate-600">{person.student_code} · {person.email}</small></div></div></td>
+            <td>{person.class_name || "—"}</td>
+            <td>{person.enrollments[0]?.count ? person.enrollments[0].count + " lớp" : <span className="chip chip-warn">Chưa xếp lớp</span>}</td>
+            <td>{person.devices.some((d: any) => !d.revoked_at) ? <span className="chip">Đã gắn</span> : <span className="chip chip-muted">Chưa gắn</span>}</td>
+            <td><AccountState locked={locked} temporary={person.must_change_password} /></td>
           </tr>)}</tbody>
-        </table>}
+        </table> :
+        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">{(data as any[]).map(person => {
+          const teaching = person.courses.filter((c: any) => !c.archived);
+          return <article key={person.id} className="card accent-card p-4">
+            <div className="flex items-center gap-3"><span className="person-avatar" aria-hidden="true">{initial(person.full_name)}</span>
+              <div className="min-w-0"><Link className="text-link" prefetch={false} href={path + "/" + person.id}>{person.full_name}</Link>
+                <small className="block break-all text-slate-600">{person.email}</small></div></div>
+            <p className="mt-3 text-sm text-slate-600">{person.faculty || "Chưa ghi khoa"} · đang dạy {teaching.length} lớp</p>
+            <div className="mt-2 flex flex-wrap gap-2">
+              {teaching.slice(0, 6).map((c: any) => <Link key={c.id} className="chip" prefetch={false} href={"/giang-vien/lop/" + c.id}>{c.code}</Link>)}
+              {teaching.length > 6 && <span className="chip chip-muted">+{teaching.length - 6}</span>}
+              {!teaching.length && <Link className="chip chip-warn" href="/giang-vien/lop">Chưa phân công lớp</Link>}
+            </div>
+            <div className="mt-3"><AccountState locked={locked} temporary={person.must_change_password} /></div>
+          </article>;
+        })}</div>}
       {pages > 1 && <div className="mt-4 flex items-center gap-4 text-sm">
         {page > 1 && <Link className="text-link" href={href(page - 1)}>Trang trước</Link>}
         Trang {page}/{pages}

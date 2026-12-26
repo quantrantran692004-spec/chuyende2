@@ -67,14 +67,14 @@ export default async function CourseListPage({searchParams}:{searchParams:Promis
       {courses?.length ? (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {courses.slice(0,24).map((course: any) => (
-            <Link key={course.id} href={`/giang-vien/lop/${course.id}`} className="card block h-full p-4">
-              <div className="text-xs font-semibold text-ictu">{course.code} · {course.semester}</div>
-              <div className="mt-1 font-semibold text-slate-800">{course.subjects?.name}</div>
+            <Link key={course.id} prefetch={false} href={`/giang-vien/lop/${course.id}`} className="card accent-card block h-full p-4">
+              <div className="flex flex-wrap items-center gap-2"><span className="chip">{course.code}</span><span className="text-xs text-slate-500">{course.semester}</span></div>
+              <div className="mt-2 text-base font-semibold text-slate-800">{course.subjects?.name}</div>
+              {administrator && <div className="mt-1 text-sm text-slate-600">{course.profiles?.full_name ?? <span className="chip chip-warn">Chưa phân công giảng viên</span>}</div>}
               <div className="mt-3 text-sm text-slate-500">
-                {course.enrollments[0]?.count ?? 0}/{course.capacity} sinh viên · {course.subjects?.credits} tín chỉ
+                {course.enrollments[0]?.count ? `${course.enrollments[0].count}/${course.capacity} sinh viên` : <span className="chip chip-muted">Chưa có sinh viên</span>} · {course.subjects?.credits} tín chỉ
               </div>
-              {counts.has(course.id)&&<p className="mt-2 text-sm text-amber-800">{counts.get(course.id)} yêu cầu vào lớp</p>}
-              {administrator && <div className="mt-2 text-sm">Phụ trách: <strong>{course.profiles?.full_name ?? "Chưa phân công"}</strong></div>}
+              {counts.has(course.id)&&<p className="mt-2"><span className="chip chip-warn">{counts.get(course.id)} yêu cầu vào lớp</span></p>}
             </Link>
           ))}
         </div>

@@ -5,6 +5,7 @@
  * Thư mục "(portal)" có ngoặc tròn nên không xuất hiện trong đường dẫn web.
  */
 import { PortalNavigation } from "@/components/layout/PortalTrail";
+import { NavigationProgress } from "@/components/layout/NavigationProgress";
 import { PortalHeader } from "@/components/layout/PortalHeader";
 import { requireUserForPage } from "@/lib/auth/current-user";
 import { createServerSupabaseClient } from "@/lib/supabase/server-client";
@@ -23,6 +24,7 @@ export default async function PortalLayout({ children }: { children: React.React
 
   return (
     <div className="flex min-h-screen flex-col">
+      <NavigationProgress />
       <PortalHeader currentUser={currentUser} unreadNotificationCount={unreadNotificationCount} />
       <PortalNavigation key={currentUser.id} role={currentUser.role}>
         <main className="portal-content mx-auto w-full max-w-7xl flex-1 px-4 pb-6 sm:px-8 sm:pb-8">{children}</main>

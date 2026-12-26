@@ -36,12 +36,12 @@ export default async function MyClasses() {
         const mine = (marks.data as any[]).filter(m => m.class_sessions.course_id === course.id);
         const absent = mine.filter(m => m.status === "absent").length;
         const due = (tasks.data as any[]).filter(t => t.course_id === course.id && !t.submissions.length).length;
-        return <Link key={course.id} href={"/lop/" + course.id} className="card block p-4">
-          <div className="text-xs font-semibold text-ictu">{course.code} · {course.semester}</div>
-          <div className="mt-1 font-semibold">{course.subjects?.name}</div>
+        return <Link key={course.id} href={"/lop/" + course.id} className="card accent-card block p-4">
+          <div className="flex flex-wrap items-center gap-2"><span className="chip">{course.code}</span><span className="text-xs text-slate-500">{course.semester}</span></div>
+          <div className="mt-2 font-semibold">{course.subjects?.name}</div>
           <p className={"mt-3 text-sm " + (isOverAbsence(absent, mine.length) ? "font-semibold text-ictu-red" : "text-slate-600")}>
             {mine.length ? `Vắng ${absent}/${mine.length} buổi` : "Chưa có buổi đã chốt"}</p>
-          {!!due && <p className="mt-1 text-sm text-amber-800">{due} bài cần nộp</p>}
+          {!!due && <p className="mt-2"><span className="chip chip-warn">{due} bài cần nộp</span></p>}
         </Link>;
       })}
     </div> : <Card className="mb-5"><EmptyMessage>Bạn chưa có lớp. Xin mã lớp và học kỳ từ giảng viên rồi gửi yêu cầu bên dưới.</EmptyMessage></Card>}

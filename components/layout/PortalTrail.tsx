@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { createContext, useContext, useEffect, useState } from "react";
+import { SectionBadge, SectionTheme } from "@/components/layout/SectionIcon";
 import type { UserRole } from "@/lib/auth/current-user";
 import { historyForReturn, navigationTargets, recordVisit, routeTrail, visit, type CourseContext, type Visit } from "@/lib/common/portal-navigation";
 
@@ -19,7 +20,7 @@ export function PortalNavigation({role,children}:{role:UserRole;children:React.R
     setHistory(old=>historyForReturn(old,href));
   }
   return <Navigation.Provider value={{role,path,returnTo,history:recordVisit(history,visit(path,query))}}>
-    {children}
+    <SectionTheme role={role}>{children}</SectionTheme>
   </Navigation.Provider>;
 }
 
@@ -49,4 +50,10 @@ export function PortalTrail({course}:{course?:CourseContext}) {
       <li aria-current="page"><span title={title}>{title}</span></li>
     </ol>
   </nav>;
+}
+
+/** Biểu tượng của mục đang mở, đặt cạnh tiêu đề trang. */
+export function PageBadge() {
+  const navigation=useContext(Navigation);
+  return navigation ? <SectionBadge role={navigation.role}/> : null;
 }

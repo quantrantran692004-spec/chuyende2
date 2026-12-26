@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { Icon } from "@/components/layout/SectionIcon";
 import type { UserRole } from "@/lib/auth/current-user";
 import { activeSection, menus, pageLabel } from "@/lib/common/portal-navigation";
 
@@ -28,7 +29,7 @@ export function MenuBar({role}:{role:UserRole}) {
     <ul id="portal-links" className={open ? "expanded" : ""}>
       {menu.map(([label,href])=><li key={href}>
         <Link href={href} aria-current={active===href ? path===href?"page":"location" : undefined} onClick={()=>setOpen(false)}>
-          {label}
+          <Icon href={href} />{label}
         </Link>
       </li>)}
     </ul>
