@@ -17,6 +17,8 @@ vi.mock("@/lib/supabase/admin-client",()=>({createAdminSupabaseClient:()=>state.
 import { POST as school } from "@/app/api/school/route";
 import { POST as open } from "@/app/api/sessions/route";
 import { GET as qr } from "@/app/api/sessions/[id]/qr/route";
+import { POST as guest } from "@/app/api/attendance/guest/route";
+import { POST as decideGuest,GET as listGuests } from "@/app/api/sessions/[id]/requests/route";
 import { POST as capture } from "@/app/api/attendance/capture/route";
 import { PATCH as review } from "@/app/api/attendance/[id]/route";
 import { POST as manual } from "@/app/api/attendance/manual/route";
@@ -46,6 +48,15 @@ it("kiểm tra phân quyền, QR, chụp ảnh, quét trùng và hai báo cáo v
       return {data:courseId};
     }
     if(name==="reserve_scan")return {data:1};
+    if(name==="submit_roll_request"){
+      if(p.p_email){
+        expect(p.p_actor).toBeNull();
+        expect(p.p_email).toBe("demo@example.com");
+      }else expect(p.p_actor).toBe(profiles[0].id);
+      expect(p.p_session).toBe(id);
+      expect(marks).toHaveLength(0);
+      return {data:null};
+    }
     if(name==="record_scan"){
       marks.push({session_id:p.p_session,student_id:p.p_student,status:p.p_status});
       return {data:new Date().toISOString()};
@@ -58,6 +69,12 @@ it("kiểm tra phân quyền, QR, chụp ảnh, quét trùng và hai báo cáo v
     if(name==="mark_in_person"){
       marks.push({student_id:p.p_student,session_id:p.p_session,status:"present",...{edit_note:p.p_note}});
       return {};
+    }
+    if(name==="manage_roll"){
+      expect(p.p_action).toBe("edit");
+      expect(p.p_actor).toBe(teacher);
+      marks[0].status=p.p_status;
+      return {data:1};
     }
     if(name==="close_roll"){
       closed=true;
@@ -98,20 +115,27 @@ it("kiểm tra phân quyền, QR, chụp ảnh, quét trùng và hai báo cáo v
   const receipt=await capture(req({deviceFingerprint,photo:"data:image/jpeg;base64,"+image.toString("base64")}));
   expect(receipt.status).toBe(200);
   const payload={...fields,n:Number(fields.n),deviceFingerprint,photo:(await receipt.json()).photo};
+  const guestInput={...payload,name:"Khách mẫu",email:"Demo@example.com",className:"K1"};
+  expect((await guest(req({...guestInput,sig:"0".repeat(16)}))).status).toBe(400);
+  expect((await guest(req({...guestInput,email:""}))).status).toBe(400);
+  expect((await guest(req(guestInput))).status).toBe(200);
+  expect((await listGuests(req(),params(id))).status).toBe(403);
+  expect((await decideGuest(req({id:randomUUID(),accept:true}),params(id))).status).toBe(403);
   expect((await (await scan(req(payload))).json()).message).toContain("chưa có tên");
   expect((await school(req({action:"join",code:course.code,semester:course.semester}))).status).toBe(200);
   state.actor={role:"lecturer",id:teacher};
+  expect((await decideGuest(req({id:randomUUID(),accept:false}),params(id))).status).toBe(400);
   expect((await school(req({action:"decision",courseId,studentId:profiles[0].id,decision:"accept"}))).status).toBe(200);
   state.actor={role:"student",id:profiles[0].id};
-  expect((await (await scan(req(payload))).json()).result).toBe("suspect");
+  expect((await (await scan(req({...payload,qrSource:"image"}))).json()).reasons).toContain("QR từ ảnh tải lên. Cần xác minh tại lớp.");
   expect((await (await scan(req(payload))).json()).alreadyScanned).toBe(true);
   expect(marks).toHaveLength(1);
-  const decision={status:"present",note:"DEMO xác nhận tại lớp"};
+  const decision={status:"present"};
   const mark=params(randomUUID());
   expect((await review(req(decision),mark)).status).toBe(403);
   state.actor={role:"lecturer",id:teacher};
   expect((await review(req(decision),mark)).status).toBe(200);
-  expect((await manual(req({session:id,student:profiles[1].id,note:"DEMO lỗi camera"}))).status).toBe(200);
+  expect((await manual(req({session:id,student:profiles[1].id}))).status).toBe(200);
   expect((await (await close(req(),params(id))).json()).absentCount).toBe(1);
   expect((await qr(req(),params(id))).status).toBe(409);
   for(const [name,response] of [

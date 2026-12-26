@@ -15,7 +15,7 @@ export async function loadClassSessionOfLecturer(currentUser: UserProfile, sessi
     .eq("id", sessionId)
     .maybeSingle();
 
-  if (!classSession) throw new HttpError(404, "Không tìm thấy buổi học");
+  if (!classSession || classSession.deleted_at) throw new HttpError(404, "Không tìm thấy buổi học");
 
   const isAdmin = currentUser.role === "admin";
   const isLecturerOfCourse = classSession.courses.lecturer_id === currentUser.id;

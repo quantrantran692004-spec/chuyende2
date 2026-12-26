@@ -37,7 +37,7 @@ export default async function Setup() {
             <label className="col-span-full">Học phần<select name="subjectId" className="input">{subjects.data.map(s => <option key={s.id} value={s.id}>{s.code} / {s.name}</option>)}</select></label>
             <label className="col-span-full">Giảng viên<select name="lecturerId" required defaultValue="" className="input"><option value="" disabled>Chọn giảng viên phụ trách</option>{teachers.data.map(t => <option key={t.id} value={t.id}>{t.full_name} ({t.email})</option>)}</select></label>
             <label>Phòng mặc định<select name="roomId" className="input">{rooms.data.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}</select></label>
-            <label>Sĩ số tối đa<input name="capacity" defaultValue={60} type="number" min={1} max={300} className="input" required /></label>
+            <label>Sĩ số tối đa<input name="capacity" defaultValue={60} type="number" min={1} max={1000} className="input" required /></label>
           </SchoolForm> : <p className="text-sm">Trước khi tạo lớp, hãy bổ sung {[
             !teachers.data.length && "giảng viên", !subjects.data.length && "học phần", !rooms.data.length && "phòng học",
           ].filter(Boolean).join(", ")}.</p>}

@@ -4,11 +4,13 @@
  *   - Nút Mở / Đóng điểm danh, nút Chiếu mã QR
  *   - Ô thống kê: sĩ số, có mặt, nghi vấn, vắng, chưa quét (bấm để lọc)
  *   - Bảng sinh viên tự cập nhật khi có người quét (dùng Supabase Realtime)
- *   - Nút "Sửa" để đổi trạng thái thủ công (bắt buộc ghi lý do)
+ *   - Nút "Sửa" để đổi trạng thái thủ công
  */
 "use client";
 
 
+import { RollRequests } from "@/components/common/RollRequests";
+import { SessionActions } from "@/components/common/SessionActions";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
@@ -58,26 +60,33 @@ export function LiveAttendanceBoard({ classSession, students }: { classSession: 
     loadAttendance();
 
     // Supabase Realtime: có dòng mới hoặc dòng bị sửa trong bảng attendance của buổi này thì tải lại
+    // Một lần duyệt có thể phát ra hàng trăm sự kiện trong cùng giao dịch.
+    let queued: ReturnType<typeof setTimeout> | undefined;
+    function queueReload(){
+      if(queued) return;
+      queued=setTimeout(()=>{queued=undefined;loadAttendance();},700);
+    }
     const realtimeChannel = supabase
       .channel(`attendance-${classSession.id}`)
-      .on("postgres_changes", { event: "*", schema: "public", table: "attendance", filter: `session_id=eq.${classSession.id}` }, loadAttendance)
+      .on("postgres_changes", { event: "*", schema: "public", table: "attendance", filter: `session_id=eq.${classSession.id}` }, queueReload)
       .subscribe();
 
     const backup = setInterval(()=>{if(!document.hidden && classSession.status==="open") loadAttendance();}, 20000);
-    const clock = setInterval(() => setNow(Date.now()), 1000);
+    const clock = classSession.status==="open" ? setInterval(() => setNow(Date.now()), 1000) : undefined;
     return () => {
       alive = false;
+      clearTimeout(queued);
       clearInterval(backup);
       clearInterval(clock);
       supabase.removeChannel(realtimeChannel);
     };
-  }, [supabase, classSession.id, refreshKey]);
+  }, [supabase, classSession.id, classSession.status, refreshKey]);
 
-  const recordByStudent = new Map(attendanceRecords.map((record) => [record.student_id, record]));
+  const recordByStudent = useMemo(()=>new Map(attendanceRecords.map((record) => [record.student_id, record])),[attendanceRecords]);
   const countWithStatus = (status: string) => attendanceRecords.filter((record) => record.status === status).length;
 
   // Ghép sinh viên với bản ghi điểm danh, sắp theo mã SV, rồi lọc theo ô đang chọn
-  const visibleRows = students
+  const visibleRows = useMemo(()=>students
     .map((student) => ({ student, record: recordByStudent.get(student.id) }))
     .sort((first, second) => (first.student.student_code ?? "").localeCompare(second.student.student_code ?? ""))
     .filter(({student}) => (student.full_name + " " + student.student_code).toLowerCase().includes(search.trim().toLowerCase()))
@@ -85,7 +94,7 @@ export function LiveAttendanceBoard({ classSession, students }: { classSession: 
       if (listFilter === "all") return true;
       if (listFilter === "not_scanned") return !record;
       return record?.status === listFilter;
-    });
+    }),[students,recordByStudent,listFilter,search]);
 
   const summaryBoxes: { filter: ListFilter; label: string; count: number }[] = [
     { filter: "all", label: "Sĩ số", count: students.length },
@@ -95,6 +104,55 @@ export function LiveAttendanceBoard({ classSession, students }: { classSession: 
     { filter: "absent", label: "Vắng", count: countWithStatus("absent") },
     { filter: "not_scanned", label: "Chưa quét", count: students.length - attendanceRecords.length },
   ];
+
+  const [selected,setSelected]=useState<string[]>([]);
+  const [page,setPage]=useState(1);
+  const [decision,setDecision]=useState<{ids:string[];reject:boolean}|null>(null);
+  const [editStatus,setEditStatus]=useState("");
+  const [success,setSuccess]=useState("");
+  const pendingIds=visibleRows.flatMap(({record})=>record?.status==="suspect"?[record.id]:[]);
+  const selectedIds=pendingIds.filter(id=>selected.includes(id));
+  const pageCount=Math.max(1,Math.ceil(visibleRows.length/50));
+  const current=Math.min(page,pageCount);
+  const pageRows=visibleRows.slice((current-1)*50,current*50);
+  const archived=classSession.courses?.archived;
+  const locked=isBusy || !!decision || !!editing || archived;
+
+  function resetView() {
+    setSelected([]);
+    setPage(1);
+    setDecision(null);
+    setEditing(null);
+    setSuccess("");
+  }
+
+  async function review(ids:string[],reject=false,note="") {
+    if(isBusy || !ids.length) return;
+    if(reject && note.trim().length<3) return setMessage("Nhập lý do từ chối ít nhất 3 ký tự.");
+    setIsBusy(true);
+    setSuccess("");
+    setMessage("");
+    try {
+      const response=await fetch(`/api/sessions/${classSession.id}/manage`,{
+        method:"POST",headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({action:"review",ids,status:reject?"absent":"present",note}),
+      });
+      const result=await response.json();
+      if(!response.ok) return setMessage(result.message);
+      setDecision(null);
+      setSelected(old=>old.filter(id=>!ids.includes(id)));
+      setSuccess((reject?"Đã từ chối và ghi vắng ":"Đã duyệt ")+result.count+" lượt."+
+        (result.count<ids.length?" Các lượt đã xử lý trước đó được giữ nguyên.":""));
+      setRefreshKey(k=>k+1);
+    } catch { setMessage("Chưa nhận được kết quả. Hãy tải lại để kiểm tra."); }
+    finally { setIsBusy(false); }
+  }
+
+  function askReview(ids:string[],reject=false) {
+    setSuccess("");
+    setMessage("");
+    setDecision({ids,reject});
+  }
 
   /** Gọi API mở hoặc đóng buổi điểm danh. */
   async function changeSessionState(action: "open" | "close") {
@@ -126,19 +184,21 @@ export function LiveAttendanceBoard({ classSession, students }: { classSession: 
       });
       if (!response.ok) return setMessage((await response.json()).message);
       setEditing(null);
+      setSuccess("Đã lưu kết quả.");
       setRefreshKey(k => k + 1);
     } catch { setMessage("Không thể lưu. Hãy kiểm tra kết nối."); }
     finally { setIsBusy(false); }
   }
 
   async function manual(student:Student){
-    const note=prompt("Đã xác minh "+student.full_name+" tại lớp? Nhập lý do ghi nhận thủ công (ít nhất 3 ký tự).");
-    if(note===null)return;
-    if(note.trim().length<3)return setMessage("Cần nhập lý do ít nhất 3 ký tự.");
+    if(!confirm("Xác nhận "+student.full_name+" có mặt tại lớp?"))return;
+    setMessage("");
+    setSuccess("");
     setIsBusy(true);
     try{
-      const res=await fetch("/api/attendance/manual",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({session:classSession.id,student:student.id,note})});
-      setMessage(res.ok?"Đã ghi nhận có mặt cho "+student.full_name:(await res.json()).message);
+      const res=await fetch("/api/attendance/manual",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({session:classSession.id,student:student.id})});
+      if(res.ok)setSuccess("Đã ghi nhận có mặt cho "+student.full_name);
+      else setMessage((await res.json()).message);
       setRefreshKey(k=>k+1);
     } catch {setMessage("Mất kết nối. Tải lại danh sách trước khi thử lại.");}
     finally{setIsBusy(false);}
@@ -149,15 +209,16 @@ export function LiveAttendanceBoard({ classSession, students }: { classSession: 
   const left=Math.max(0,Math.ceil((Date.parse(classSession.closes_at)-now)/1000));
 
   return (
-    <div className="space-y-4">
+    <div className="roll-board space-y-4">
       {isOpen && <p className="text-sm font-semibold text-ictu">{expired?"Đã hết giờ. Đóng điểm danh để chốt sổ hoặc gia hạn.":"Còn "+Math.floor(left/60)+" phút "+left%60+" giây để điểm danh"}</p>}
       <div className="card flex flex-wrap items-center gap-3 p-4">
-        <StatusBadge status={classSession.status}>{CLASS_SESSION_STATUS_NAMES[expired ? "expired" : classSession.status]}</StatusBadge>
+        <StatusBadge status={expired?"expired":classSession.status}>{CLASS_SESSION_STATUS_NAMES[expired ? "expired" : classSession.status]}</StatusBadge>
         <span className="text-sm text-slate-600">
           {classSession.courses?.code} · {classSession.rooms?.name ?? "Không kiểm tra phòng"} · {formatTime(classSession.opens_at)}–{formatTime(classSession.closes_at)} · đổi mã{" "}
           {classSession.rotate_seconds}s
         </span>
-        <div className="ml-auto flex flex-wrap gap-2">
+        {!archived && <div className="ml-auto flex flex-wrap gap-2">
+          <SessionActions id={classSession.id} courseId={classSession.course_id} status={classSession.status} title={classSession.title} inBoard/>
           {!isClosed ? (
             <button className="btn-primary" disabled={isBusy} onClick={() => changeSessionState("open")}>
               {isOpen ? "Gia hạn 15 phút" : "Mở điểm danh"}
@@ -173,71 +234,109 @@ export function LiveAttendanceBoard({ classSession, students }: { classSession: 
               Đóng điểm danh
             </button>
           ) : null}
-        </div>
+        </div>}
       </div>
 
       {isOpen && !expired ? <SessionQrPreview sessionId={classSession.id} /> : null}
 
+      {!archived && (isOpen || isClosed) && <RollRequests session={classSession.id} course={classSession.course_id} active={isOpen}
+        onReviewed={()=>{router.refresh();setRefreshKey(k=>k+1)}}/>}
+
       {/* Ô thống kê, bấm để lọc bảng */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
         {summaryBoxes.map((box) => (
-          <button aria-pressed={listFilter === box.filter} key={box.filter} onClick={() => setListFilter(box.filter)} className={`card p-3 text-left ${listFilter === box.filter ? "ring-2 ring-ictu" : ""}`}>
-            <div className="text-xs text-slate-500">{box.label}</div>
+          <button data-filter={box.filter} aria-pressed={listFilter === box.filter} key={box.filter} onClick={() => {resetView();setListFilter(box.filter)}} className={`card p-3 text-left ${listFilter === box.filter ? "ring-2 ring-ictu" : ""}`}>
+            <div className="text-sm font-medium text-slate-600">{box.label}</div>
             <div className="text-2xl font-bold text-ictu-dark">{loaded ? box.count : "—"}</div>
           </button>
         ))}
       </div>
 
       {message && <p role="alert" className="text-ictu-red">{message}</p>}
-      <input type="search" className="input max-w-sm" placeholder="Tìm theo tên hoặc mã sinh viên" aria-label="Tìm sinh viên" value={search} onChange={e => setSearch(e.target.value)} />
+      {success && <p role="status" className="text-emerald-700 font-medium">{success}</p>}
+      <div className="flex gap-3 flex-wrap items-center">
+        <input type="search" className="input max-w-sm" placeholder="Tìm theo tên hoặc mã sinh viên" aria-label="Tìm sinh viên"
+          value={search} onChange={e=>{resetView();setSearch(e.target.value)}}/>
+        {loaded && !archived && pendingIds.length>0 && <>
+          <button disabled={locked} className="btn-primary" onClick={()=>askReview(selectedIds.length?selectedIds:pendingIds)}>
+            {selectedIds.length?"Duyệt đã chọn":search.trim()?"Duyệt theo bộ lọc":"Duyệt tất cả"} ({selectedIds.length||pendingIds.length})
+          </button>
+          {!!selectedIds.length && <button disabled={locked} className="btn-outline" onClick={()=>askReview(selectedIds,true)}>Từ chối đã chọn ({selectedIds.length})</button>}
+        </>}
+      </div>
+      {!!pendingIds.length && !archived && <p className="text-sm text-slate-600">Chỉ duyệt các lượt đang chờ, kể cả ở trang sau. Chọn từng dòng nếu cần duyệt riêng.</p>}
+      {decision && <form className="card p-4 space-y-3" onSubmit={e=>{
+        e.preventDefault();
+        review(decision.ids,decision.reject,String(new FormData(e.currentTarget).get("note")||""));
+      }}>
+        <h2 className="font-semibold">{decision.reject?"Từ chối và ghi vắng":"Xác nhận có mặt cho"} {decision.ids.length===1
+          ? students.find(student=>recordByStudent.get(student.id)?.id===decision.ids[0])?.full_name || "1 sinh viên"
+          : decision.ids.length+" sinh viên"}?</h2>
+        {decision.reject && <label className="label">Lý do từ chối (sinh viên sẽ thấy)
+          <input className="input mt-2" name="note" autoFocus required minLength={3} maxLength={500}/>
+        </label>}
+        <div className="flex gap-2">
+          <button autoFocus={!decision.reject} className={decision.reject?"btn-danger":"btn-primary"} disabled={isBusy}>{decision.reject?"Xác nhận từ chối":"Xác nhận duyệt"}</button>
+          <button type="button" className="btn-outline" disabled={isBusy} onClick={()=>{setDecision(null);setMessage("")}}>Hủy</button>
+        </div>
+      </form>}
       {editing && <form key={editing.id} className="card school-form p-5" onSubmit={editRecord}>
         <h2 className="font-semibold col-span-full">Duyệt điểm danh / {students.find(s => s.id === editing.student_id)?.full_name}</h2>
-        <label>Trạng thái<select className="input" name="status" autoFocus defaultValue={editing.status}>
+        <label>Trạng thái<select className="input" name="status" autoFocus value={editStatus} onChange={e=>setEditStatus(e.target.value)}>
           {["present","excused","absent","suspect"].map(status => <option key={status} value={status}>{ATTENDANCE_STATUS_NAMES[status]}</option>)}
         </select></label>
-        <label>Lý do điều chỉnh<input className="input" name="note" required minLength={3} maxLength={500} /></label>
+        <label>{editStatus==="absent"?"Lý do ghi vắng":"Ghi chú (không bắt buộc)"}<input key={editStatus} className="input" name="note" required={editStatus==="absent"} minLength={editStatus==="absent"?3:0} maxLength={500} /></label>
         <div className="flex gap-2 col-span-full">
           <button className="btn-primary" disabled={isBusy} type="submit">Lưu kết quả</button>
           <button className="btn-outline" disabled={isBusy} type="button" onClick={() => setEditing(null)}>Hủy</button>
         </div>
       </form>}
-      <p className="text-sm">Quét lỗi? Xác minh tại lớp, tìm sinh viên rồi chọn Ghi có mặt hoặc Sửa. <Link className="text-link" href={"/giang-vien/lop/"+classSession.course_id}>Duyệt sinh viên chưa có tên</Link></p>
+      <p className="text-sm">Quét lỗi? Xác minh tại lớp, tìm sinh viên rồi chọn Ghi có mặt hoặc Sửa. <Link className="text-link" href={"/giang-vien/lop/"+classSession.course_id}>Xem yêu cầu xin vào lớp</Link></p>
+      {pageCount>1 && <div className="flex items-center gap-3">
+        <button className="btn-outline" disabled={current===1} onClick={()=>setPage(current-1)}>Trước</button>
+        <span>Trang {current}/{pageCount} · {visibleRows.length} sinh viên</span>
+        <button className="btn-outline" disabled={current===pageCount} onClick={()=>setPage(current+1)}>Tiếp</button>
+      </div>}
       <div className="card overflow-x-auto">
-        <table className="table">
+        <table className="table roll-table">
           <thead>
             <tr>
-              <th>Ảnh đối chiếu</th><th>Mã ĐTC</th>
-              <th>Họ tên</th>
+              <th>Sinh viên</th>
+              <th>Thao tác</th>
+              <th>Ảnh đối chiếu</th>
               <th>Giờ quét</th>
               <th>Trạng thái</th>
               <th>Lý do / ghi chú</th>
-              <th></th>
             </tr>
           </thead>
           <tbody>
-            {(!loaded || !visibleRows.length) && <tr><td colSpan={7}>{loaded ? "Không có sinh viên phù hợp." : "Đang tải danh sách…"}</td></tr>}
-            {loaded && visibleRows.map(({ student, record }) => (
+            {(!loaded || !visibleRows.length) && <tr><td colSpan={6}>{loaded ? "Không có sinh viên phù hợp." : "Đang tải danh sách…"}</td></tr>}
+            {loaded && pageRows.map(({ student, record }) => (
               <tr key={student.id} className={record?.status === "suspect" ? "bg-amber-50/50" : ""}>
 
-                <td>{record?.scanned_at ? <PhotoCheck id={record.id} student={student} /> : "—"}</td>
-                <td>{student.student_code}</td>
-                <td>{student.full_name}</td>
-                <td>{record?.scanned_at ? formatTime(record.scanned_at) : ""}</td>
+                <td><label className="flex items-center gap-2">
+                  {!archived && record?.status==="suspect" && <input type="checkbox" disabled={locked}
+                    checked={selected.includes(record.id)}
+                    onChange={e=>setSelected(e.target.checked?[...selected,record.id]:selected.filter(id=>id!==record.id))}/>}
+                  <span>{student.full_name}<small className="block text-slate-600">{student.student_code}</small></span>
+                </label></td>
+                <td>{!archived && (record ? <div className="flex gap-2 whitespace-nowrap">
+                  {record.status==="suspect" && <>
+                    <button className="btn-primary" disabled={locked} onClick={()=>review([record.id])}>Duyệt</button>
+                    <button className="text-link reject-link" disabled={locked} onClick={()=>askReview([record.id],true)}>Từ chối</button>
+                  </>}
+                  <button className="text-link" disabled={locked} onClick={()=>{setEditing(record);setEditStatus(record.status);setSuccess("");setMessage("")}}>Sửa</button>
+                </div> : isOpen && <button disabled={locked} className="text-link whitespace-nowrap" onClick={()=>manual(student)}>Ghi có mặt</button>)}</td>
+                <td data-label="Ảnh">{record?.scanned_at ? <PhotoCheck id={record.id} student={student} /> : "—"}</td>
+                <td data-label="Giờ quét">{record?.scanned_at ? formatTime(record.scanned_at) : ""}</td>
                 <td>
                   {record ? (
                     <StatusBadge status={record.status}>{ATTENDANCE_STATUS_NAMES[record.status]}</StatusBadge>
                   ) : (
-                    <span className="text-xs text-slate-400">Chưa quét</span>
+                    <span className="text-sm text-slate-600">Chưa quét</span>
                   )}
                 </td>
-                <td className="text-xs text-slate-600">{[...(record?.reasons ?? []), record?.edit_note ? `Sửa: ${record.edit_note}` : ""].filter(Boolean).join("; ")}</td>
-                <td>
-                  {record ? (
-                    <button className="text-xs text-ictu underline" onClick={() => setEditing(record)}>
-                      {record.status === "suspect" ? "Duyệt" : "Sửa"}
-                    </button>
-                  ) : isOpen ? <button disabled={isBusy} className="text-link whitespace-nowrap" onClick={()=>manual(student)}>Ghi có mặt</button> : null}
-                </td>
+                <td className="roll-note">{[...(record?.reasons ?? []), record?.edit_note ? `Sửa: ${record.edit_note}` : ""].filter(Boolean).join("; ")}</td>
               </tr>
             ))}
           </tbody>
@@ -263,7 +362,7 @@ function PhotoCheck({id,student}:{id:string;student:Student}) {
   if (missing) return <span className="text-xs text-slate-500">Thiếu ảnh</span>;
   return <details onToggle={e=>setOpen(e.currentTarget.open)}>
     <summary className="cursor-pointer text-ictu text-sm">Đối chiếu</summary>
-    {open&&<div className="mt-2 flex gap-2 w-72">
+    {open&&<div className="mt-2 flex gap-2 w-72 max-w-full">
       <div className="flex-1 text-xs">Hồ sơ
         {profile ? <img alt="Ảnh hồ sơ" width="136" height="136" src={profile} /> : profile===undefined?" đang tải…":" chưa có ảnh"}
       </div>

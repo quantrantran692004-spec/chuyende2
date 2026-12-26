@@ -85,7 +85,7 @@ async function scan(status=200){
   const params=Object.fromEntries(new URL(url).searchParams)
   return s.call('/api/attendance/scan',{...params,n:Number(params.n),deviceFingerprint,photo},status)
 }
-assert.match((await scan(400)).message,/chưa có tên/)
+assert.match((await scan()).message,/chưa có tên/)
 await t.school({action:'decision',courseId,studentId,decision:'accept'})
 assert.equal((await scan()).result,'suspect')
 assert((await scan()).alreadyScanned)

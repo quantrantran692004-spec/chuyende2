@@ -46,7 +46,7 @@ export default async function DeviceListPage() {
             ))}
           </tbody>
         </table>
-        <p className="mt-3 text-xs text-slate-500">Gỡ thiết bị khi sinh viên đổi điện thoại. Sinh viên sẽ gắn lại máy mới ở mục Thiết bị điểm danh.</p>
+        <p className="mt-3 text-xs text-slate-500">Gỡ thiết bị khi sinh viên đổi điện thoại hoặc laptop. Sinh viên sẽ gắn lại máy mới ở mục Thiết bị điểm danh.</p>
       </Card>
     </>
   );

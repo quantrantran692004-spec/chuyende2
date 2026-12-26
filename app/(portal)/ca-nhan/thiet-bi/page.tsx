@@ -27,7 +27,7 @@ export default async function DevicePage() {
           <ul className="list-disc space-y-1 pl-5 text-sm text-slate-600">
             <li>Mỗi tài khoản chỉ điểm danh được trên một máy đã gắn.</li>
             <li>Dùng cùng một trình duyệt khi gắn thiết bị và quét mã. Không dùng chế độ riêng tư.</li>
-            <li>Đổi điện thoại hoặc xoá dữ liệu trình duyệt thì nhờ quản trị gỡ máy cũ, rồi gắn lại.</li>
+            <li>Đổi máy hoặc xoá dữ liệu trình duyệt thì nhờ quản trị gỡ máy cũ, rồi gắn lại.</li>
           </ul>
         </Card>
         <Card title="Thiết bị của bạn">
@@ -40,7 +40,7 @@ export default async function DevicePage() {
             </div>
           ) : (
             <div className="space-y-3 text-sm">
-              <p>Bạn chưa gắn thiết bị. Hãy mở trang này trên chính điện thoại bạn dùng để điểm danh, rồi bấm nút dưới.</p>
+              <p>Bạn chưa gắn thiết bị. Hãy mở trang này trên điện thoại hoặc laptop bạn dùng để điểm danh, rồi bấm nút dưới.</p>
               <DeviceRegisterButton buttonLabel="Gắn máy này với tài khoản" />
             </div>
           )}

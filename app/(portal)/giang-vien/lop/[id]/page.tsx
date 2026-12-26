@@ -1,3 +1,4 @@
+import { JoinRequests, SessionActions } from "@/components/common/SessionActions";
 import Form from "next/form";
 import {Remove} from "@/components/common/Remove";
 import {SchoolForm} from "@/components/common/SchoolForm";
@@ -31,10 +32,10 @@ export default async function CourseDetailPage({ params, searchParams }: { param
   const {q="",p}=await searchParams;
   const page=Math.max(1,parseInt(p||"1")||1);
   const path=(n:number)=>"?"+new URLSearchParams({q,p:String(n)});
-  const [{ data: classSessions,error:e1 }, { data: enrollments,error:e2 }, pending, marks, teachers] = await Promise.all([
+  const [{ data: classSessions,error:e1 }, { data: enrollments,error:e2 }, pending, marks, teachers, trash] = await Promise.all([
     supabase.from("class_sessions").select("id, title, status, opens_at, closes_at").eq("course_id", courseId).order("opens_at", { ascending: false }),
     supabase.from("enrollments").select("profiles(id, full_name, student_code, class_name, email, must_change_password, date_of_birth)").eq("course_id", courseId),
-    createAdminSupabaseClient().from("join_requests").select("student_id,profiles(full_name,student_code,class_name)").eq("course_id",courseId),
+    createAdminSupabaseClient().from("join_requests").select("student_id,profiles(full_name,student_code,class_name)").eq("course_id",courseId).order("created_at"),
     (async()=>{
       const records:{session_id:string;student_id:string;status:string}[]=[];
       for(let start=0;;start+=900){
@@ -45,6 +46,8 @@ export default async function CourseDetailPage({ params, searchParams }: { param
       }
     })(),
     currentUser.role==="admin" ? supabase.from("profiles").select("email,full_name").eq("role","lecturer").eq("archived",false).order("full_name") : {data:[]},
+    createAdminSupabaseClient().from("class_sessions").select("id,title,opens_at")
+      .eq("course_id",courseId).not("deleted_at","is",null).order("deleted_at",{ascending:false}),
   ]);
 
   if(e1||e2||pending.error)throw e1||e2||pending.error;
@@ -91,12 +94,7 @@ export default async function CourseDetailPage({ params, searchParams }: { param
 
       {course.archived?<p className="mb-4">Lớp đã lưu trữ.</p>:<p className="mb-4 text-sm">Sinh viên chưa có tên có thể gửi yêu cầu trong mục Điểm danh bằng mã <strong>{course.code}</strong> và học kỳ <strong>{course.semester}</strong>.</p>}
       {!!pending.data?.length&&<Card className="mb-4" title={"Xin vào lớp · "+pending.data.length}>
-        {pending.data.map((row:any)=><div className="list-row" key={row.student_id}>
-          <strong>{row.profiles.full_name} · {row.profiles.student_code} · {row.profiles.class_name}</strong>
-          {["accept","reject"].map(decision=><SchoolForm key={decision} secondary={decision==="reject"} action="decision" label={decision==="accept"?"Duyệt":"Từ chối"}>
-            <input type="hidden" name="decision" value={decision}/><input type="hidden" name="courseId" value={courseId}/><input type="hidden" name="studentId" value={row.student_id}/>
-          </SchoolForm>)}
-        </div>)}
+        <JoinRequests courseId={courseId} rows={pending.data as any} archived={course.archived}/>
       </Card>}
       {currentUser.role==="admin"&&<details className="card mb-4 p-4"><summary className="text-link cursor-pointer">Giảng viên: {(course as any).profiles?.full_name || "Chưa phân công"} · Sửa lớp và phân công</summary>
         <SchoolForm action="assign" label="Lưu phân công"><input type="hidden" name="courseId" value={courseId}/>
@@ -105,7 +103,7 @@ export default async function CourseDetailPage({ params, searchParams }: { param
           <option value="">Chọn giảng viên</option>
           {teachers.data?.map(t=><option key={t.email} value={t.email}>{t.full_name} ({t.email})</option>)}
         </select></label>
-        <label>Sức chứa<input required className="input" name="capacity" type="number" max={300} min={students.length||1} defaultValue={course.capacity}/></label>
+        <label>Sức chứa<input required className="input" name="capacity" type="number" max={1000} min={students.length||1} defaultValue={course.capacity}/></label>
         </SchoolForm>
         <div className="mt-4 space-y-3">
         <SchoolForm action="manageClass" secondary label={course.archived?"Khôi phục lớp":"Lưu trữ lớp"}><input type="hidden" name="courseId" value={courseId}/><input type="hidden" name="state" value={course.archived?"restore":"archive"}/></SchoolForm>
@@ -127,17 +125,26 @@ export default async function CourseDetailPage({ params, searchParams }: { param
             {closed.map(c=><td key={c.id}>{symbols[lookup.get(c.id+student.id)||""]||"—"}</td>)}</tr>)}
         </tbody></table></div>}
       </details>
+      {trash.error ? <p role="alert">Chưa tải được các buổi đã xóa.</p> : !!trash.data?.length &&
+        <details className="card p-4 mb-4">
+          <summary>Buổi đã xóa ({trash.data.length})</summary>
+          {trash.data.map(row=><div key={row.id} className="list-row">
+            <div>{row.title}<small>{formatDateTime(row.opens_at)}</small></div>
+            {!course.archived && <SessionActions id={row.id} courseId={courseId} status="deleted" title={row.title}/>}
+          </div>)}
+        </details>}
       <div className="grid gap-6 lg:grid-cols-5">
         <Card title="Buổi điểm danh" className="lg:col-span-2">
           {classSessions?.length ? (
             <ul className="divide-y divide-slate-100">
               {classSessions.map((classSession) => (
-                <li key={classSession.id} className="flex items-center justify-between py-2 text-sm">
+                <li key={classSession.id} className="flex flex-wrap items-center justify-between py-2 text-sm">
                   <Link href={`/giang-vien/buoi/${classSession.id}`} className="session-link">
                     <div className="font-medium">{classSession.title}</div>
                     <div className="text-xs text-slate-500">{formatDateTime(classSession.opens_at)}</div>
                   </Link>
                   {classSession.status==="draft"&&!course.archived&&<Remove kind="class_sessions" courseId={courseId} itemId={classSession.id} label="Xóa nháp"/>}<StatusBadge status={classSession.status}>{CLASS_SESSION_STATUS_NAMES[classSession.status === "open" && Date.parse(classSession.closes_at) <= Date.now() ? "expired" : classSession.status]}</StatusBadge>
+                  {!course.archived && <div className="w-full"><SessionActions id={classSession.id} courseId={courseId} title={classSession.title} status={classSession.status}/></div>}
                 </li>
               ))}
             </ul>

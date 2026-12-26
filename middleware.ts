@@ -46,7 +46,7 @@ export async function middleware(request: NextRequest) {
   });
 
   const path = request.nextUrl.pathname;
-  const isPublicPath = PUBLIC_PATH_PREFIXES.some((prefix) => path.startsWith(prefix));
+  const isPublicPath = path === "/diem-danh-khach" || PUBLIC_PATH_PREFIXES.some((prefix) => path.startsWith(prefix));
 
   const { data: authData } = await supabase.auth.getUser();
   if (!authData.user && !isPublicPath) {

@@ -51,7 +51,7 @@ export default async function HomePage() {
     <div className="dashboard">
       <div className="space-y-5 min-w-0">
         <Card title="Điểm danh trực tiếp" className="live-roll" headerRight={<Link className="text-link" href={student ? "/diem-danh/lich-su" : "/giang-vien/lop"}>{student ? "Chuyên cần" : "Tất cả lớp"}</Link>}>
-          {needsDevice && <p className="text-sm text-amber-800 mb-3">Gắn trình duyệt trên điện thoại của bạn trước khi quét lần đầu.</p>}
+          {needsDevice && <p className="text-sm text-amber-800 mb-3">Gắn trình duyệt trên điện thoại hoặc laptop trước khi quét lần đầu.</p>}
           {active.length ? active.map((s:any) => {
             const c = findCourse(s.course_id);
             const mark = marks.data?.find(m => m.session_id === s.id);

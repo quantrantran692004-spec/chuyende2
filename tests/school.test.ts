@@ -162,3 +162,13 @@ describe("Phân công trực tiếp từ danh sách lớp",()=>{
     expect(mocks.db.from).toHaveBeenCalledTimes(1);
   });
 });
+
+it("chỉ từ chối yêu cầu vào lớp khi có lý do và chuyển lý do cho sinh viên",async()=>{
+  mocks.db.from.mockReturnValue(result({lecturer_id:"teacher"}));
+  const input={action:"decision",courseId,studentId:courseId,decision:"reject"};
+  expect((await request(input)).status).toBe(400);
+  expect(mocks.db.rpc).not.toHaveBeenCalled();
+  mocks.db.rpc.mockResolvedValue({data:true,error:null});
+  expect((await request({...input,note:"Sai lớp"})).status).toBe(200);
+  expect(mocks.db.rpc).toHaveBeenCalledWith("reject_join",{p_actor:"teacher",p_course:courseId,p_student:courseId,p_note:"Sai lớp"});
+});

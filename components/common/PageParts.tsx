@@ -12,7 +12,7 @@ type PageTitleProps = { title: string; breadcrumb?: string; actions?: React.Reac
 
 export function PageTitle({ title, breadcrumb, actions }: PageTitleProps) {
   return (
-    <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
+    <div className="page-heading mb-6 flex flex-wrap items-end justify-between gap-3">
       <div>
         <div className="text-xs text-slate-500">
           <Link href="/trang-chu" className="hover:text-ictu">
@@ -45,22 +45,23 @@ export function Card({ title, headerRight, children, className = "" }: CardProps
 
 /** Màu cho từng trạng thái (lớp CSS của Tailwind). */
 const BADGE_COLORS: Record<string, string> = {
-  present: "bg-emerald-50 text-emerald-700 ring-emerald-200",
-  suspect: "bg-amber-50 text-amber-700 ring-amber-200",
-  absent: "bg-rose-50 text-rose-700 ring-rose-200",
-  rejected: "bg-rose-50 text-rose-700 ring-rose-200",
+  present: "bg-emerald-50 text-emerald-800 ring-emerald-200",
+  suspect: "bg-amber-50 text-amber-900 ring-amber-200",
+  absent: "bg-rose-50 text-rose-800 ring-rose-200",
+  rejected: "bg-rose-50 text-rose-800 ring-rose-200",
   excused: "bg-sky-50 text-sky-700 ring-sky-200",
-  open: "bg-emerald-50 text-emerald-700 ring-emerald-200",
+  open: "bg-emerald-50 text-emerald-800 ring-emerald-200",
+  expired: "bg-amber-50 text-amber-900 ring-amber-200",
   draft: "bg-slate-50 text-slate-600 ring-slate-200",
   closed: "bg-slate-100 text-slate-600 ring-slate-200",
-  pending: "bg-amber-50 text-amber-700 ring-amber-200",
+  pending: "bg-amber-50 text-amber-900 ring-amber-200",
   processing: "bg-sky-50 text-sky-700 ring-sky-200",
-  done: "bg-emerald-50 text-emerald-700 ring-emerald-200",
+  done: "bg-emerald-50 text-emerald-800 ring-emerald-200",
 };
 
 export function StatusBadge({ status, children }: { status: string; children: React.ReactNode }) {
   const colorClasses = BADGE_COLORS[status] ?? BADGE_COLORS.draft;
-  return <span className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium ring-1 ${colorClasses}`}>{children}</span>;
+  return <span className={`inline-flex whitespace-nowrap rounded-md px-2.5 py-1 text-[13px] font-semibold ring-1 ring-inset ${colorClasses}`}>{children}</span>;
 }
 
 export function EmptyMessage({ children }: { children: React.ReactNode }) {

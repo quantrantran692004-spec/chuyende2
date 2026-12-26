@@ -24,7 +24,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
 
     // Lấy danh sách buổi học và danh sách sinh viên của lớp
     const [{ data: classSessions, error: sessionError }, { data: enrollments, error: listError }] = await Promise.all([
-      adminDatabase.from("class_sessions").select("id, title, opens_at").eq("course_id", courseId).eq("status", "closed").order("opens_at").order("id"),
+      adminDatabase.from("class_sessions").select("id, title, opens_at").eq("course_id", courseId).eq("status", "closed").is("deleted_at",null).order("opens_at").order("id"),
       adminDatabase.from("enrollments").select("profiles(id, full_name, student_code)").eq("course_id", courseId),
     ]);
     if (sessionError || listError) throw sessionError ?? listError;

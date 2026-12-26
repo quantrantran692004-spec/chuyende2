@@ -15,6 +15,7 @@ export const captureSchema = z.object({photo:portraitSchema, deviceFingerprint:d
 
 /** Dữ liệu khi sinh viên quét mã QR. s = mã buổi, n = số khung thời gian, sig = chữ ký. */
 export const scanRequestSchema = z.object({
+  qrSource:z.enum(["camera","image"]).default("camera"),
   photo: portraitSchema,
   s: z.string().uuid(),
   n: z.number().int(),
@@ -42,11 +43,11 @@ export const createClassSessionSchema = z.object({
   openImmediately: z.boolean().default(false),
 });
 
-/** Giảng viên sửa tay trạng thái điểm danh (bắt buộc ghi lý do). */
+/** Giảng viên sửa tay trạng thái điểm danh. */
 export const editAttendanceSchema = z.object({
   status: z.enum(["present", "suspect", "absent", "excused"]),
-  note: z.string().trim().min(3, "Cần ghi lý do").max(500),
-});
+  note: z.string().trim().max(500).default(""),
+}).refine(row => row.status !== "absent" || row.note.length >= 3, "Cần ghi lý do từ chối.");
 
 /** Giảng viên lưu điểm cả lớp. */
 export const saveGradesSchema = z.object({
@@ -59,7 +60,7 @@ export const saveGradesSchema = z.object({
         examScore: z.number().min(0).max(10).nullable(),
       }),
     )
-    .max(300),
+    .max(1000),
 });
 
 /** Quản trị tạo dữ liệu mẫu: mật khẩu chung cho các tài khoản demo (do quản trị tự đặt). */

@@ -94,6 +94,7 @@ export default function LoginPage() {
       <h1>Đăng nhập</h1>
       <p className="mb-7">Dùng tài khoản do giảng viên hoặc quản trị viên cấp.</p>
       <Suspense fallback={<p>Đang tải biểu mẫu…</p>}><LoginForm /></Suspense>
+      <Link href="/diem-danh-khach" className="btn-outline mt-3 w-full">Chưa có tài khoản? Quét QR tại lớp</Link>
       <p className="login-hint">Lần đầu đăng nhập, bạn cần đổi mật khẩu tạm và gắn thiết bị trước khi quét mã.</p>
     </AuthShell>
   );

@@ -172,7 +172,23 @@ async function handle(input:ReturnType<typeof schoolAction.parse>,actor:Awaited<
         check((await q.select("course_id").single()).error);
         return ok("Đã gỡ.");
       }
+      case "acceptBatch": {
+        const {data,error}=await db.rpc("accept_join_batch",{
+          p_actor:actor.id,p_course:input.courseId,p_students:input.studentIds,
+        });
+        check(error);
+        return Response.json({message:`Đã thêm ${data} sinh viên. Các yêu cầu chưa xếp được vẫn ở danh sách chờ.`});
+      }
       case "decision": {
+        if(input.decision==="reject"){
+          if(!input.note)throw new HttpError(400,"Vui lòng ghi lý do từ chối.");
+          const {data,error}=await db.rpc("reject_join",{
+            p_actor:actor.id,p_course:input.courseId,p_student:input.studentId,p_note:input.note,
+          });
+          check(error);
+          if(!data)throw new HttpError(409,"Yêu cầu không còn chờ duyệt.");
+          return ok("Đã gửi lý do từ chối cho sinh viên.");
+        }
         const pending=await db.from("join_requests").select("student_id").eq("course_id",input.courseId).eq("student_id",input.studentId).maybeSingle();
         check(pending.error);
         if(!pending.data) throw new HttpError(409,"Yêu cầu đã được xử lý.");

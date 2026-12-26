@@ -19,7 +19,7 @@ vi.mock("@/lib/supabase/admin-client", () => ({
         })),
       };
       return {
-        select(){return this;}, eq(){return this;}, order(){return this;}, in(){return this;},
+        select(){return this;}, eq(){return this;}, is(){return this;}, order(){return this;}, in(){return this;},
         maybeSingle(){return this;}, range(){return this;}, data:tables[table],
       };
     }

@@ -34,10 +34,10 @@ export async function POST(request: Request) {
     if (reserveError) throw reserveError;
     if (logId == null) return Response.json({ result: "rejected", message: "Quá 10 lượt quét. Hãy thử lại sau một phút." }, { status: 429 });
 
-    async function rejectScan(reason: string, httpStatus = 400) {
+    async function rejectScan(reason: string, httpStatus = 400, refreshQr=false) {
       const { error } = await adminDatabase.from("scan_logs").update({ session_id: sessionId, reason }).eq("id", logId);
       if (error) throw error;
-      return Response.json({ result: "rejected", message: reason }, { status: httpStatus });
+      return Response.json({ result: "rejected", message: reason, refreshQr }, { status: httpStatus });
     }
 
     const parsed = scanRequestSchema.safeParse(await request.json().catch(() => null));
@@ -50,13 +50,13 @@ export async function POST(request: Request) {
       .eq("id", scanData.s)
       .maybeSingle();
     if (classSessionError) throw classSessionError;
-    if (!classSession) return rejectScan("Mã QR không đúng");
+    if (!classSession) return rejectScan("Mã QR không đúng",400,true);
     sessionId = classSession.id;
 
     // ----- Bước 2: chữ ký và hạn của mã -----
     const codeCheck = checkCode(classSession.qr_secret, classSession.id, scanData.n, scanData.sig, classSession.rotate_seconds);
     if (!codeCheck.isValid) {
-      return rejectScan(codeCheck.reason === "expired" ? "Mã QR đã hết hạn, hãy quét mã đang hiện trên màn chiếu" : "Mã QR không hợp lệ");
+      return rejectScan(codeCheck.reason === "expired" ? "Mã QR đã hết hạn, hãy quét mã đang hiện trên màn chiếu" : "Mã QR không hợp lệ",400,true);
     }
 
     // ----- Bước 3: buổi học còn mở -----
@@ -72,7 +72,6 @@ export async function POST(request: Request) {
       classSession.room_id ? adminDatabase.from("rooms").select("lat,lng,radius_m,allowed_ip_cidrs").eq("id",classSession.room_id).maybeSingle():{data:null,error:null},
     ]);
     for(const item of [member,existing,registered,room]) if(item.error) throw item.error;
-    if(!member.data) return rejectScan("Bạn chưa có tên. Mở Điểm danh → Xin vào lớp và báo giảng viên duyệt.");
     const existingAttendance=existing.data;
     if (existingAttendance) {
       const { error } = await adminDatabase.from("scan_logs").update({ session_id: sessionId, reason: "Lượt quét trùng" }).eq("id", logId);
@@ -101,6 +100,23 @@ export async function POST(request: Request) {
       locationResult.reasons.push("Buổi không kiểm tra vị trí và mạng. Cần giảng viên xác nhận tại lớp.");
     }
     if (locationResult.status === "rejected") return rejectScan(locationResult.reasons.join("; "));
+
+    if(scanData.qrSource==="image"){
+      locationResult.status="suspect";
+      locationResult.reasons.push("QR từ ảnh tải lên. Cần xác minh tại lớp.");
+    }
+    if (!member.data) {
+      const {error}=await adminDatabase.rpc("submit_roll_request",{
+        p_session:classSession.id,p_actor:currentUser.id,p_device:scanData.deviceFingerprint,
+        p_photo:scanData.photo,p_hash:photoDigest(scanData.photo),p_reasons:locationResult.reasons,
+        p_name:null,p_email:null,p_code:null,p_class:null,
+      });
+      if(error?.code==="23505") return rejectScan("Đã có yêu cầu hoặc ảnh đã được dùng. Hãy báo giảng viên kiểm tra.",409);
+      if(error?.code==="P0001") return rejectScan("Hãy kiểm tra giờ điểm danh, thiết bị và chụp lại ảnh hoặc báo giảng viên.",409);
+      if(error) throw error;
+      await adminDatabase.from("scan_logs").update({session_id:sessionId,result:"suspect",reason:"Chờ xác minh ngoài danh sách"}).eq("id",logId);
+      return Response.json({result:"suspect",message:"Bạn chưa có tên trong lớp. Đã gửi yêu cầu kèm ảnh. Hãy gặp giảng viên để xác minh trước khi được tính có mặt."});
+    }
 
     // ----- Qua hết các bước: lưu kết quả điểm danh -----
     const { data: scannedAt, error: insertError } = await adminDatabase.rpc("record_scan", {
