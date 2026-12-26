@@ -8,7 +8,7 @@
  */
 "use client";
 
-import { ProfilePhoto } from "@/components/common/ProfilePhoto";
+
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
@@ -19,7 +19,7 @@ import { createBrowserSupabaseClient } from "@/lib/supabase/browser-client";
 import { SessionQrPreview } from "./SessionQrPreview";
 
 type AttendanceRecord = { id: string; student_id: string; status: string; reasons: string[]; scanned_at: string | null; edit_note: string | null };
-type Student = { id: string; full_name: string; student_code: string; profile_photos: {photo: string}|null };
+type Student = { id: string; full_name: string; student_code: string;  };
 /** "all" = tất cả, "not_scanned" = chưa quét, còn lại là trạng thái điểm danh. */
 type ListFilter = "all" | "present" | "suspect" | "absent" | "excused" | "not_scanned";
 
@@ -63,7 +63,7 @@ export function LiveAttendanceBoard({ classSession, students }: { classSession: 
       .on("postgres_changes", { event: "*", schema: "public", table: "attendance", filter: `session_id=eq.${classSession.id}` }, loadAttendance)
       .subscribe();
 
-    const backup = setInterval(loadAttendance, 15000);
+    const backup = setInterval(()=>{if(!document.hidden && classSession.status==="open") loadAttendance();}, 20000);
     const clock = setInterval(() => setNow(Date.now()), 1000);
     return () => {
       alive = false;
@@ -131,13 +131,26 @@ export function LiveAttendanceBoard({ classSession, students }: { classSession: 
     finally { setIsBusy(false); }
   }
 
+  async function manual(student:Student){
+    const note=prompt("Đã xác minh "+student.full_name+" tại lớp? Nhập lý do ghi nhận thủ công (ít nhất 3 ký tự).");
+    if(note===null)return;
+    if(note.trim().length<3)return setMessage("Cần nhập lý do ít nhất 3 ký tự.");
+    setIsBusy(true);
+    try{
+      const res=await fetch("/api/attendance/manual",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({session:classSession.id,student:student.id,note})});
+      setMessage(res.ok?"Đã ghi nhận có mặt cho "+student.full_name:(await res.json()).message);
+      setRefreshKey(k=>k+1);
+    } catch {setMessage("Mất kết nối. Tải lại danh sách trước khi thử lại.");}
+    finally{setIsBusy(false);}
+  }
   const isOpen = classSession.status === "open";
   const expired = isOpen && now >= Date.parse(classSession.closes_at);
   const isClosed = classSession.status === "closed";
+  const left=Math.max(0,Math.ceil((Date.parse(classSession.closes_at)-now)/1000));
 
   return (
     <div className="space-y-4">
-      {/* Thanh điều khiển */}
+      {isOpen && <p className="text-sm font-semibold text-ictu">{expired?"Đã hết giờ. Đóng điểm danh để chốt sổ hoặc gia hạn.":"Còn "+Math.floor(left/60)+" phút "+left%60+" giây để điểm danh"}</p>}
       <div className="card flex flex-wrap items-center gap-3 p-4">
         <StatusBadge status={classSession.status}>{CLASS_SESSION_STATUS_NAMES[expired ? "expired" : classSession.status]}</StatusBadge>
         <span className="text-sm text-slate-600">
@@ -188,12 +201,12 @@ export function LiveAttendanceBoard({ classSession, students }: { classSession: 
           <button className="btn-outline" disabled={isBusy} type="button" onClick={() => setEditing(null)}>Hủy</button>
         </div>
       </form>}
-      {/* Bảng sinh viên */}
+      <p className="text-sm">Quét lỗi? Xác minh tại lớp, tìm sinh viên rồi chọn Ghi có mặt hoặc Sửa. <Link className="text-link" href={"/giang-vien/lop/"+classSession.course_id}>Duyệt sinh viên chưa có tên</Link></p>
       <div className="card overflow-x-auto">
         <table className="table">
           <thead>
             <tr>
-              <th>Hồ sơ</th><th>Khi quét</th><th>Mã ĐTC</th>
+              <th>Ảnh đối chiếu</th><th>Mã ĐTC</th>
               <th>Họ tên</th>
               <th>Giờ quét</th>
               <th>Trạng thái</th>
@@ -202,10 +215,10 @@ export function LiveAttendanceBoard({ classSession, students }: { classSession: 
             </tr>
           </thead>
           <tbody>
-            {(!loaded || !visibleRows.length) && <tr><td colSpan={8}>{loaded ? "Không có sinh viên phù hợp." : "Đang tải danh sách…"}</td></tr>}
+            {(!loaded || !visibleRows.length) && <tr><td colSpan={7}>{loaded ? "Không có sinh viên phù hợp." : "Đang tải danh sách…"}</td></tr>}
             {loaded && visibleRows.map(({ student, record }) => (
               <tr key={student.id} className={record?.status === "suspect" ? "bg-amber-50/50" : ""}>
-                <td><ProfilePhoto id={student.id} photo={student.profile_photos?.photo}/></td>
+
                 <td>{record?.scanned_at ? <PhotoCheck id={record.id} student={student} /> : "—"}</td>
                 <td>{student.student_code}</td>
                 <td>{student.full_name}</td>
@@ -223,7 +236,7 @@ export function LiveAttendanceBoard({ classSession, students }: { classSession: 
                     <button className="text-xs text-ictu underline" onClick={() => setEditing(record)}>
                       {record.status === "suspect" ? "Duyệt" : "Sửa"}
                     </button>
-                  ) : null}
+                  ) : isOpen ? <button disabled={isBusy} className="text-link whitespace-nowrap" onClick={()=>manual(student)}>Ghi có mặt</button> : null}
                 </td>
               </tr>
             ))}
@@ -241,16 +254,22 @@ export function LiveAttendanceBoard({ classSession, students }: { classSession: 
 
 function PhotoCheck({id,student}:{id:string;student:Student}) {
   const [missing,setMissing]=useState(false);
+  const [open,setOpen]=useState(false);
+  const [profile,setProfile]=useState<string|null|undefined>();
+  useEffect(()=>{
+    if(!open||profile!==undefined)return;
+    createBrowserSupabaseClient().from("profile_photos").select("photo").eq("user_id",student.id).maybeSingle().then(({data})=>setProfile(data?.photo||null));
+  },[open,profile,student.id]);
   if (missing) return <span className="text-xs text-slate-500">Thiếu ảnh</span>;
-  return <details>
+  return <details onToggle={e=>setOpen(e.currentTarget.open)}>
     <summary className="cursor-pointer text-ictu text-sm">Đối chiếu</summary>
-    <div className="mt-2 flex gap-2 w-72">
+    {open&&<div className="mt-2 flex gap-2 w-72">
       <div className="flex-1 text-xs">Hồ sơ
-        {student.profile_photos?.photo ? <img alt="Ảnh hồ sơ" width="136" height="136" src={student.profile_photos.photo} /> : " chưa có ảnh"}
+        {profile ? <img alt="Ảnh hồ sơ" width="136" height="136" src={profile} /> : profile===undefined?" đang tải…":" chưa có ảnh"}
       </div>
       <div className="flex-1 text-xs">Khi quét
         <img loading="lazy" width="136" height="136" alt="Ảnh điểm danh" src={`/api/attendance/${id}/photo`} onError={() => setMissing(true)} />
       </div>
-    </div>
+    </div>}
   </details>;
 }

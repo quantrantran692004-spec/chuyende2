@@ -14,6 +14,7 @@ export async function POST(_request: Request, { params }: { params: Promise<{ id
     const { id: sessionId } = await params;
     const { adminDatabase, classSession } = await loadClassSessionOfLecturer(currentUser, sessionId);
 
+    if (classSession.courses.archived) throw new HttpError(409,"Lớp đã lưu trữ.");
     if (classSession.status === "closed") throw new HttpError(409, "Buổi đã đóng, hãy tạo buổi mới");
     const roster = await adminDatabase.from("enrollments").select("student_id",{head:true,count:"exact"}).eq("course_id",classSession.course_id);
     if (roster.error) throw roster.error;
@@ -23,7 +24,8 @@ export async function POST(_request: Request, { params }: { params: Promise<{ id
     // Mở sớm hơn giờ hẹn thì lấy giờ hiện tại làm giờ mở
     if (classSession.status === "draft" || new Date(classSession.opens_at) > now) changes.opens_at = now.toISOString();
     // Giờ đóng đã qua thì cho mở thêm 15 phút
-    if (new Date(classSession.closes_at) <= now) changes.closes_at = new Date(now.getTime() + DEFAULT_OPEN_MINUTES * 60_000).toISOString();
+    if(classSession.status==="draft") changes.closes_at=new Date(+now+Date.parse(classSession.closes_at)-Date.parse(classSession.opens_at)).toISOString();
+    else if (new Date(classSession.closes_at) <= now) changes.closes_at = new Date(now.getTime() + DEFAULT_OPEN_MINUTES * 60_000).toISOString();
     else if (classSession.status === "open") {
       changes.closes_at = new Date(new Date(classSession.closes_at).getTime() + DEFAULT_OPEN_MINUTES * 60_000).toISOString();
     }

@@ -13,10 +13,13 @@ export function SchoolForm({ action, label, children, compact, secondary }: {
 
   async function send(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (pending || (compact && !confirm("Gỡ lịch này khỏi lớp?"))) return;
+    if (pending || (compact && !confirm(label+"? Xác nhận thay đổi dữ liệu."))) return;
+    if (action==="accountEmail" && !confirm("Đã xác minh địa chỉ nhận thư khôi phục và muốn đổi email đăng nhập?"))return;
+    if (action==="archive" && !confirm("Xác nhận thay đổi quyền truy cập của giảng viên?")) return;
     if (action === "reset" && !confirm("Đã xác minh danh tính và muốn thay mật khẩu hiện tại bằng mật khẩu tạm?")) return;
     const form = event.currentTarget;
     const data = Object.fromEntries(new FormData(form));
+    if(action==="manageClass"&&!confirm(label+"?"))return;
     for (const key of ["examAt", "dueAt"]) if (data[key]) data[key] += ":00+07:00";
     setFeedback(undefined);
     setPending(true);
@@ -27,8 +30,10 @@ export function SchoolForm({ action, label, children, compact, secondary }: {
       const { message, courseId } = await response.json();
       setFeedback({ ok: response.ok, message });
       if (response.ok) {
+        if(action==="manageClass"){router.push("/giang-vien/lop");router.refresh();return;}
+        if(action==="removeFromClass"&&data.kind==="assignments"){router.push("/bai-tap?course="+data.courseId);router.refresh();return;}
         if (action === "quick" && courseId) router.push(`/giang-vien/lop/${courseId}/quan-ly`);
-        if (action !== "submit" && action !== "profile") form.reset();
+        if (!data.itemId && action !== "submit" && action !== "profile") form.reset();
         router.refresh();
       }
     } catch { setFeedback({ ok: false, message: "Lỗi kết nối. Hãy tải lại để kiểm tra trước khi thử lại." }); }

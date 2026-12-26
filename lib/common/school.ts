@@ -12,6 +12,21 @@ const name = z.string().trim().min(2).max(120);
 const due = z.string().datetime({ offset: true });
 const temporaryPassword = z.string().min(10).max(72).refine(value => value.trim().length >= 10);
 export const schoolAction = z.discriminatedUnion("action", [
+  z.object({action:z.literal("removeItem"),kind:z.enum(["rooms","subjects","notifications"]),itemId:id}),
+  z.object({action:z.literal("removeFromClass"),kind:z.enum(["class_sessions","assignments","enrollments"]),courseId:id,itemId:id}),
+  z.object({action:z.literal("manageClass"),courseId:id,state:z.enum(["archive","restore","delete"])}),
+  z.object({action:z.literal("subjectEdit"),itemId:id,name,code:name,credits:z.coerce.number().int().min(1).max(10)}),
+  z.object({action:z.literal("noticeEdit"),itemId:id,title:name,body:z.string().trim().min(1).max(5000)}),
+  z.object({action:z.literal("cancelJoin"),courseId:id}),
+  z.object({action:z.literal("accountEmail"),profileId:id,email}),
+  z.object({action:z.literal("join"),code:name,semester:name}),
+  z.object({action:z.literal("decision"),courseId:id,studentId:id,decision:z.enum(["accept","reject"])}),
+  z.object({action:z.literal("staff"),profileId:id,name,phone:z.string().max(20),faculty:z.string().max(120)}),
+  z.object({action:z.literal("archive"),profileId:id,state:z.enum(["yes","no"])}),
+  z.object({action:z.literal("assign"),courseId:id,email,code:name,capacity:z.coerce.number().int().min(1).max(300)}),
+  z.object({action:z.literal("batchClass"),code:name,semester:name,email,name,credits:z.coerce.number().int().min(1).max(10)}),
+  z.object({action:z.literal("roster"),code:name,semester:name,studentCode,email}),
+  z.object({action:z.literal("newStudent"),...studentDetails,name,email,temporaryPassword}),
   z.object({ action: z.literal("quick"), code:name, name, semester:name, roomId:z.union([id,z.literal("")]), credits:z.coerce.number().int().min(1).max(10) }),
   z.object({ action: z.literal("profile"), profileId:id, name, ...studentDetails }),
   z.object({ action: z.literal("reset"), profileId: id, temporaryPassword }),
@@ -20,11 +35,11 @@ export const schoolAction = z.discriminatedUnion("action", [
   z.object({ action: z.literal("enroll"), courseId: id, studentCode, email }),
   z.object({ action: z.literal("subject"), code: name, name, credits: z.coerce.number().int().min(1).max(10) }),
   z.object({ action: z.literal("course"), code: name, semester: name, lecturerId: id, roomId: id, subjectId: id, capacity: z.coerce.number().int().min(1).max(300) }),
-  z.object({ action: z.literal("schedule"), courseId: id, roomId: id, weekday: z.coerce.number().int().min(2).max(8), start: z.coerce.number().int().min(1).max(15), periods: z.coerce.number().int().min(1).max(6) }),
-  z.object({ action: z.literal("exam"), courseId: id, examAt: due, room: name, form: name }),
+  z.object({ action: z.literal("schedule"), itemId:id.optional(), courseId: id, roomId: id, weekday: z.coerce.number().int().min(2).max(8), start: z.coerce.number().int().min(1).max(15), periods: z.coerce.number().int().min(1).max(6) }),
+  z.object({ action: z.literal("exam"), itemId:id.optional(), courseId: id, examAt: due, room: name, form: name }),
   z.object({ action: z.literal("removeSchedule"), courseId: id, itemId: id }),
   z.object({ action: z.literal("removeExam"), courseId: id, itemId: id }),
-  z.object({ action: z.literal("assignment"), courseId: id, title: z.string().trim().min(1).max(160), instructions: z.string().trim().min(1).max(5000), dueAt: due }),
+  z.object({ action: z.literal("assignment"), itemId:id.optional(), courseId: id, title: z.string().trim().min(1).max(160), instructions: z.string().trim().min(1).max(5000), dueAt: due }),
   z.object({ action: z.literal("submit"), assignmentId: id, content: z.string().trim().min(1).max(8000) }),
 ]);
 

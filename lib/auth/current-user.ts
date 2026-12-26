@@ -43,6 +43,7 @@ export const getCurrentUserProfile = cache(async (): Promise<UserProfile | null>
   if (!authData.user) return null;
 
   const { data: profile } = await supabase.from("profiles").select("*").eq("id", authData.user.id).single();
+  if (profile?.archived) return null;
   return (profile as UserProfile) ?? null;
 });
 

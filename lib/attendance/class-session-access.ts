@@ -11,7 +11,7 @@ export async function loadClassSessionOfLecturer(currentUser: UserProfile, sessi
 
   const { data: classSession } = await adminDatabase
     .from("class_sessions")
-    .select("*, courses!inner(id, lecturer_id, code)")
+    .select("*, courses!inner(id, lecturer_id, archived, code)")
     .eq("id", sessionId)
     .maybeSingle();
 

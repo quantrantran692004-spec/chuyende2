@@ -1,3 +1,4 @@
+import {redirect} from "next/navigation";
 import Link from "next/link";
 import { Card, EmptyMessage, StatusBadge } from "@/components/common/PageParts";
 import { SessionRefresh } from "@/components/common/SessionRefresh";
@@ -9,8 +10,9 @@ import { createServerSupabaseClient } from "@/lib/supabase/server-client";
 
 export default async function HomePage() {
   const user = await requireUserForPage();
+  if(user.role==="admin") redirect("/quan-tri");
   const db = await createServerSupabaseClient();
-  const student = user.role === "student";
+  const student = Boolean(user.role === "student");
   const now = new Date();
   const iso = now.toISOString();
   const weekday = getVietnameseWeekday(now);
@@ -37,17 +39,15 @@ export default async function HomePage() {
   return <>
     <SessionRefresh />
     <div className="day-heading">
-      <div><h1>{WEEKDAY_NAMES[weekday]}, {formatDate(now)}</h1><p>{student ? "Lịch học và điểm danh" : user.role === "admin" ? "Hoạt động của các lớp" : "Lịch giảng dạy và điểm danh"}</p></div>
-      <Link className="btn-primary" href={student ? needsDevice ? "/ca-nhan/thiet-bi" : "/diem-danh/quet" : "/giang-vien/buoi/moi"}>
+      <div><h1>{WEEKDAY_NAMES[weekday]}, {formatDate(now)}</h1><p>{student ? "Lịch học và điểm danh" : "Lịch giảng dạy và điểm danh"}</p></div>
+      <Link className="btn-primary" href={student ? needsDevice ? "/ca-nhan/thiet-bi" : "/diem-danh/quet" : "/giang-vien/lop"}>
         <svg width="20" height="20" viewBox="0 0 24 24" stroke="currentColor" fill="none" strokeWidth="2" aria-hidden="true">
           <path d="M3 8V3h5M16 3h5v5M3 16v5h5M21 16v5h-5M8 8h3v3H8zM14 8h2v2h-2zM8 14h2v2H8zM13 14h3v3"/>
         </svg>
-        {student ? needsDevice ? "Gắn thiết bị" : "Quét mã QR" : "Tạo buổi điểm danh"}
+        {student ? needsDevice ? "Gắn thiết bị" : "Quét mã QR" : "Chọn lớp điểm danh"}
       </Link>
     </div>
-    {user.role==="admin" && !courses.length && <p className="mb-5">
-      Chưa có lớp. <Link href="/quan-tri/lop" className="text-link">Tạo giảng viên và lớp học</Link> hoặc <Link href="/quan-tri/du-lieu-mau" className="text-link">xem dữ liệu mẫu</Link>.
-    </p>}
+    {student && !courses.length && <Link className="btn-outline mb-5" href="/diem-danh">Chưa có lớp? Gửi yêu cầu vào lớp</Link>}
     <div className="dashboard">
       <div className="space-y-5 min-w-0">
         <Card title="Điểm danh trực tiếp" className="live-roll" headerRight={<Link className="text-link" href={student ? "/diem-danh/lich-su" : "/giang-vien/lop"}>{student ? "Chuyên cần" : "Tất cả lớp"}</Link>}>

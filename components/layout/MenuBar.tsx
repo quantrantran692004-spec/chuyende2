@@ -10,9 +10,9 @@ const student: Entry[] = [
   ["Điểm danh", "/diem-danh"], ["Chuyên cần", "/diem-danh/lich-su"],
   ["Thiết bị", "/ca-nhan/thiet-bi"], ["Kết quả", "/ca-nhan/ket-qua"],
 ];
-const staff: Entry[] = [["Lớp học", "/giang-vien/lop"], ["Tạo buổi QR", "/giang-vien/buoi/moi"]];
+const staff: Entry[] = [["Lớp học", "/giang-vien/lop"]];
 const admin: Entry[] = [
-  ["Quản trị", "/quan-tri"], ["Phòng học", "/quan-tri/phong"], ["Thiết bị", "/quan-tri/thiet-bi"],
+  ["Quản trị", "/quan-tri"], ...staff, ["Tài khoản","/quan-tri/tai-khoan"], ["Nhập Excel","/quan-tri/nhap"], ["Lịch học","/thoi-khoa-bieu"], ["Bài tập","/bai-tap"],
 ];
 const study: Entry[] = [
   ["Thời khóa biểu", "/thoi-khoa-bieu"], ["Lịch thi", "/ca-nhan/lich-thi"], ["Bài tập", "/bai-tap"], ["Trợ lý", "/tro-ly-ai"],
@@ -21,9 +21,9 @@ const study: Entry[] = [
 export function MenuBar({ role }: { role: UserRole }) {
   const path = usePathname();
   const [open, setOpen] = useState(false);
-  const menu: Entry[] = [
-    ["Hôm nay", "/trang-chu"], ...(role === "student" ? student.slice(0,2) : staff),
-    ...study, ...(role === "admin" ? admin : role === "student" ? student.slice(2) : []),
+  const menu: Entry[] = role==="admin" ? admin : [
+    ...(role === "student" ? [["Hôm nay", "/trang-chu"] as Entry,...student.slice(0,2)] : [...staff,["Hôm nay","/trang-chu"] as Entry]),
+    ...study, ...(role === "student" ? student.slice(2) : []),
   ];
   const active = menu.filter(([, href]) => path === href || path.startsWith(href + "/")).at(-1)?.[1]
     ?? (path.startsWith("/giang-vien/") ? "/giang-vien/lop" : "");

@@ -35,6 +35,7 @@ export const createClassSessionSchema = z.object({
   title: z.string().trim().min(1).max(200),
   opensAt: z.string().datetime({ offset: true }),
   closesAt: z.string().datetime({ offset: true }),
+  durationMinutes: z.number().int().min(1).max(240).optional(),
   rotateSeconds: z.number().int().min(5).max(60).default(10),
   checkGps: z.boolean().default(true),
   checkNetwork: z.boolean().default(true),

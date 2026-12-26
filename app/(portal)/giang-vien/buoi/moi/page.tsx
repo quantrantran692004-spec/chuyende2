@@ -14,8 +14,9 @@ export default async function NewSessionPage({ searchParams }: { searchParams: P
   const { course: preselectedCourseId } = await searchParams;
   const supabase = await createServerSupabaseClient();
 
-  let courseQuery = supabase.from("courses").select("id, code, room_id, subjects(name), enrollments(count)").order("code");
+  let courseQuery = supabase.from("courses").select("id, code, room_id, subjects(name), enrollments(count)").eq("archived",false).order("code");
   if (currentUser.role === "lecturer") courseQuery = courseQuery.eq("lecturer_id", currentUser.id);
+  if(preselectedCourseId) courseQuery=courseQuery.eq("id",preselectedCourseId);
   const [{ data: courses }, { data: rooms }] = await Promise.all([courseQuery, supabase.from("rooms").select("id, name, allowed_ip_cidrs").order("name")]);
 
   const courseOptions = (courses ?? []).map((course: any) => ({
@@ -28,7 +29,7 @@ export default async function NewSessionPage({ searchParams }: { searchParams: P
     <>
       <PageTitle title="Tạo buổi điểm danh" breadcrumb="Giảng dạy" actions={<Link className="btn-outline" href={currentUser.role === "admin" ? "/quan-tri/lop" : "/giang-vien/lop/moi"}>Tạo lớp mới</Link>} />
       <Card className="max-w-2xl">
-        <p className="mb-5 text-sm text-slate-600">Chọn lớp đã có sinh viên, kiểm tra phòng và giờ đóng, sau đó chọn Tạo và mở mã QR. Nếu chưa có lớp, dùng Tạo lớp mới rồi thêm sinh viên.</p>
+        <p className="mb-5 text-sm text-slate-600">Chọn lớp đã có sinh viên, kiểm tra phòng và số phút, sau đó chọn Tạo và mở mã QR. Nếu chưa có lớp, dùng Tạo lớp mới rồi thêm sinh viên.</p>
         <NewSessionForm courseOptions={courseOptions} rooms={(rooms ?? []).map((room) => ({ id: room.id, name: room.name, hasNetwork: !!room.allowed_ip_cidrs?.length }))} preselectedCourseId={preselectedCourseId} />
       </Card>
     </>

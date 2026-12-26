@@ -1,3 +1,5 @@
+import {createAdminSupabaseClient} from "@/lib/supabase/admin-client";
+import {SchoolForm} from "@/components/common/SchoolForm";
 import { SessionRefresh } from "@/components/common/SessionRefresh";
 /**
  * File: app/(portal)/diem-danh/page.tsx
@@ -15,7 +17,7 @@ export default async function AttendanceHomePage() {
   const currentUser = await requireUserForPage(["student"]);
   const supabase = await createServerSupabaseClient();
 
-  const [{ data: openSessions }, { data: myDevice }, { data: myAttendance }] = await Promise.all([
+  const [{ data: openSessions }, { data: myDevice }, { data: myAttendance },memberships,waiting] = await Promise.all([
     // RLS chỉ trả về buổi của các lớp mình học
     supabase
       .from("class_sessions")
@@ -25,7 +27,9 @@ export default async function AttendanceHomePage() {
       .gt("closes_at", new Date().toISOString())
       .order("opens_at"),
     supabase.from("devices").select("id").eq("user_id", currentUser.id).is("revoked_at", null).maybeSingle(),
-    supabase.from("attendance").select("session_id, status"),
+    supabase.from("attendance").select("session_id, status,class_sessions!inner(status)").eq("class_sessions.status","open"),
+    supabase.from("enrollments").select("courses!inner(code,semester,subjects(name),archived)").eq("student_id",currentUser.id).eq("courses.archived",false),
+    createAdminSupabaseClient().from("join_requests").select("course_id,courses(code,semester)").eq("student_id",currentUser.id),
   ]);
   const myStatusBySession = new Map((myAttendance ?? []).map((record) => [record.session_id, record.status]));
 
@@ -42,6 +46,18 @@ export default async function AttendanceHomePage() {
         }
       />
 
+      {waiting.data?.map((r:any)=><div key={r.course_id} className="card mb-4 p-4 flex flex-wrap items-center justify-between gap-2">
+        <p>Chờ duyệt · {r.courses.code} · {r.courses.semester}</p>
+        <SchoolForm action="cancelJoin" label="Rút yêu cầu" compact><input type="hidden" name="courseId" value={r.course_id}/></SchoolForm>
+      </div>)}
+      <details className="card mb-5 p-5" open={!memberships.data?.length&&!waiting.data?.length}>
+        <summary className="cursor-pointer font-semibold text-ictu">Chưa có tên trong lớp? Xin vào lớp</summary>
+        <p className="my-3 text-sm">Dùng mã lớp và học kỳ do giảng viên cung cấp. Sau khi được duyệt, tải lại trang để quét. Nếu buổi đã hết giờ, báo giảng viên xác minh.</p>
+        <SchoolForm action="join" label="Gửi yêu cầu">
+         <label>Mã lớp học phần<input required name="code" className="input"/></label>
+         <label>Học kỳ<input required name="semester" placeholder="2026-2027.1" className="input"/></label>
+        </SchoolForm>
+      </details>
       {!myDevice ? (
         <div className="mb-4 rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-800">
           Bạn chưa gắn thiết bị điểm danh.{" "}
@@ -81,6 +97,9 @@ export default async function AttendanceHomePage() {
         ) : (
           <EmptyMessage>Không có buổi nào đang mở. Khi giảng viên chiếu mã, buổi học sẽ hiện ở đây.</EmptyMessage>
         )}
+      </Card>
+      <Card className="mt-5" title="Lớp của tôi" headerRight={<Link className="text-link" href="/diem-danh/lich-su">Xem chuyên cần</Link>}>
+        {memberships.error||waiting.error?<p>Không tải được thông tin lớp. Hãy thử lại.</p>:memberships.data.length?memberships.data.map((m:any)=><div key={m.courses.code+m.courses.semester} className="list-row"><div>{m.courses.subjects.name}<small>{m.courses.code} · {m.courses.semester}</small></div><span className="text-emerald-700 text-sm">Đã vào lớp</span></div>):<p>Chưa có lớp. Xin mã lớp và học kỳ từ giảng viên để gửi yêu cầu.</p>}
       </Card>
       <p className="mt-4 text-xs text-slate-500">Mã QR trên màn chiếu đổi mỗi vài giây. Hãy quét trực tiếp tại lớp trước giờ đóng buổi.</p>
     </>

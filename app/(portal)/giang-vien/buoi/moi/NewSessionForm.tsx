@@ -23,7 +23,8 @@ export function NewSessionForm({ courseOptions, rooms, preselectedCourseId }: Ne
   const [roomId, setRoomId] = useState(courseOptions.find((course) => course.id === firstCourseId)?.defaultRoomId ?? "");
   const [title, setTitle] = useState("");
   const [opensAt, setOpensAt] = useState("");
-  const [closesAt, setClosesAt] = useState("");
+
+  const [duration,setDuration]=useState(DEFAULT_OPEN_MINUTES);
   const [rotateSeconds, setRotateSeconds] = useState(10);
   const [checkGps, setCheckGps] = useState(Boolean(roomId));
   const [checkNetwork, setCheckNetwork] = useState(Boolean(rooms.find(r => r.id === roomId)?.hasNetwork));
@@ -34,7 +35,7 @@ export function NewSessionForm({ courseOptions, rooms, preselectedCourseId }: Ne
     const now = new Date();
     setTitle(`Buổi học ngày ${now.toLocaleDateString("vi-VN", {timeZone:"Asia/Ho_Chi_Minh"})}`);
     setOpensAt(vietnamInput(now));
-    setClosesAt(vietnamInput(new Date(now.getTime() + DEFAULT_OPEN_MINUTES * 60_000)));
+
   }, []);
 
   /** Đổi lớp thì tự chọn phòng mặc định của lớp đó. */
@@ -55,7 +56,7 @@ export function NewSessionForm({ courseOptions, rooms, preselectedCourseId }: Ne
       const submitter = (event.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null;
       const openImmediately = submitter?.value !== "draft";
       const openingDate = openImmediately ? new Date() : new Date(opensAt + ":00+07:00");
-      const closingDate = new Date(closesAt + ":00+07:00");
+      const closingDate = new Date(+openingDate + duration*60000);
       if (!Number.isFinite(openingDate.getTime()) || !Number.isFinite(closingDate.getTime()) || closingDate <= openingDate) {
         setErrorMessage("Giờ đóng phải sau giờ mở.");
         return;
@@ -73,6 +74,7 @@ export function NewSessionForm({ courseOptions, rooms, preselectedCourseId }: Ne
           title: title.trim(),
           opensAt: openingDate.toISOString(),
           closesAt: closingDate.toISOString(),
+          durationMinutes:duration,
           rotateSeconds,
           checkGps,
           checkNetwork,
@@ -85,7 +87,7 @@ export function NewSessionForm({ courseOptions, rooms, preselectedCourseId }: Ne
         return;
       }
       router.push(`/giang-vien/buoi/${responseBody.id}`);
-      router.refresh();
+
     } catch {
       setErrorMessage("Không kết nối được máy chủ. Vui lòng kiểm tra mạng và thử lại.");
     } finally {
@@ -97,7 +99,7 @@ export function NewSessionForm({ courseOptions, rooms, preselectedCourseId }: Ne
     <form onSubmit={handleSubmit} className="grid gap-4 sm:grid-cols-2">
       <div className="sm:col-span-2">
         <label className="label" htmlFor="session-course">Lớp học phần</label>
-        <select id="session-course" className="input" value={courseId} onChange={(event) => handleCourseChange(event.target.value)} required>
+        <select disabled={!!preselectedCourseId} id="session-course" className="input" value={courseId} onChange={(event) => handleCourseChange(event.target.value)} required>
           {!courseOptions.length ? <option value="">Chưa có lớp được phân công</option> : null}
           {courseOptions.map((course) => (
             <option key={course.id} value={course.id}>
@@ -127,18 +129,19 @@ export function NewSessionForm({ courseOptions, rooms, preselectedCourseId }: Ne
       </div>
 
       <div>
-        <label className="label" htmlFor="session-rotation">Đổi mã sau (giây)</label>
+        <label className="label" htmlFor="session-rotation">Chu kỳ đổi hình QR (giây)</label>
         <input id="session-rotation" type="number" min={5} max={60} required className="input" value={rotateSeconds} onChange={(event) => setRotateSeconds(Number(event.target.value))} />
       </div>
 
       <div>
-        <label className="label" htmlFor="session-opens">Giờ dự kiến (Việt Nam)</label>
+        <label className="label" htmlFor="session-opens">Giờ dự kiến nếu lưu nháp</label>
         <input id="session-opens" type="datetime-local" className="input" value={opensAt} onChange={(event) => setOpensAt(event.target.value)} required />
       </div>
 
       <div>
-        <label className="label" htmlFor="session-closes">Giờ kết thúc (Việt Nam)</label>
-        <input id="session-closes" type="datetime-local" className="input" value={closesAt} onChange={(event) => setClosesAt(event.target.value)} required />
+        <label className="label" htmlFor="session-minutes">Thời gian điểm danh (phút)</label>
+        <input className="input" type="number" id="session-minutes" required min={1} max={240} value={duration||""} onChange={e=>setDuration(Number(e.target.value))}/>
+        <small>Mở ngay sẽ tính từ lúc bấm nút. Mã tự đổi trong suốt thời gian này.</small>
       </div>
 
       <label className="flex items-center gap-2 text-sm">

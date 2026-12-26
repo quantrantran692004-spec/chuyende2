@@ -12,9 +12,9 @@ import { createBrowserSupabaseClient } from "@/lib/supabase/browser-client";
 
 type RoomFormValues = { name: string; latitude: string; longitude: string; radiusMeters: string; ipRanges: string };
 
-export function RoomForm() {
+export function RoomForm({room}:{room?:{id:string;name:string;lat:number;lng:number;radius_m:number;allowed_ip_cidrs:string[]}}) {
   const router = useRouter();
-  const [formValues, setFormValues] = useState<RoomFormValues>({ name: "", latitude: "", longitude: "", radiusMeters: "50", ipRanges: "" });
+  const [formValues, setFormValues] = useState<RoomFormValues>(room?{name:room.name,latitude:String(room.lat),longitude:String(room.lng),radiusMeters:String(room.radius_m),ipRanges:room.allowed_ip_cidrs.join(", ")}:{ name: "", latitude: "", longitude: "", radiusMeters: "50", ipRanges: "" });
   const [resultMessage, setResultMessage] = useState<string | null>(null);
 
   /** Tạo hàm xử lý gõ phím cho từng ô nhập. */
@@ -50,8 +50,9 @@ export function RoomForm() {
       const address = range.split("/")[0];
       return !/^\d{1,3}(\.\d{1,3}){3}$/.test(address) || address.split(".").some(n => +n > 255) || !isIpInRange(address,range);
     })) return setResultMessage("Hãy nhập IPv4 hoặc CIDR từ /1 đến /32.");
-    const { error } = await createBrowserSupabaseClient().from("rooms").upsert(roomRow, { onConflict: "name" });
-    setResultMessage(error ? "Lỗi: " + error.message : "Đã lưu phòng " + roomRow.name);
+    const db=createBrowserSupabaseClient();
+    const { error } = await (room?db.from("rooms").update(roomRow).eq("id",room.id):db.from("rooms").insert(roomRow));
+    setResultMessage(error ? "Không lưu được. Kiểm tra tên phòng có trùng không." : "Đã lưu phòng " + roomRow.name);
     if (!error) router.refresh();
   }
 

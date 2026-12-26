@@ -17,7 +17,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
     const { id: courseId } = await params;
     const adminDatabase = createAdminSupabaseClient();
 
-    const { data: course } = await adminDatabase.from("courses").select("id, code, lecturer_id, subjects(name)").eq("id", courseId).maybeSingle();
+    const { data: course } = await adminDatabase.from("courses").select("id, code, semester, lecturer_id, subjects(name)").eq("id", courseId).maybeSingle();
     if (!course) throw new HttpError(404, "Không tìm thấy lớp");
     if (currentUser.role !== "admin" && course.lecturer_id !== currentUser.id) throw new HttpError(403, "Đây không phải lớp của bạn");
 
@@ -47,7 +47,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
     // ----- Tạo file Excel -----
     const workbook = new ExcelJS.Workbook();
     const worksheet = workbook.addWorksheet("Chuyen can");
-    worksheet.addRow([`Bảng chuyên cần lớp ${course.code} - ${(course as any).subjects?.name ?? ""}`]);
+    worksheet.addRow([`Bảng chuyên cần lớp ${course.code} · ${course.semester} - ${(course as any).subjects?.name ?? ""}`]);
     worksheet.addRow(["Chỉ gồm các buổi đã đóng. Ký hiệu: x có mặt, ? nghi vấn, v vắng, p có phép"]);
     worksheet.addRow([
       "STT",
@@ -72,12 +72,13 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
     // Độ rộng cột: cột họ tên rộng hơn
     worksheet.columns.forEach((column, columnIndex) => (column.width = columnIndex === 2 ? 28 : columnIndex < 2 ? 12 : 10));
 
+    worksheet.views=[{state:"frozen",xSplit:3,ySplit:3}];
     const fileBuffer = await workbook.xlsx.writeBuffer();
     const safeFileName = course.code.replace(/[^A-Za-z0-9._-]/g, "_"); // chỉ giữ ký tự an toàn cho tên file
     return new Response(fileBuffer as ArrayBuffer, {
       headers: {
         "content-type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        "content-disposition": `attachment; filename="chuyen-can-${safeFileName}.xlsx"`,
+        "content-disposition": `attachment; filename="chuyen-can-${safeFileName}-${course.semester.replace(/[^A-Za-z0-9._-]/g,"_")}.xlsx"`,
       },
     });
   } catch (error) {

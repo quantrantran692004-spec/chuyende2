@@ -1,3 +1,5 @@
+import {Remove} from "@/components/common/Remove";
+import {vietnamInput} from "@/lib/common/school";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Card, EmptyMessage, PageTitle } from "@/components/common/PageParts";
@@ -28,6 +30,15 @@ export default async function TaskDetail({params}:{params:Promise<{id:string}>})
       <Card title={task.courses.subjects?.name}>
         <p className="text-sm font-medium text-ictu-dark">{closed ? "Đã hết hạn" : "Hạn nộp"} {formatDateTime(task.due_at)}</p>
         <p className="mt-4 whitespace-pre-wrap">{task.instructions}</p>
+        {!student&&<details className="border-t mt-5 py-3"><summary className="cursor-pointer text-link">Chỉnh sửa bài tập và hạn nộp</summary>
+          <SchoolForm action="assignment" label="Lưu bài tập">
+          <input type="hidden" name="courseId" value={task.course_id}/><input type="hidden" name="itemId" value={id}/>
+          <label className="col-span-full">Tiêu đề<input required className="input" name="title" defaultValue={task.title}/></label>
+          <label className="col-span-full">Nội dung<textarea className="input" rows={5} required name="instructions" defaultValue={task.instructions}/></label>
+          <label className="col-span-full">Hạn nộp<input className="input" type="datetime-local" required name="dueAt" defaultValue={vietnamInput(new Date(task.due_at))}/></label>
+          </SchoolForm>
+          {!answers.data.length&&<Remove courseId={task.course_id} kind="assignments" itemId={task.id} label="Xóa bài tập chưa có bài nộp"/>}
+        </details>}
       </Card>
       {student ? <Card title="Bài làm của bạn">
         <p className="text-sm mb-3">{mine ? "Đã nộp lúc " + formatDateTime(mine.submitted_at) : "Bạn chưa nộp bài."}</p>

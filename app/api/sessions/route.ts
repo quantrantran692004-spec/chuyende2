@@ -15,15 +15,15 @@ export async function POST(request: Request) {
     const formData = createClassSessionSchema.parse(await request.json());
     const adminDatabase = createAdminSupabaseClient();
 
-    const { data: course, error: courseError } = await adminDatabase.from("courses").select("id, lecturer_id, room_id, enrollments(count)").eq("id", formData.courseId).maybeSingle();
+    const { data: course, error: courseError } = await adminDatabase.from("courses").select("id, lecturer_id, archived, room_id, enrollments(count)").eq("id", formData.courseId).maybeSingle();
     if (courseError) throw courseError;
-    if (!course) throw new HttpError(404, "Không tìm thấy lớp");
+    if (!course || course.archived) throw new HttpError(404, "Không tìm thấy lớp");
     if (currentUser.role !== "admin" && course.lecturer_id !== currentUser.id) throw new HttpError(403, "Đây không phải lớp của bạn");
     if (formData.openImmediately && !course.enrollments?.[0]?.count) {
       throw new HttpError(409, "Lớp chưa có sinh viên. Vào Lớp học, chọn Sinh viên và lịch học để thêm người trước khi mở mã.");
     }
     const opensAt = formData.openImmediately ? new Date() : new Date(formData.opensAt);
-    const closesAt = new Date(formData.closesAt);
+    const closesAt = formData.durationMinutes ? new Date(+opensAt + formData.durationMinutes * 60000) : new Date(formData.closesAt);
     if (closesAt <= opensAt) throw new HttpError(400, "Giờ đóng phải sau giờ mở");
     if ((formData.checkGps || formData.checkNetwork) && !formData.roomId) {
       throw new HttpError(400, "Chọn phòng học để kiểm tra GPS hoặc mạng");

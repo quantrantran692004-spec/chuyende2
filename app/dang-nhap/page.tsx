@@ -38,11 +38,12 @@ function LoginForm() {
         const response = await fetch("/api/admin/login", {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({password,pin})});
         if (!response.ok) return setErrorMessage("Không thể đăng nhập. Kiểm tra tài khoản, mật khẩu và mã.");
       } else {
-        const { error } = await createBrowserSupabaseClient().auth.signInWithPassword({ email: email.trim(), password });
+        const client=createBrowserSupabaseClient();
+        const { error } = await client.auth.signInWithPassword({ email: email.trim(), password });
         if (error) return setErrorMessage("Không thể đăng nhập. Kiểm tra email và mật khẩu của bạn.");
       }
-      router.replace(getSafeReturnPath(searchParams.get("next")));
-      router.refresh();
+      const next=searchParams.get("next");
+      router.replace(getSafeReturnPath(pinStep && (!next || next==="/trang-chu" || next==="/") ? "/quan-tri" : next));
     } catch {
       setErrorMessage("Không thể kết nối đến máy chủ. Vui lòng thử lại.");
     } finally { setIsSubmitting(false); }
@@ -78,7 +79,7 @@ function LoginForm() {
         </button></div>
       </div>
       </>}
-      {pinStep && <><label className="label" htmlFor="admin-pin">Mã 4 số</label><input id="admin-pin" className="input" inputMode="numeric" pattern="[0-9]{4}" maxLength={4} value={pin} onChange={e => setPin(e.target.value)} autoFocus required /><button type="button" className="text-link" onClick={() => {setPinStep(false);setPin("");setErrorMessage(null);}}>Quay lại</button></>}
+      {pinStep && <><label className="label" htmlFor="admin-pin">Mã 4 số</label><input type="password" id="admin-pin" className="input" inputMode="numeric" pattern="[0-9]{4}" maxLength={4} value={pin} onChange={e => setPin(e.target.value)} autoFocus required /><button type="button" className="text-link" onClick={() => {setPinStep(false);setPin("");setErrorMessage(null);}}>Quay lại</button></>}
       {errorMessage ? <p role="alert" className="text-sm text-ictu-red">{errorMessage}</p> : null}
       <button type="submit" className="btn-primary w-full" disabled={isSubmitting}>
         {isSubmitting ? "Đang đăng nhập…" : email.trim().toLowerCase() === "admin" && !pinStep ? "Tiếp tục" : "Đăng nhập"}

@@ -65,23 +65,15 @@ export async function POST(request: Request) {
     if (classSession.status !== "open" || !isInAttendanceTime) return rejectScan("Buổi học không trong giờ điểm danh");
 
     // ----- Bước 4: có tên trong lớp -----
-    const { data: enrollment, error: enrollmentError } = await adminDatabase
-      .from("enrollments")
-      .select("student_id")
-      .eq("course_id", classSession.course_id)
-      .eq("student_id", currentUser.id)
-      .maybeSingle();
-    if (enrollmentError) throw enrollmentError;
-    if (!enrollment) return rejectScan("Bạn không có tên trong lớp này");
-
-    // ----- Bước 5: đã điểm danh rồi thì báo lại kết quả cũ, không tạo bản ghi mới -----
-    const { data: existingAttendance, error: existingAttendanceError } = await adminDatabase
-      .from("attendance")
-      .select("status, scanned_at")
-      .eq("session_id", classSession.id)
-      .eq("student_id", currentUser.id)
-      .maybeSingle();
-    if (existingAttendanceError) throw existingAttendanceError;
+    const [member, existing, registered, room] = await Promise.all([
+      adminDatabase.from("enrollments").select("student_id").eq("course_id",classSession.course_id).eq("student_id",currentUser.id).maybeSingle(),
+      adminDatabase.from("attendance").select("status, scanned_at").eq("session_id",classSession.id).eq("student_id",currentUser.id).maybeSingle(),
+      adminDatabase.from("devices").select("id,device_hash").eq("user_id",currentUser.id).is("revoked_at",null).maybeSingle(),
+      classSession.room_id ? adminDatabase.from("rooms").select("lat,lng,radius_m,allowed_ip_cidrs").eq("id",classSession.room_id).maybeSingle():{data:null,error:null},
+    ]);
+    for(const item of [member,existing,registered,room]) if(item.error) throw item.error;
+    if(!member.data) return rejectScan("Bạn chưa có tên. Mở Điểm danh → Xin vào lớp và báo giảng viên duyệt.");
+    const existingAttendance=existing.data;
     if (existingAttendance) {
       const { error } = await adminDatabase.from("scan_logs").update({ session_id: sessionId, reason: "Lượt quét trùng" }).eq("id", logId);
       if (error) throw error;
@@ -89,21 +81,12 @@ export async function POST(request: Request) {
     }
 
     // ----- Bước 6: thiết bị -----
-    const { data: registeredDevice, error: registeredDeviceError } = await adminDatabase
-      .from("devices")
-      .select("id, device_hash")
-      .eq("user_id", currentUser.id)
-      .is("revoked_at", null)
-      .maybeSingle();
-    if (registeredDeviceError) throw registeredDeviceError;
+    const registeredDevice=registered.data;
     if (!registeredDevice) return rejectScan("Bạn chưa gắn thiết bị. Vào Thiết bị để gắn máy này.");
     if (registeredDevice.device_hash !== scanData.deviceFingerprint) return rejectScan("Bạn đang dùng máy khác với máy đã gắn tài khoản");
 
     // ----- Bước 7: vị trí và mạng -----
-    const { data: classroom, error: classroomError } = classSession.room_id
-      ? await adminDatabase.from("rooms").select("lat, lng, radius_m, allowed_ip_cidrs").eq("id", classSession.room_id).maybeSingle()
-      : { data: null, error: null };
-    if (classroomError) throw classroomError;
+    const classroom=room.data;
 
     const locationResult = checkLocationAndNetwork(classroom, {
       latitude: scanData.latitude,

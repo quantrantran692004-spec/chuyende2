@@ -1,9 +1,21 @@
 "use client";
 
+import {createBrowserSupabaseClient} from "@/lib/supabase/browser-client";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 export function ProfilePhoto({id,photo,editable=false}:{id:string;photo?:string|null;editable?:boolean}) {
+  const ref=useRef<HTMLDivElement>(null);
+  const [loaded,setLoaded]=useState<string>();
+  useEffect(()=>{
+    if(photo!==undefined)return;
+    const details=ref.current?.closest("details");
+    if(!details)return;
+    const read=()=>{if(details.open)createBrowserSupabaseClient().from("profile_photos").select("photo").eq("user_id",id).maybeSingle().then(({data})=>setLoaded(data?.photo))};
+    details.addEventListener("toggle",read);
+    read();
+    return ()=>details.removeEventListener("toggle",read);
+  },[photo,id]);
   const [message,setMessage] = useState("");
   const [busy,setBusy] = useState(false);
   const router = useRouter();
@@ -23,12 +35,12 @@ export function ProfilePhoto({id,photo,editable=false}:{id:string;photo?:string|
         body:JSON.stringify({id,photo:canvas.toDataURL("image/jpeg",0.84)}),
       });
       setMessage(response.ok ? "Đã cập nhật ảnh." : (await response.json()).message);
-      if (response.ok) router.refresh();
+      if (response.ok) {setLoaded(canvas.toDataURL("image/jpeg",0.84));router.refresh();}
     } catch { setMessage("Không đọc hoặc lưu được ảnh. Hãy thử ảnh khác."); }
     finally { setBusy(false); }
   }
-  return <div className={editable ? "flex flex-wrap items-center gap-4 mb-5" : ""}>
-    {photo ? <img src={photo} loading="lazy" alt="Ảnh hồ sơ" width={editable?88:44} height={editable?88:44} className="rounded-lg object-cover" /> :
+  return <div ref={ref} className={editable ? "flex flex-wrap items-center gap-4 mb-5" : ""}>
+    {loaded||photo ? <img src={loaded||photo||undefined} loading="lazy" alt="Ảnh hồ sơ" width={editable?88:44} height={editable?88:44} className="rounded-lg object-cover" /> :
       <span className="text-xs text-slate-500">Chưa có ảnh</span>}
     {editable && <div className="min-w-0">
       <label className="label">Cập nhật ảnh chân dung

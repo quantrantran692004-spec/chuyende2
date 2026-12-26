@@ -23,7 +23,7 @@ export default async function ClassSessionPage({ params }: { params: Promise<{ i
   const canView = classSession && (currentUser.role === "admin" || (classSession as any).courses?.lecturer_id === currentUser.id);
   if (!canView) notFound();
 
-  const { data: enrollments } = await supabase.from("enrollments").select("profiles(id, full_name, student_code, profile_photos(photo))").eq("course_id", classSession.course_id).lte("created_at", classSession.closes_at);
+  const { data: enrollments } = await supabase.from("enrollments").select("profiles(id, full_name, student_code)").eq("course_id", classSession.course_id).lte("created_at", classSession.closes_at);
   const students = (enrollments ?? []).map((enrollment: any) => enrollment.profiles).filter(Boolean);
 
   return (

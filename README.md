@@ -2,6 +2,15 @@
 
 Đồ án sinh viên phục vụ giảng viên, sinh viên và quản trị viên. Bản triển khai ở [diem-danh-qr-three.vercel.app](https://diem-danh-qr-three.vercel.app/dang-nhap). Đây là bản demo độc lập với hệ thống chính thức của trường.
 
+## Quản lý học kỳ
+
+- Vào **Quản trị → Nhập Excel**. Chọn từng loại danh sách, tải mẫu và giữ nguyên tiêu đề. Có thể dán trực tiếp vùng dữ liệu Excel không gồm tiêu đề. Thứ tự nhập là giảng viên, lớp, sinh viên, xếp lớp. Dùng email giảng viên để phân công. Mỗi lớp tạo nhanh có tối đa 300 chỗ.
+- Tệp .xlsx tối đa 20 MB. Xếp lớp tối đa 500 dòng mỗi lô, tạo tài khoản 20 dòng mỗi lô. Chọn lại đúng dữ liệu trong cùng trình duyệt để tiếp tục từ lô đã lưu. Quá trình dừng khi đóng tab. Nếu tạo mật khẩu tự động, dùng tệp vừa tải về để tiếp tục. Kiểm tra báo cáo và sửa các dòng lỗi. Lô đã thành công được lưu ngay. Nếu muốn nhập lại, chỉ chọn các dòng cần sửa. Không đưa danh sách mật khẩu vào Git.
+- Mở **Lớp học**, chọn lớp để sửa sức chứa, đổi giảng viên hoặc duyệt yêu cầu. Sinh viên có tài khoản nhưng chưa được xếp lớp dùng **Điểm danh → Xin vào lớp** với mã lớp và học kỳ. Giảng viên xác nhận trước khi quét.
+- Thời lượng điểm danh 1–240 phút. Chu kỳ đổi QR độc lập với thời lượng. Khi quét lỗi, xác minh tại lớp và chọn **Ghi có mặt** trong khi buổi đang mở. Sau khi chốt, chọn **Sửa**. Sổ cả kỳ và Excel cả kỳ chỉ tính buổi đã chốt.
+- Xóa giảng viên và sinh viên là xóa mềm. Lớp có lịch sử có thể lưu trữ. Chỉ xóa lớp trống, buổi nháp, bài tập chưa có bài nộp và gỡ sinh viên khi chưa có dữ liệu liên quan hoặc buổi đang mở. Phân công lại các lớp trước khi xóa. Trong Tài khoản có thể khôi phục giảng viên.
+- Cơ sở dữ liệu đã có bản cũ cần áp dụng các migration còn thiếu theo thứ tự thời gian, gồm `20261226063202_classroom_workflow.sql` và `20261226063747_bulk_roster_and_history.sql`.
+
 ## Mở buổi điểm danh đầu tiên
 
 1. Quản trị viên mở **Quản trị → Cấp tài khoản và tạo lớp**, nhập email giảng viên và đặt mật khẩu tạm. Có thể thêm học phần, phòng, lớp và phân công giảng viên ở đây.
@@ -36,7 +45,7 @@
 Ứng dụng dùng Next.js App Router, React, TypeScript, Supabase Auth, PostgreSQL với RLS, Realtime, html5-qrcode, Sharp và ExcelJS. Dùng Node.js 22 hoặc 24 bản cập nhật và npm.
 
 1. Cài các gói theo tệp khóa bằng `npm ci`. Sao chép `.env.example` thành `.env.local`. Đặt `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`. Có thể dùng tên khóa publishable và secret như trong `lib/supabase/environment.ts`. Khóa dịch vụ và `ENCRYPTION_KEY` chỉ dùng trên máy chủ.
-2. Với cơ sở dữ liệu mới, chạy các tệp trong `supabase/migrations` theo thứ tự tên. Dự án cũ đã có bảng gốc chỉ cần bản nâng cấp `20261226014500_ictu_attendance_portal.sql` nếu chưa áp dụng. Không chạy lại migration đã áp dụng. Dự án Supabase của bản triển khai trên đã được nâng cấp.
+2. Với cơ sở dữ liệu mới, chạy các tệp trong `supabase/migrations` theo thứ tự tên. Dự án cũ đã có bảng gốc áp dụng lần lượt bản nâng cấp `20261226014500_ictu_attendance_portal.sql` và các migration mới hơn nếu chưa áp dụng. Không chạy lại migration đã áp dụng. Dự án Supabase của bản triển khai trên đã được nâng cấp.
 3. Khi khởi tạo môi trường riêng, chủ hệ thống tạo tài khoản quản trị đầu tiên trong Supabase Auth, liên kết `public.profiles.id` với UUID của tài khoản, điền họ tên, email và vai trò `admin`. Không đặt mật khẩu hoặc khóa thật trong mã nguồn. Dữ liệu mẫu chỉ dùng cho môi trường thử nghiệm.
 4. Chạy `npm run dev` và mở localhost. Trên điện thoại sử dụng HTTPS với chứng chỉ được thiết bị tin cậy. Trong Vercel chọn Next.js và đặt các biến môi trường tương ứng.
 5. Kiểm tra Site URL, cho phép đường dẫn `/auth/khoi-phuc` trên tên miền triển khai và kiểm tra SMTP trước khi gửi email khôi phục cho sinh viên. Xem [hướng dẫn khôi phục mật khẩu](https://supabase.com/docs/guides/auth/passwords) và [cấu hình thư đi](https://supabase.com/docs/guides/auth/auth-smtp).

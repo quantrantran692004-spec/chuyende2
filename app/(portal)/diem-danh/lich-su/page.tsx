@@ -19,15 +19,20 @@ export default async function AttendanceHistoryPage() {
   const currentUser = await requireUserForPage(["student"]);
   const supabase = await createServerSupabaseClient();
 
+  const rows:any[]=[];
+  for(let start=0;;start+=900){
   const { data, error } = await supabase
     .from("attendance")
     .select("id, status, reasons, scanned_at, edit_note, class_sessions!inner(course_id, status, title, opens_at, courses(code, semester, subjects(name)))")
     .eq("student_id", currentUser.id)
-    .eq("class_sessions.status", "closed");
+    .eq("class_sessions.status", "closed").order("id").range(start,start+899);
 
   // Sắp xếp buổi mới nhất lên đầu
   if (error) throw error;
-  const attendanceRecords = (data ?? []).sort((first: any, second: any) =>
+  rows.push(...data);
+  if(data.length<900)break;
+  }
+  const attendanceRecords = rows.sort((first: any, second: any) =>
     (second.class_sessions?.opens_at ?? "").localeCompare(first.class_sessions?.opens_at ?? ""),
   );
 

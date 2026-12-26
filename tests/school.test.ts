@@ -99,3 +99,37 @@ describe("Lịch và bài nộp", () => {
     expect(upsert).toHaveBeenCalledWith(expect.objectContaining({student_id:"self"}),expect.anything());
   });
 });
+
+describe("Nhập hàng loạt và xin vào lớp",()=>{
+  it("không để giảng viên cấp quyền giảng viên qua file",async()=>{
+    const response=await request([{...student,action:"lecturer"},{...student,action:"newStudent"}]);
+    expect((await response.json()).results.map((r:{ok:boolean})=>r.ok)).toEqual([false,false]);
+    expect(mocks.db.auth.admin.createUser).not.toHaveBeenCalled();
+  });
+  it("báo lỗi từng dòng, vẫn cấp tài khoản hợp lệ chưa có lớp",async()=>{
+    mocks.actor.role="admin";
+    mocks.db.from.mockReturnValue(result(null));
+    mocks.db.auth.admin.createUser.mockResolvedValue({data:{user:{id:"new"}}});
+    const response=await request([{...student,action:"newStudent",birthday:"bad"},{...student,action:"newStudent"}]);
+    const rows=(await response.json()).results;
+    expect(rows.map((r:{ok:boolean})=>r.ok)).toEqual([false,true]);
+    expect(insert).toHaveBeenCalledWith(expect.objectContaining({role:"student",must_change_password:true}));
+    expect(mocks.db.rpc).not.toHaveBeenCalled();
+    expect(JSON.stringify(rows)).not.toContain(student.temporaryPassword);
+  });
+  it("yêu cầu vào lớp chỉ được tạo cho chính người gửi",async()=>{
+    mocks.actor.role="student";
+    mocks.actor.id="self";
+    mocks.db.from.mockReturnValueOnce(result({id:courseId})).mockReturnValue(result(null));
+    const res=await request({action:"join",code:"IT01",semester:"2026",studentId:"other"});
+    expect(res.status).toBe(200);
+    expect(upsert).toHaveBeenCalledWith({course_id:courseId,student_id:"self"});
+    expect(mocks.db.rpc).not.toHaveBeenCalled();
+  });
+  it("không duyệt yêu cầu vào lớp của giảng viên khác",async()=>{
+    mocks.db.from.mockReturnValue(result({lecturer_id:"other"}));
+    const res=await request({action:"decision",decision:"accept",courseId,studentId:courseId});
+    expect(res.status).toBe(403);
+    expect(mocks.db.rpc).not.toHaveBeenCalled();
+  });
+});

@@ -3,6 +3,7 @@ import { canManage, schoolAction } from "@/lib/common/school";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin-client";
 
 function check(error: { code: string } | null) {
+  if(error?.code==="23503" || (error as any)?.message==="has_history") throw new HttpError(409,"Không thể gỡ vì đang sử dụng hoặc đã có lịch sử. Hãy chốt buổi đang mở hoặc lưu trữ lớp.");
   if (error?.code === "23505") throw new HttpError(409, "Dữ liệu đã tồn tại. Hãy kiểm tra mã hoặc lịch.");
   if (error?.code === "P0001") throw new HttpError(409, "Đã hết hạn hoặc bạn không còn trong lớp.");
   if (error) throw error;
@@ -12,10 +13,112 @@ export async function POST(request: Request) {
   try {
     if (!request.headers.get("content-type")?.startsWith("application/json")) throw new HttpError(415, "Yêu cầu không hợp lệ.");
     const actor = await requireUserForApi();
-    const input = schoolAction.parse(await request.json());
+    const payload=await request.json();
+    if (Array.isArray(payload)) {
+      if(payload.length>0&&payload.length<=500&&payload.every(row=>["enroll","roster"].includes(row?.action))){
+        if(actor.role==="student" || (actor.role!=="admin"&&payload.some(row=>row.action==="roster"))) throw new HttpError(403,"Không có quyền xếp lớp.");
+        const {data,error}=await createAdminSupabaseClient().rpc("bulk_roster",{p_actor:actor.id,p_rows:payload.map(row=>schoolAction.parse(row))});
+        check(error);
+        const labels:Record<string,string>={added:"Đã thêm",exists:"Đã có trong lớp",student:"Kiểm tra mã ĐTC và email",course:"Không tìm thấy lớp đang hoạt động hoặc không có quyền",full:"Lớp đã đủ sĩ số"};
+        return Response.json({results:data.map((code:string)=>({ok:["added","exists"].includes(code),message:labels[code]||"Không thể thêm"}))});
+      }
+      if (!payload.length || payload.length>25) throw new HttpError(400,"Lô nhập không hợp lệ.");
+      if(actor.role==="student")throw new HttpError(403,"Không có quyền nhập.");
+      const results: {ok:boolean;message:string}[]=[];
+      for(let i=0;i<payload.length;i+=4) {
+        const chunk=await Promise.all(payload.slice(i,i+4).map(async row=>{
+          try {
+            if (!["student","lecturer","enroll","batchClass","roster","newStudent"].includes(row?.action)) throw new HttpError(400,"Sai loại dữ liệu.");
+            const response=await handle(schoolAction.parse(row),actor);
+            return {ok:response.ok,message:(await response.json()).message};
+          } catch(error) {return {ok:false,message:(await createErrorResponse(error).json()).message};}
+        }));
+        results.push(...chunk);
+      }
+      return Response.json({results});
+    }
+    return await handle(schoolAction.parse(payload),actor);
+  } catch (error) {return createErrorResponse(error);}
+}
+
+async function handle(input:ReturnType<typeof schoolAction.parse>,actor:Awaited<ReturnType<typeof requireUserForApi>>) {
+
     const db = createAdminSupabaseClient();
     const ok = (message: string) => Response.json({ message });
 
+    if(input.action==="cancelJoin"){
+      if(actor.role!=="student") throw new HttpError(403,"Chỉ sinh viên.");
+      check((await db.from("join_requests").delete().eq("course_id",input.courseId).eq("student_id",actor.id)).error);
+      return ok("Đã rút yêu cầu.");
+    }
+    if(input.action==="accountEmail"){
+      if(actor.role!=="admin")throw new HttpError(403,"Chỉ quản trị.");
+      const profile=await db.from("profiles").select("id,email").eq("id",input.profileId).in("role",["lecturer","student"]).maybeSingle();
+      check(profile.error);
+      if(!profile.data)throw new HttpError(404,"Không tìm thấy tài khoản.");
+      if(profile.data.email===input.email)return ok("Email chưa thay đổi.");
+      const updated=await db.auth.admin.updateUserById(input.profileId,{email:input.email,email_confirm:true});
+      if(updated.error)throw new HttpError(409,"Không cập nhật được email. Kiểm tra địa chỉ đã được sử dụng.");
+      const saved=await db.from("profiles").update({email:input.email}).eq("id",input.profileId).select("id").single();
+      if(saved.error){
+        const rollback=profile.data.email?await db.auth.admin.updateUserById(input.profileId,{email:profile.data.email,email_confirm:true}):null;
+        throw new HttpError(409,rollback&&!rollback.error?"Chưa lưu được email, đã giữ email cũ.":"Email đăng nhập đã đổi nhưng chưa đồng bộ hồ sơ. Hãy lưu lại email mới.");
+      }
+      return ok("Đã cập nhật email đăng nhập.");
+    }
+    if(input.action==="removeItem" || input.action==="subjectEdit" || input.action==="noticeEdit"){
+      if(actor.role!=="admin")throw new HttpError(403,"Chỉ quản trị");
+      const op=input.action==="removeItem"?db.from(input.kind).delete():input.action==="subjectEdit"?db.from("subjects").update({name:input.name,code:input.code,credits:input.credits}):db.from("notifications").update({title:input.title,body:input.body});
+      check((await op.eq("id",input.itemId).select("id").single()).error);
+      return ok("Đã cập nhật.");
+    }
+    if(input.action==="manageClass"){
+      if(actor.role!=="admin")throw new HttpError(403,"Chỉ quản trị");
+      const live=await db.from("class_sessions").select("id").eq("course_id",input.courseId).eq("status","open").limit(1);
+      check(live.error);
+      if(live.data?.length)throw new HttpError(409,"Hãy chốt buổi đang mở trước.");
+      const op=input.state==="delete"?db.from("courses").delete():db.from("courses").update({archived:input.state==="archive"});
+      check((await op.eq("id",input.courseId).select("id").single()).error);
+      return ok("Đã cập nhật lớp.");
+    }
+    if(input.action==="join" || input.action==="roster"){
+      if(actor.role!==(input.action==="join"?"student":"admin")) throw new HttpError(403,"Không được phép.");
+      const c=await db.from("courses").select("id").eq("code",input.code).eq("semester",input.semester).eq("archived",false).maybeSingle();
+      check(c.error);
+      if(!c.data) throw new HttpError(404,"Kiểm tra mã lớp học phần và học kỳ.");
+      if(input.action==="roster") return handle({action:"enroll",courseId:c.data.id,email:input.email,studentCode:input.studentCode},actor);
+      const enrolled=await db.from("enrollments").select("student_id").eq("course_id",c.data.id).eq("student_id",actor.id).maybeSingle();
+      check(enrolled.error);
+      if(enrolled.data) return ok("Bạn đã có tên trong lớp.");
+      check((await db.from("join_requests").upsert({course_id:c.data.id,student_id:actor.id})).error);
+      return ok("Đã gửi yêu cầu. Báo giảng viên duyệt trước khi quét.");
+    }
+    if(input.action==="staff" || input.action==="archive"){
+      if(actor.role!=="admin") throw new HttpError(403,"Chỉ quản trị.");
+      if(input.action==="archive" && input.state==="yes"){
+        const teaching=await db.from("courses").select("id").eq("lecturer_id",input.profileId).limit(1);
+        check(teaching.error);
+        if(teaching.data?.length) throw new HttpError(409,"Cần phân công lại các lớp trước khi xóa giảng viên.");
+      }
+      check((await db.from("profiles").update(input.action==="staff"?{full_name:input.name,faculty:input.faculty,phone:input.phone}:{archived:input.state==="yes"})
+        .in("role",input.action==="archive"?["student","lecturer"]:["lecturer"]).eq("id",input.profileId).select("id").single()).error);
+      return ok("Đã lưu thay đổi.");
+    }
+    if(input.action==="assign" || input.action==="batchClass"){
+      if(actor.role!=="admin") throw new HttpError(403,"Chỉ quản trị.");
+      const teacher=await db.from("profiles").select("id").eq("role","lecturer").eq("archived",false).eq("email",input.email).maybeSingle();
+      check(teacher.error);
+      if(!teacher.data) throw new HttpError(404,"Không tìm thấy giảng viên đang hoạt động theo email.");
+      if(input.action==="batchClass"){
+        check((await db.rpc("quick_class",{p_teacher:teacher.data.id,p_code:input.code,p_name:input.name,p_term:input.semester,p_room:null,p_credits:input.credits})).error);
+        return ok("Đã tạo lớp.");
+      }
+      const roster=await db.from("enrollments").select("student_id",{head:true,count:"exact"}).eq("course_id",input.courseId);
+      check(roster.error);
+      if((roster.count??0)>input.capacity) throw new HttpError(409,"Sức chứa thấp hơn sĩ số.");
+      check((await db.from("courses").update({code:input.code,lecturer_id:teacher.data.id,capacity:input.capacity}).eq("id",input.courseId).select("id").single()).error);
+      return ok("Đã cập nhật lớp và phân công.");
+    }
     if (input.action === "submit") {
       if (actor.role !== "student") throw new HttpError(403, "Chỉ sinh viên được nộp bài.");
       const { data: task, error } = await db.from("assignments").select("course_id, due_at").eq("id", input.assignmentId).maybeSingle();
@@ -39,9 +142,10 @@ export async function POST(request: Request) {
       return Response.json({ message:"Đã tạo lớp.", courseId:result.data });
     }
     if ("courseId" in input) {
-      const { data, error } = await db.from("courses").select("lecturer_id, capacity").eq("id", input.courseId).maybeSingle();
+      const { data, error } = await db.from("courses").select("lecturer_id, capacity, archived").eq("id", input.courseId).maybeSingle();
       check(error);
       if (!data || !canManage(actor.role, actor.id, data.lecturer_id)) throw new HttpError(403, "Bạn không phụ trách lớp này.");
+      if(data.archived)throw new HttpError(409,"Khôi phục lớp trước khi chỉnh sửa.");
       if (input.action === "student") {
         const enrolled = await db.from("enrollments").select("student_id", {count: "exact", head: true}).eq("course_id", input.courseId);
         check(enrolled.error);
@@ -50,6 +154,24 @@ export async function POST(request: Request) {
     } else if (actor.role !== "admin") throw new HttpError(403, "Chỉ quản trị được thực hiện thao tác này.");
 
     switch (input.action) {
+      case "removeFromClass":{
+        let q=db.from(input.kind).delete().eq("course_id",input.courseId).eq(input.kind==="enrollments"?"student_id":"id",input.itemId);
+        if(input.kind==="class_sessions")q=q.eq("status","draft");
+        check((await q.select("course_id").single()).error);
+        return ok("Đã gỡ.");
+      }
+      case "decision": {
+        const pending=await db.from("join_requests").select("student_id").eq("course_id",input.courseId).eq("student_id",input.studentId).maybeSingle();
+        check(pending.error);
+        if(!pending.data) throw new HttpError(409,"Yêu cầu đã được xử lý.");
+        if(input.decision==="accept"){
+          const add=await db.rpc("add_to_course",{p_course:input.courseId,p_student:input.studentId,p_actor:actor.id});
+          check(add.error);
+          if(!["exists","added"].includes(add.data)) throw new HttpError(409,"Không thêm được. Kiểm tra sức chứa lớp.");
+        }
+        check((await db.from("join_requests").delete().eq("course_id",input.courseId).eq("student_id",input.studentId)).error);
+        return ok("Đã xử lý.");
+      }
       case "profile": {
         const changed = await db.from("profiles").update({
           full_name:input.name,student_code:input.studentCode,class_name:input.className,
@@ -80,7 +202,7 @@ export async function POST(request: Request) {
         check((await db.from("subjects").insert({ code: input.code, name: input.name, credits: input.credits })).error);
         return ok("Đã tạo học phần.");
       case "course": {
-        const lecturer = await db.from("profiles").select("id").eq("id", input.lecturerId).eq("role","lecturer").maybeSingle();
+        const lecturer = await db.from("profiles").select("id").eq("id", input.lecturerId).eq("role","lecturer").eq("archived",false).maybeSingle();
         check(lecturer.error);
         if (!lecturer.data) throw new HttpError(400, "Hãy chọn giảng viên.");
         check((await db.from("courses").insert({
@@ -91,21 +213,25 @@ export async function POST(request: Request) {
       }
       case "schedule": {
         if (input.start + input.periods > 16) throw new HttpError(400, "Tiết kết thúc phải trong khoảng 1–15.");
-        const slots = await db.from("course_schedules").select("start_period, periods, course_id, room_id, courses!inner(lecturer_id, semester)")
+        const slots = await db.from("course_schedules").select("id, start_period, periods, course_id, room_id, courses!inner(lecturer_id, semester)")
           .eq("weekday", input.weekday);
         check(slots.error);
         const course = await db.from("courses").select("semester, lecturer_id").eq("id",input.courseId).single();
         check(course.error);
-        const conflict = slots.data?.some((s: any) => s.courses.semester === course.data?.semester &&
+        const conflict = slots.data?.some((s: any) => s.id!==input.itemId && s.courses.semester === course.data?.semester &&
           (s.course_id === input.courseId || s.room_id === input.roomId || s.courses.lecturer_id === course.data?.lecturer_id)
           && s.start_period < input.start + input.periods && input.start < s.start_period + s.periods);
         if (conflict) throw new HttpError(409, "Trùng lịch lớp, phòng hoặc giảng viên trong học kỳ.");
-        check((await db.from("course_schedules").insert({ course_id: input.courseId, room_id: input.roomId,
-          weekday: input.weekday, start_period: input.start, periods: input.periods })).error);
-        return ok("Đã thêm lịch học.");
+        const slot={course_id:input.courseId,room_id:input.roomId,weekday:input.weekday,start_period:input.start,periods:input.periods};
+        check((await (input.itemId?db.from("course_schedules").update(slot).eq("id",input.itemId).eq("course_id",input.courseId).select("id").single():db.from("course_schedules").insert(slot))).error);
+        return ok("Đã lưu lịch học.");
       }
       case "exam":
         if (Date.parse(input.examAt) <= Date.now()) throw new HttpError(400, "Hãy chọn thời gian thi sắp tới.");
+        if(input.itemId){
+          check((await db.from("exams").update({exam_at:input.examAt,room:input.room,form:input.form}).eq("course_id",input.courseId).eq("id",input.itemId).select("id").single()).error);
+          return ok("Đã cập nhật lịch thi.");
+        }
         check((await db.from("exams").insert({ course_id: input.courseId, exam_at: input.examAt, room: input.room, form: input.form })).error);
         return ok("Đã thêm lịch thi.");
       case "removeSchedule":
@@ -118,9 +244,14 @@ export async function POST(request: Request) {
       }
       case "assignment":
         if (Date.parse(input.dueAt) <= Date.now()) throw new HttpError(400, "Hạn nộp phải ở tương lai.");
+        if(input.itemId){
+          check((await db.from("assignments").update({title:input.title,instructions:input.instructions,due_at:input.dueAt}).eq("course_id",input.courseId).eq("id",input.itemId).select("id").single()).error);
+          return ok("Đã cập nhật bài tập.");
+        }
         check((await db.from("assignments").insert({ course_id: input.courseId, author_id: actor.id,
           title: input.title, instructions: input.instructions, due_at: input.dueAt })).error);
         return ok("Đã giao bài cho lớp.");
+      case "newStudent":
       case "lecturer":
       case "student":
       case "enroll": {
@@ -140,14 +271,15 @@ export async function POST(request: Request) {
           if (error || !data.user) throw new HttpError(409, "Không thể cấp tài khoản. Kiểm tra email đã dùng và độ mạnh mật khẩu.");
           studentId = data.user.id;
           const profile = await db.from("profiles").insert({
-            id: studentId, role: input.action, full_name: input.name, email: input.email, must_change_password: true,
-            ...(input.action === "student" ? { student_code: input.studentCode, class_name: input.className, date_of_birth:input.birthday, faculty:input.faculty || null, phone:input.phone || null } : {}),
+            id: studentId, role: input.action==='newStudent'?'student':input.action, full_name: input.name, email: input.email, must_change_password: true,
+            ...(input.action !== "lecturer" ? { student_code: input.studentCode, class_name: input.className, date_of_birth:input.birthday, faculty:input.faculty || null, phone:input.phone || null } : {}),
           });
           if (profile.error) {
             // Only compensate the Auth identity created by this request, never an existing account.
             const cleanup = await db.auth.admin.deleteUser(studentId);
             throw new HttpError(409, cleanup.error ? "Đã tạo đăng nhập nhưng lỗi hồ sơ. Liên hệ quản trị để kiểm tra." : "Không lưu được hồ sơ. Hãy kiểm tra mã và thử lại.");
           }
+          if(input.action==="newStudent") return ok("Đã tạo sinh viên.");
           if (input.action === "lecturer") return ok("Đã tạo giảng viên. Hãy bàn giao riêng email và mật khẩu tạm.");
         }
         const enrollment = await db.rpc("add_to_course", { p_course: input.courseId, p_student: studentId, p_actor: actor.id });
@@ -159,5 +291,5 @@ export async function POST(request: Request) {
         return ok(input.action === "student" ? "Đã cấp tài khoản và thêm vào lớp. Hãy bàn giao riêng email và mật khẩu tạm." : "Đã thêm sinh viên vào lớp.");
       }
     }
-  } catch (error) { return createErrorResponse(error); }
+    throw new HttpError(400,"Thao tác không hợp lệ.");
 }

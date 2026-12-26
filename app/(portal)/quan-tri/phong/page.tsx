@@ -1,3 +1,4 @@
+import {Remove} from "@/components/common/Remove";
 /**
  * File: app/(portal)/quan-tri/phong/page.tsx
  * Trang: /quan-tri/phong
@@ -18,7 +19,7 @@ export default async function RoomListPage() {
     <>
       <PageTitle title="Phòng học" breadcrumb="Quản trị" />
       <div className="grid gap-6 lg:grid-cols-3">
-        <Card title="Thêm hoặc sửa phòng">
+        <Card title="Thêm phòng">
           <RoomForm />
         </Card>
         <Card title="Danh sách phòng" className="lg:col-span-2">
@@ -28,7 +29,7 @@ export default async function RoomListPage() {
                 <th>Phòng</th>
                 <th>Toạ độ</th>
                 <th>Bán kính</th>
-                <th>Dải IP wifi</th>
+                <th>Dải IP wifi</th><th>Thao tác</th>
               </tr>
             </thead>
             <tbody>
@@ -40,6 +41,7 @@ export default async function RoomListPage() {
                   </td>
                   <td>{room.radius_m} m</td>
                   <td className="text-xs">{room.allowed_ip_cidrs.join(", ") || "Không kiểm tra"}</td>
+                  <td><details><summary className="text-link cursor-pointer">Sửa</summary><div className="min-w-64"><RoomForm room={room}/></div></details><Remove kind="rooms" itemId={room.id} label="Xóa phòng"/></td>
                 </tr>
               ))}
             </tbody>

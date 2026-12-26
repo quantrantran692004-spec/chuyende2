@@ -7,13 +7,10 @@ const mocks = vi.hoisted(() => ({
   insert: vi.fn(),
 }));
 
-vi.mock("@/lib/auth/current-user", () => ({
-  HttpError: class extends Error {
-    constructor(public statusCode: number, message: string) { super(message); }
-  },
+vi.mock("@/lib/auth/current-user", async (importOriginal) => ({
+  ...await importOriginal<typeof import("@/lib/auth/current-user")>(),
   requireUserForApi: async () => mocks.user,
-  createErrorResponse: (error: { statusCode?: number; message?: string }) =>
-    Response.json({ message: error.message }, { status: error.statusCode ?? 500 }),
+
 }));
 
 vi.mock("@/lib/supabase/admin-client", () => ({
@@ -93,4 +90,11 @@ describe("Tạo buổi điểm danh", () => {
     expect((await POST(request({ closesAt: "2025-01-01T00:00:00.000Z" }))).status).toBe(400);
     expect(mocks.insert).not.toHaveBeenCalled();
   });
+});
+it("mở ngay lấy đúng số phút từ giờ máy chủ",async()=>{
+ const response=await POST(request({openImmediately:true,durationMinutes:7}));
+ expect(response.status).toBe(200);
+ const session=mocks.insert.mock.calls[0][0];
+ expect(Date.parse(session.closes_at)-Date.parse(session.opens_at)).toBe(420000);
+ expect((await POST(request({durationMinutes:0}))).status).toBe(400);
 });

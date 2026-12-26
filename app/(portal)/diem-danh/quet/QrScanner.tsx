@@ -134,6 +134,7 @@ export function QrScanner({ fromLink }: { fromLink: boolean }) {
       context.drawImage(video,(video.videoWidth-size)/2,(video.videoHeight-size)/2,size,size,0,0,320,320);
       stopVideo();
       const position = getCurrentPosition();
+      const library = import("html5-qrcode").catch(()=>null);
       const deviceFingerprint = await getDeviceFingerprint();
       const receipt = await fetch("/api/attendance/capture", {
         method: "POST", headers: {"content-type":"application/json"}, signal:controller.signal,
@@ -151,7 +152,9 @@ export function QrScanner({ fromLink }: { fromLink: boolean }) {
         else setSeconds(remaining);
       }, 1000);
       switching = true;
-      const [{Html5Qrcode}, gps] = await Promise.all([import("html5-qrcode"), position]);
+      const [module, gps] = await Promise.all([library, position]);
+      if(!module) throw new Error("QR");
+      const {Html5Qrcode}=module;
       if (generation.current !== run) return;
       setStep("scanning");
       // Chờ vùng quét hiển thị để thư viện đo đúng chiều rộng trên điện thoại.
