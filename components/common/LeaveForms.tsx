@@ -49,7 +49,7 @@ export function LeaveTable({ leaves }: { leaves: PendingLeave[] }) {
   const calls = (rows: LeaveRow[], note?: string) => rows.map(row => ({ url: "/api/leave", size: 1, name: row.name,
     body: note === undefined ? { action: "accept", requestId: row.id } : { action: "reject", requestId: row.id, note } }));
   return <ApproveTable<LeaveRow> rows={leaves.map(leave => ({ ...leave, id: leave.requestId }))} approve={calls} reject={calls}
-    verb="Cho phép" what="đơn" confirmNote="Các buổi trong đơn chuyển từ vắng thành nghỉ có phép."
+    verb="Cho phép" what="đơn" empty="Không có đơn nào đang chờ. Sinh viên gửi đơn từ buổi bị ghi vắng; đồng ý thì buổi đó chuyển thành nghỉ có phép." confirmNote="Các buổi trong đơn chuyển từ vắng thành nghỉ có phép."
     columns={[
       { head: "Mã SV", className: "whitespace-nowrap", cell: row => row.studentCode },
       { head: "Họ và tên", className: "font-semibold", wide: true, cell: row => row.name },
