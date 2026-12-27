@@ -79,7 +79,7 @@ input,select,textarea { accent-color: var(--blue); }
 .nav-item[aria-expanded=true] .nav-arrow { rotate:180deg; }
 .nav-group { position:relative; }
 /* Danh sách mục con thả xuống. */
-.nav-sub { position:absolute; top:100%; left:0; min-width:15.5rem; max-width:22rem; max-height:calc(100vh - 11rem); overflow-y:auto; background:var(--surface); color:var(--ink); border:1px solid var(--grid); border-top:3px solid var(--scan); border-radius:0 0 6px 6px; box-shadow:0 10px 24px rgb(6 40 72 / 22%); }
+.nav-sub { position:absolute; top:100%; left:0; min-width:15.5rem; max-width:22rem; max-height:calc(100vh - 11rem); overflow-y:auto; background:var(--surface); color:var(--ink); border:1px solid var(--navy); border-top:3px solid var(--scan); border-radius:0 0 6px 6px; }
 .nav-sub li + li { border-top:1px solid var(--rule); }
 .nav-sub a { display:block; padding:11px 16px; font-size:.875rem; font-weight:500; line-height:1.4; }
 .nav-sub a:hover { background:var(--pale); color:var(--deep); }
