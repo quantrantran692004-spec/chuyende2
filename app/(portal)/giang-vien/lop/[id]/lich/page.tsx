@@ -1,4 +1,5 @@
 /** Tab Lịch và thông báo của lớp. Thêm, sửa, xóa lịch đều nhìn thấy ngay vì quản trị cũng xếp lịch ở đây. */
+import { RoomForm } from "@/app/(portal)/quan-tri/phong/RoomForm";
 import { ClassHeader } from "@/components/common/ClassHeader";
 import { Card, EmptyMessage } from "@/components/common/PageParts";
 import { SchoolForm } from "@/components/common/SchoolForm";
@@ -52,6 +53,7 @@ export default async function ClassTimes({params}: {params: Promise<{id:string}>
             <label>Tiết bắt đầu<input type="number" min={1} max={15} className="input" name="start" required /></label>
             <label>Số tiết<input type="number" min={1} max={6} className="input" name="periods" required /></label>
           </SchoolForm>
+          <details className="mt-3"><summary className="text-link cursor-pointer">+ Thêm phòng học chưa có trong danh sách</summary><div className="mt-3"><RoomForm addOnly /></div></details>
         </div>}
       </Card>
 

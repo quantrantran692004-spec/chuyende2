@@ -38,8 +38,8 @@ async function download(rows: Row[], role: AccountRole, suffix = "") {
   setTimeout(() => URL.revokeObjectURL(link.href), 3000);
 }
 
-/** `selection`: những người đã đánh dấu. Không có thì lấy tất cả theo bộ lọc đang xem. */
-export function PasswordFile({ role, filters, selection }: { role: AccountRole; filters?: Record<string, string>; selection?: Target[] }) {
+/** `selection`: những người đã đánh dấu. `courseId`: cả một lớp. Không có thì lấy tất cả theo bộ lọc đang xem. */
+export function PasswordFile({ role, filters, selection, courseId }: { role: AccountRole; filters?: Record<string, string>; selection?: Target[]; courseId?: string }) {
   const router = useRouter();
   const [step, setStep] = useState<"idle" | "loading" | "ready" | "downloaded" | "running" | "done">("idle");
   const [people, setPeople] = useState<Target[]>([]);
@@ -67,7 +67,7 @@ export function PasswordFile({ role, filters, selection }: { role: AccountRole; 
     if (selection) { setPeople(selection); setStep("ready"); return; }
     setStep("loading");
     try {
-      const response = await fetch("/api/admin/accounts" + queryString({ role, ...filters, format: "json", issued: "1" }));
+      const response = await fetch(courseId ? `/api/courses/${courseId}/accounts` : "/api/admin/accounts" + queryString({ role, ...filters, format: "json", issued: "1" }));
       const body = await response.json();
       if (!response.ok) throw Error(body.message);
       setPeople(body.people); setUnknown(!!body.issuedUnknown); setStep("ready");

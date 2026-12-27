@@ -2,6 +2,8 @@
 import Form from "next/form";
 import Link from "next/link";
 import { ClassHeader } from "@/components/common/ClassHeader";
+import { PasswordFile } from "@/components/admin/PasswordFile";
+import { ClassDeviceRequests } from "@/components/lecturer/ClassDeviceRequests";
 import { CopyButton } from "@/components/common/CopyButton";
 import { Disclosure } from "@/components/common/Disclosure";
 import { ImportList } from "@/components/common/ImportList";
@@ -49,6 +51,7 @@ export default async function ClassStudents({ params, searchParams }: { params: 
 
   return <>
     <ClassHeader id={courseId} tab="sinh-vien" />
+    {!course.archived && <ClassDeviceRequests courseIds={[courseId]} />}
     {!!pending.data?.length && <Card className="mb-5" title={`Xin vào lớp (${pending.data.length})`}>
       <JoinRequests courseId={courseId} rows={pending.data as any} archived={course.archived} />
     </Card>}
@@ -68,6 +71,7 @@ export default async function ClassStudents({ params, searchParams }: { params: 
       <a className="btn-outline" href={`/api/courses/${courseId}/report`}>Excel chuyên cần cả kỳ</a>
       <a className="btn-outline" href={`/api/courses/${courseId}/roster`}>Xuất danh sách lớp</a>
     </div>}>
+      {!course.archived && !!students.length && <div className="mb-3"><PasswordFile role="student" courseId={courseId} /></div>}
       <Form action="" className="mb-3 flex flex-wrap items-center gap-3">
         <input name="q" type="search" className="input max-w-xs" defaultValue={q} placeholder="Tìm tên, mã ĐTC, lớp, email" aria-label="Tìm sinh viên" />
         <select name="sort" className="input w-auto" defaultValue={sort} aria-label="Sắp xếp">
@@ -82,7 +86,7 @@ export default async function ClassStudents({ params, searchParams }: { params: 
           students={visible.map((s: any) => ({
             id: s.id, name: s.full_name, code: s.student_code ?? "", className: s.class_name ?? "", email: s.email ?? "",
             birthday: vietnamDate(s.date_of_birth) ?? "", newAccount: !!s.must_change_password,
-            profile: user.role === "admin" ? "/quan-tri/sinh-vien/" + s.id : undefined,
+            profile: base + "/" + s.id,
           }))} />}
       <Pager path={base} params={{ q, sort }} page={page} size={size} total={filtered.length} />
     </Card>

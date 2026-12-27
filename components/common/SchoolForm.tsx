@@ -24,6 +24,7 @@ export function SchoolForm({ action, label, children, compact, secondary, danger
     if (action==="accountEmail" && !confirm("Đã xác minh địa chỉ nhận thư khôi phục và muốn đổi email đăng nhập?"))return;
     if (action==="archive" && !confirm("Xác nhận thay đổi quyền truy cập của tài khoản này?")) return;
     if (action==="deleteAccount" && !confirm("Xóa hẳn tài khoản này? Không khôi phục lại được.")) return;
+    if (action==="deviceRevoke" && !confirm("Gỡ máy này? Sinh viên phải gắn lại máy trước khi điểm danh.")) return;
     if (action==="classNotice" && !confirm("Gửi thông báo này cho cả lớp?")) return;
     if (action === "reset" && !confirm("Đã xác minh danh tính và muốn thay mật khẩu hiện tại bằng mật khẩu tạm?")) return;
     const form = event.currentTarget;
@@ -50,7 +51,7 @@ export function SchoolForm({ action, label, children, compact, secondary, danger
         if(action==="removeFromClass"&&data.kind==="assignments"){router.push("/bai-tap?course="+data.courseId);router.refresh();return;}
         if (action === "course" && courseId) router.push(`/giang-vien/lop/${courseId}/sinh-vien`);
         if (action === "quick" && courseId) router.push(`/giang-vien/lop/${courseId}/sinh-vien`);
-        if (!data.itemId && action !== "submit" && action !== "profile" && action !== "assignLecturer" && action !== "assign" && action !== "reset") form.reset();
+        if (!data.itemId && action !== "submit" && action !== "profile" && action !== "assignLecturer" && action !== "assign" && action !== "classEdit" && action !== "reset") form.reset();
         if (data.temporaryPassword) form.querySelector<HTMLButtonElement>("[data-clear-password]")?.click();
         router.refresh();
       }

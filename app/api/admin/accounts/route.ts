@@ -6,23 +6,10 @@
 import { createErrorResponse, HttpError, requireUserForApi } from "@/lib/auth/current-user";
 import { accountQuery, type AccountRole, type AccountSearch } from "@/lib/common/accounts";
 import { fetchAll } from "@/lib/common/fetch-all";
+import { issuedAccounts } from "@/lib/common/issued-accounts";
 import { vietnamDate } from "@/lib/common/excel-style";
 import { xlsxResponse } from "@/lib/common/xlsx";
-import { createAdminSupabaseClient } from "@/lib/supabase/admin-client";
 import { createServerSupabaseClient } from "@/lib/supabase/server-client";
-
-/** Ai đã được phát mật khẩu (ghi ở app_metadata của tài khoản đăng nhập). null: không đọc được. */
-async function issuedAccounts() {
-  const issued = new Set<string>();
-  const auth = createAdminSupabaseClient().auth.admin;
-  for (let page = 1; page <= 100; page++) {
-    const { data, error } = await auth.listUsers({ page, perPage: 1000 });
-    if (error) return null;
-    if (!data.users.length) break;
-    for (const user of data.users) if (user.app_metadata?.password_issued_at) issued.add(user.id);
-  }
-  return issued;
-}
 
 export async function GET(request: Request) {
   try {

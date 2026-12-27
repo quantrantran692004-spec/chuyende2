@@ -16,7 +16,7 @@ const ICONS: Record<ClassTab, string> = {
 };
 
 export async function ClassHeader({ id, tab }: { id: string; tab: ClassTab }) {
-  const { user, course, openSession: open, students, pending } = await loadClass(id);
+  const { course, openSession: open, students, pending } = await loadClass(id);
   const base = "/giang-vien/lop/" + id;
   const tabs: [ClassTab, string, string][] = [
     ["diem-danh", "Điểm danh", base],
@@ -26,7 +26,7 @@ export async function ClassHeader({ id, tab }: { id: string; tab: ClassTab }) {
       ["diem", "Sổ điểm", base + "/diem"],
       ["lich", "Lịch và thông báo", base + "/lich"],
     ] as [ClassTab, string, string][]),
-    ...(user.role === "admin" ? [["thiet-lap", "Thiết lập", base + "/thiet-lap"] as [ClassTab, string, string]] : []),
+    ["thiet-lap", "Thiết lập", base + "/thiet-lap"],
   ];
   return <>
     <PageTitle title={`${course.subjects?.name} · ${course.code} · ${course.semester}`} course={{ id, code: course.code }}
