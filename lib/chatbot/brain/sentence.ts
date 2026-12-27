@@ -24,7 +24,7 @@ const SHORT: Record<string, string> = {
 /** Chữ có dấu khác nghĩa hẳn khi bỏ dấu; chỉ dùng được khi người dùng có gõ dấu. */
 const TONED: Record<string, string> = {
   "thì": "thi_", "vàng": "vang_", "tối": "toi_", "đã": "da", "máy": "thiet bi", "đó": "do_", "đấy": "do_", "ấy": "do_", "này": "nay_", "đây": "day_", "thầy": "giang vien", "cô": "giang vien", "chờ": "cho_", "đợi": "cho_", "chiếu": "chieu_", "mày": "ban", "tớ": "toi", "tui": "toi",
-  "đâu": "dau_", "ví": "vi_", "bảo": "bao_", "đề": "de_", "đồng": "dong_", "thôi": "thoi_", "sổ": "so_", "chỉ": "chi_", "đỗ": "do__", "nốt": "not_", "dùng": "dung_", "đừng": "dung", "đúng": "dung__", "bận": "ban_", "nhưng": "nhung_",
+  "đâu": "dau_", "ví": "vi_", "bảo": "bao_", "đề": "de_", "đồng": "dong_", "thôi": "thoi_", "sổ": "so_", "chỉ": "chi_", "đỗ": "do__", "nốt": "not_", "dùng": "dung_", "đừng": "dung", "đúng": "dung__", "bận": "ban_", "nhưng": "nhung_", "hỏng": "loi", "hư": "loi", "bữa": "buoi", "vô": "vao", "coi": "xem", "xài": "dung_", "hổng": "khong", "hông": "khong", "chả": "khong", "chẳng": "khong",
 };
 
 /** Cụm nhiều từ gộp thành một, để "điểm danh" không lẫn với "điểm". Cụm dài đứng trước. */

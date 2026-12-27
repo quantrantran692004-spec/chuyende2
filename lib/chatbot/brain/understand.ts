@@ -5,7 +5,7 @@ import { asksHow, guide, ONLY_OWN, type Said } from "@/lib/chatbot/brain/guide";
 import { markClasses, markPeople, nearNames } from "@/lib/chatbot/brain/names";
 import { type Mark, Sentence, split, w, type Word } from "@/lib/chatbot/brain/sentence";
 import { nearest } from "@/lib/chatbot/brain/similar";
-import { recall, type Situation } from "@/lib/chatbot/brain/situations";
+import { recall, similar, type Situation } from "@/lib/chatbot/brain/situations";
 import { type Field, type Query, type Skill, scores, skills } from "@/lib/chatbot/brain/skills";
 import { type AccountKind, check, FIELD_NAMES, fixedEmail, type Profile, type ProfileField, readProfile, REQUIRED } from "@/lib/chatbot/brain/people";
 import { codesIn, emailsIn, fullReason } from "@/lib/chatbot/brain/values";
@@ -23,7 +23,7 @@ export type Reading =
   | { kind: "run"; skill: Skill; args: Record<string, any>; q: Query; /** Làm lần lượt cho nhiều lớp. */ classes?: string[]; note?: string; /** Tình huống đi kèm số liệu: thêm đường dẫn và gợi ý. */ said?: Said; /** Sửa lại việc vừa giao: thẻ xác nhận cũ hết dùng. */ fixes?: boolean }
   | { kind: "ask"; skill: Skill; args: Record<string, any>; field: string; text: string; options?: Option[]; again?: boolean }
   | { kind: "say"; said: Said }
-  | { kind: "unknown"; near: Skill[] };
+  | { kind: "unknown"; near: Skill[]; /** Các câu hỏi gần giống mà mình trả lời được. */ asks: string[] };
 
 const byId = new Map(skills.map(skill => [skill.id, skill]));
 export const skillOf = (id: string) => byId.get(id);
@@ -96,8 +96,10 @@ export async function understand(text: string, world: World, memory: Memory = {}
     if (found[0]?.entity.found.length && found[0].to - found[0].from === now.words.length) return await fill(skillOf("tim_nguoi")!, { tim: found[0].entity.found.length === 1 ? found[0].entity.found[0].id : now.s.raw.trim() }, now, world, memory);
   }
   let skill = pick(now.q);
-  const met = recall(now.q.head, world.role), asking = now.q.s.has(ASKING);
-  if (met && met.score >= SURE) return await reply(met.item, now, world, memory);
+  const like = recall(now.q.head, world.role), asking = now.q.s.has(ASKING);
+  // Nhận ra chỉ nhờ dấu hiệu mà câu đang giao một việc rõ ràng thì làm việc đó, trừ khi câu hỏi vì sao, hỏi cách hoặc báo lỗi.
+  const met = like?.bySign && skill && !VAGUE.has(skill.id) && skill.id !== like.item.run && !now.q.s.has(TROUBLE) && !(READ_ONLY.has(skill.tool) && !now.marks.length) ? null : like;
+  if (met && (met.score >= SURE || met.bySign)) return await reply(met.item, now, world, memory);
   const talk = guide(now.q, { lop, picked: skill?.id });
   if (talk) return { kind: "say", said: talk };
   if (met && met.score >= (!skill ? LOOSE : asking || VAGUE.has(skill.id) ? FAIR : FIRM)) return await reply(met.item, now, world, memory);
@@ -133,7 +135,7 @@ export async function understand(text: string, world: World, memory: Memory = {}
   if (near[0] && near[0].score >= (skill ? 0.72 : 0.6) && near[0].score - (near[1]?.score ?? 0) >= 0.08 && READ_ONLY.has(near[0].skill.tool) && keepsNames(near[0].skill, now) && !ASKED_IF_DONE.test(now.q.head)) return await fill(near[0].skill, {}, now, world, memory);
   if (skill) return await fill(skill, {}, now, world, memory);
   const close = near.filter(item => item.score >= 0.22).slice(0, 3).map(item => item.skill);
-  return { kind: "unknown", near: close.length ? close : aboutSame(now.s, world.role) };
+  return { kind: "unknown", near: close.length ? close : aboutSame(now.s, world.role), asks: similar(now.q.head, world.role, 3) };
 }
 
 /** Câu cụt ("sinh viên", "phòng", "cái điểm ấy"): gợi ý các việc cùng chủ đề. */
@@ -173,8 +175,9 @@ async function changedMind(text: string, world: World, memory: Memory): Promise<
 }
 
 /** Độ giống cần có để trả lời bằng một tình huống đã dạy: chắc chắn; thắng một việc đã nhận ra; câu hỏi vì sao, cách làm; chưa nhận ra việc nào. */
+const TROUBLE = "no bao|bao co|cuu|xin nghi|xin vang|di kham|hoi thao|nhan may|dong bai|bam nham|nham diem|hang loat|dang mo|im re|chuong|day ho|day giup|dinh kem|quet nho|xem|cho biet|ve may|bang cach|cach nao|tai_sao|sao|lam_sao|the_nao|cach|kieu gi|duoc khong|khong duoc|co duoc|loi|la gi|ma no_?|ma cu|ma web|ma khong|vi sao|lam gi|hoai|mai khong|oan|xoa nham|nham xoa|vang nham|xoa mat|khong nhan|khong kip|khong co ma|sap nguon|bao trung|dau vao|vao dau_?|xoa sach|cu tu lam|khoi hoi|co so du_lieu|database|csdl|nghi truoc|ngay mot|soan|viet giup|viet ho|mau thong_bao|gat|bi chan|keu|bao trung|vi dung|trung lich|phu huynh|zalo|sms|tu bat|tu_ mo|tu mo|xac nhan|khong vao duoc|bi tu_choi|da khac|vao nhom|cho_|xoa het|tat_ca sinh_vien";
 const SURE = 0.86, FIRM = 0.75, FAIR = 0.62, LOOSE = 0.42;
-const ASKING = "tai_sao|sao|lam_sao|the_nao|khong|chua|loi|nham|lo|duoc khong|gi";
+const ASKING = "ve may|bang cach|cach nao|tai_sao|sao|lam_sao|the_nao|khong|chua|loi|nham|lo|duoc khong|gi";
 
 /** Trả lời một tình huống; có số liệu đi kèm thì tra luôn, thiếu lớp thì chỉ trả lời, không hỏi ngược. */
 async function reply(item: Situation, now: Read, world: World, memory: Memory): Promise<Reading> {

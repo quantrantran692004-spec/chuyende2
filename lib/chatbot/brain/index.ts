@@ -173,8 +173,8 @@ export async function think(ctx: AssistantContext, text: string, memory: Memory,
     waiting = waiting.slice(1);
     if (reading.kind === "unknown") {
       if (!said.length && backup) return null;
-      const near = reading.near.map(skill => skill.say);
-      said.push(near.length ? `Mình chưa chắc hiểu đúng câu "${clip(part)}". Bạn muốn làm việc nào dưới đây?` : `Câu "${clip(part)}" mình chưa có dữ liệu để trả lời đúng, nên không đoán bừa. Bạn thử nói rõ việc cần làm kèm tên lớp hoặc tên người, hoặc chọn một việc mình làm được ngay:`);
+      const near = [...reading.asks, ...reading.near.map(skill => skill.say)].slice(0, 5);
+      said.push(near.length ? `Mình chưa chắc hiểu đúng câu "${clip(part)}". Có phải bạn cần một trong các ý này?` : `Câu "${clip(part)}" mình chưa có dữ liệu để trả lời đúng, nên không đoán bừa. Bạn thử nói rõ việc cần làm kèm tên lớp hoặc tên người, hoặc chọn một việc mình làm được ngay:`);
       return done(near.length ? near : samples(world.role));
     }
     if (reading.kind === "say") {
