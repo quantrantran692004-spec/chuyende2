@@ -9,6 +9,7 @@ export const SECTIONS: Record<string, string> = {
   "/quan-tri/danh-muc": "M3 6h6l2 2h10v11H3zM7 12h10M7 15.5h7",
   "/quan-tri/he-thong": "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2",
   "/thoi-khoa-bieu": "M4 5h16v16H4zM4 10h16M8 3v4M16 3v4",
+  "/diem-danh": "M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 14h2v2h-2zM14 18h2v2h-2zM18 18h2v2h-2z",
   "/tro-ly-ai": "M4 5h16v11H10l-6 5zM8 10h8",
   "/ca-nhan/ket-qua": "M5 20V11M12 20V4M19 20v-6",
 };

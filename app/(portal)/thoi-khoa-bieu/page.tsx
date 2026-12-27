@@ -3,7 +3,6 @@ import { fetchAll } from "@/lib/common/fetch-all";
 import Form from "next/form";
 import Link from "next/link";
 import { Card, EmptyMessage, PageTitle } from "@/components/common/PageParts";
-import { SchoolForm } from "@/components/common/SchoolForm";
 import { TimeTabs } from "@/components/common/TimeTabs";
 import { requireUserForPage } from "@/lib/auth/current-user";
 import { myCourses } from "@/lib/common/courses";
@@ -35,21 +34,8 @@ export default async function Timetable({searchParams}:{searchParams:Promise<{se
   });
   const today = getVietnameseWeekday();
   return <>
-    <PageTitle title={admin ? "Lịch học" : "Thời khóa biểu"} actions={user.role === "lecturer" && <Link className="btn-outline" href="/giang-vien/lop">Sửa lịch trong từng lớp</Link>}/>
+    <PageTitle title={admin ? "Lịch theo phòng và giảng viên" : "Thời khóa biểu"} note={admin ? "Để tra phòng trống và lịch dạy. Thêm hoặc sửa lịch thì mở lớp, vào tab Lịch." : undefined} actions={user.role === "lecturer" && <Link className="btn-outline" href="/giang-vien/lop">Sửa lịch trong từng lớp</Link>}/>
     <TimeTabs />
-    {admin && <details className="card mb-4 p-4">
-      <summary className="text-link cursor-pointer">+ Thêm lịch học cho một lớp</summary>
-      <div className="mt-4 max-w-2xl">{!current.length
-        ? <p className="text-sm">Cần có lớp học phần trước. <Link className="text-link" href="/quan-tri/lop">Tạo lớp</Link></p>
-        : <SchoolForm action="schedule" label="Thêm lịch học">
-          <div className="col-span-full">Lớp học phần, học kỳ {selected}<SearchSelect name="courseId" key={selected} label="Lớp học phần" required placeholder="Gõ mã lớp hoặc tên học phần" emptyLabel="Chọn lớp"
-            options={current.map(c => ({ value: c.id, label: `${c.code} · ${c.subjects?.name}` }))} /></div>
-          <label>Ngày học<select name="weekday" className="input">{WEEKDAY_NAMES.slice(2).map((day,i) => <option key={day} value={i+2}>{day}</option>)}</select></label>
-          <label>Phòng<select name="roomId" className="input"><option value="">Chưa xếp phòng</option>{rooms.data?.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}</select></label>
-          <label>Tiết bắt đầu<input type="number" min={1} max={15} className="input" name="start" required/></label>
-          <label>Số tiết<input type="number" min={1} max={6} className="input" name="periods" required/></label>
-        </SchoolForm>}</div>
-    </details>}
     {admin && <Form action="" className="mb-4 flex flex-wrap items-center gap-3">
       <input type="hidden" name="semester" value={selected ?? ""}/>
       <div className="min-w-0 basis-64"><SearchSelect name="lecturer" key={lecturer} defaultValue={lecturer} label="Giảng viên" placeholder="Gõ tên giảng viên" emptyLabel="Mọi giảng viên" options={teachers.map(t => ({ value: t.id, label: t.full_name }))} /></div>

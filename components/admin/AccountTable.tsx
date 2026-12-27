@@ -1,5 +1,5 @@
 "use client";
-/** Bảng tài khoản: chọn nhiều người để chép email, xếp lớp, cấp mật khẩu tạm, khóa hoặc mở khóa. */
+/** Bảng tài khoản: chọn nhiều người để chép email, xếp lớp, cấp mật khẩu tạm, khóa, mở khóa hoặc xóa. */
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { PasswordFile, type Target } from "@/components/admin/PasswordFile";
@@ -89,6 +89,18 @@ export function AccountTable({ role, people, total, filters, sorting, size, cour
     setPicked(previous => new Map([...previous].filter(([id]) => !done.some(p => p.id === id))));
   }
 
+  async function remove(list: Picked[]) {
+    const who = list.length === 1 ? `tài khoản ${list[0].name}` : `${list.length} tài khoản`;
+    if (!confirm(`Xóa hẳn ${who}? Không khôi phục lại được. Người đã có điểm danh, điểm, bài nộp hoặc lớp phụ trách sẽ được giữ lại, không bị xóa.`)) return;
+    const done = await run(list, 20, p => ({ action: "deleteAccount", profileId: p.id }));
+    // Người không xóa được vẫn giữ dấu chọn để bấm Khóa ngay.
+    setPicked(previous => {
+      const next = new Map(previous);
+      for (const p of list) done.some(d => d.id === p.id) ? next.delete(p.id) : next.set(p.id, p);
+      return next;
+    });
+  }
+
   const column = (key: string, label: string) => {
     const active = sorting.sort === key;
     return <th aria-sort={active ? sorting.dir === "asc" ? "ascending" : "descending" : undefined}>
@@ -106,7 +118,8 @@ export function AccountTable({ role, people, total, filters, sorting, size, cour
         <button type="button" className="text-link" onClick={() => setPicked(new Map())}>Bỏ chọn</button>
         <button type="button" className="btn-outline" onClick={async () => setMessage(
           await copyText(chosen.map(p => p.email).filter(Boolean).join(", ")) ? "Đã chép email, dán vào ô Bcc khi gửi thư." : "Không chép được.")}>Chép email</button>
-        <button type="button" className="btn-outline" onClick={archive}>{locked ? "Mở khóa" : "Khóa"}</button>
+        <button type="button" className="btn-outline" onClick={archive}>{locked ? "Mở khóa" : "Khóa tài khoản"}</button>
+        <button type="button" className="btn-danger" onClick={() => remove(chosen)}>Xóa tài khoản</button>
       </>}
       {busy && <button type="button" className="btn-outline" onClick={() => stop.current = true}>Dừng sau lô này</button>}
       <span role="status" className="basis-full">{message}</span>
@@ -114,7 +127,7 @@ export function AccountTable({ role, people, total, filters, sorting, size, cour
         <div className="min-w-0 flex-1 basis-64"><SearchSelect name="courseId" options={courses} label="Lớp học phần" placeholder="Gõ mã lớp hoặc tên học phần" emptyLabel="Chọn lớp học phần để thêm vào" required /></div>
         <button type="submit" className="btn-primary">Thêm vào lớp</button>
       </form>}
-      {problems.length > 0 && <details className="basis-full"><summary className="text-link cursor-pointer">{problems.length} người không làm được</summary>
+      {problems.length > 0 && <details className="basis-full" open={problems.length <= 20}><summary className="text-link cursor-pointer">{problems.length} người không làm được</summary>
         <pre className="max-h-48 overflow-auto whitespace-pre-wrap">{problems.join("\n")}</pre></details>}
     </div>}
     {!locked && <PasswordFile role={role} selection={chosen} />}
@@ -150,8 +163,11 @@ export function AccountTable({ role, people, total, filters, sorting, size, cour
               {p.classCount > p.teaching.length && <span className="chip chip-muted">+{p.classCount - p.teaching.length}</span>}</span>
               : <span className="chip chip-warn">Chưa phân công</span>}</td>
           </>}
-          <td>{p.archived ? <span className="chip chip-muted">Đã khóa</span> : p.pending ? <span className="chip chip-warn">Chưa đổi mật khẩu</span> : <span className="chip">Đang dùng</span>}</td>
-          <td><Link className="text-link" prefetch={false} href={path + "/" + p.id} aria-label={"Sửa " + p.name}>Sửa</Link></td>
+          <td>{p.archived ? <span className="chip chip-muted">Đã khóa</span> : p.pending ? <span className="chip chip-warn">Mật khẩu tạm</span> : <span className="chip">Đang dùng</span>}</td>
+          <td><span className="row-actions">
+            <Link className="text-link" prefetch={false} href={path + "/" + p.id} aria-label={"Sửa " + p.name}>Sửa</Link>
+            <button type="button" className="text-link danger" disabled={busy} aria-label={"Xóa " + p.name} onClick={() => remove([short(p)])}>Xóa</button>
+          </span></td>
         </tr></Fragment>)}</tbody>
       </table>
     </div>

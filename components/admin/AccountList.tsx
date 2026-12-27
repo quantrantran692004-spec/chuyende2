@@ -40,6 +40,7 @@ export async function AccountList({ role, search }: { role: AccountRole; search:
   if (error?.code === "PGRST103" && page > 1) redirect(path + queryString(params));
   if (error) throw error;
   const total = count ?? 0;
+  const view = JSON.stringify(filters);
   const filtered = !!(filters.q || filters.lop || filters.khoa || filters.state);
   const people: Person[] = (data as any[]).map(p => ({
     id: p.id, code: p.student_code, name: p.full_name, email: p.email, className: p.class_name, faculty: p.faculty, phone: p.phone,
@@ -50,30 +51,32 @@ export async function AccountList({ role, search }: { role: AccountRole; search:
   }));
 
   return <>
-    <PageTitle title={student ? "Sinh viên" : "Giảng viên"} actions={
-      <Link className="btn-primary" href={"/quan-tri/nhap?loai=" + (student ? "newStudent" : "lecturer")}>Thêm nhiều từ Excel</Link>
-    } />
-    <details className="card mb-4 p-4">
-      <summary className="text-link cursor-pointer">+ Thêm một {noun}</summary>
-      <div className="mt-4 max-w-2xl">
+    <PageTitle title={student ? "Sinh viên" : "Giảng viên"} actions={<div className="flex flex-wrap gap-2">
+      <Link className="btn-outline" href={"/quan-tri/nhap?loai=" + (student ? "newStudent" : "lecturer")}>Nhập từ Excel</Link>
+      <Link className="btn-primary" scroll={false} href={path + queryString({ ...params, them: search.them ? "" : "1" })}>{search.them ? "Đóng khung thêm" : `+ Thêm ${noun}`}</Link>
+    </div>} />
+    {search.them && <Card title={`Thêm ${noun}`} className="mb-5">
+      <div className="max-w-2xl">
         {student
           ? <SchoolForm action="newStudent" label="Tạo tài khoản sinh viên"><AccountFields student later /></SchoolForm>
           : <SchoolForm action="lecturer" label="Tạo tài khoản giảng viên"><AccountFields later /></SchoolForm>}
       </div>
-    </details>
+    </Card>}
     <div className={student ? "by-class" : ""}>
     {student && <ClassPicker path={path} params={{ ...filters, ...sorting, size: params.size }} classes={classes} chosen={filters.lop} total={everyone.length} />}
     <Card className="min-w-0" title={filters.lop
-      ? `${filters.lop === NO_CLASS ? "Chưa ghi lớp" : "Lớp " + filters.lop} · ${total.toLocaleString("vi-VN")} sinh viên`
-      : `${total.toLocaleString("vi-VN")} ${noun}${filtered ? " khớp bộ lọc" : ""}`} headerRight={!!total &&
-      <a className="btn-outline" href={"/api/admin/accounts" + queryString({ role, ...filters, ...sorting })}>Xuất danh sách (không mật khẩu)</a>}>
-      {!!total && filters.state !== "locked" && <div className="mb-4"><PasswordFile key={JSON.stringify(filters)} role={role} filters={filters} /></div>}
-      <Form action="" className="mb-4 flex flex-wrap items-center gap-2" key={JSON.stringify(filters)}>
-        <input className="input max-w-sm" type="search" name="q" defaultValue={filters.q} aria-label={"Tìm " + noun}
+      ? `${filters.lop === NO_CLASS ? "Chưa ghi lớp" : "Lớp " + filters.lop} (${total.toLocaleString("vi-VN")} sinh viên)`
+      : `${total.toLocaleString("vi-VN")} ${noun}${filtered ? " khớp bộ lọc" : ""}`} headerRight={!!total && <div className="flex flex-wrap justify-end gap-2">
+      <a className="btn-outline" href={"/api/admin/accounts" + queryString({ role, ...filters, ...sorting })}>Xuất danh sách</a>
+      {filters.state !== "locked" && <PasswordFile key={view} role={role} filters={filters} />}
+    </div>}>
+      {/* Khóa của các khối cạnh nhau phải khác nhau, trùng là React nhân đôi bộ lọc mỗi lần đổi. */}
+      <Form action="" className="filter-bar" key={"loc" + view}>
+        <input className="input" type="search" name="q" defaultValue={filters.q} aria-label={"Tìm " + noun}
           placeholder={student ? "Họ tên, mã ĐTC, lớp, email, điện thoại" : "Họ tên, email, điện thoại"} />
         {student && filters.lop && <input type="hidden" name="lop" value={filters.lop} />}
-        <input className="input max-w-44" name="khoa" defaultValue={filters.khoa} aria-label="Khoa" placeholder="Khoa" />
-        <select className="input w-auto" name="state" defaultValue={filters.state} aria-label="Trạng thái">
+        <input className="input max-w-36" name="khoa" defaultValue={filters.khoa} aria-label="Khoa" placeholder="Khoa" />
+        <select className="input" name="state" defaultValue={filters.state} aria-label="Trạng thái">
           {ACCOUNT_STATES[role].map(([value, label]) => <option key={value} value={value}>{label}</option>)}
         </select>
         {Object.entries({ ...sorting, size: params.size }).map(([key, value]) => value && <input key={key} type="hidden" name={key} value={value} />)}
@@ -81,7 +84,7 @@ export async function AccountList({ role, search }: { role: AccountRole; search:
         {filtered && <Link className="text-link" href={path}>Xóa bộ lọc</Link>}
       </Form>
       {!people.length ? <EmptyMessage>{filtered ? "Không tìm thấy. Thử gõ một phần họ tên có dấu, hoặc mã." : `Chưa có ${noun}.`}</EmptyMessage> :
-        <AccountTable key={JSON.stringify(filters)} role={role} people={people} total={total} filters={filters} classSizes={student && sort === "class" && !filters.lop ? Object.fromEntries(sizes) : undefined} sorting={sorting} size={params.size}
+        <AccountTable key={"bang" + view} role={role} people={people} total={total} filters={filters} classSizes={student && sort === "class" && !filters.lop ? Object.fromEntries(sizes) : undefined} sorting={sorting} size={params.size}
           courses={(courses as any[]).map(c => ({ value: c.id, label: `${c.code} · ${c.subjects?.name} · ${c.semester}` }))} />}
       <Pager path={path} params={{ ...filters, ...sorting }} page={page} size={size} total={total} />
     </Card>

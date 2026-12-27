@@ -8,7 +8,6 @@ import Link from "next/link";
 import { ClassTable, type ClassRow } from "@/components/admin/ClassTable";
 import { Pager } from "@/components/common/Pager";
 import { Card, EmptyMessage, PageTitle } from "@/components/common/PageParts";
-import { SearchSelect } from "@/components/common/SearchSelect";
 import { requireUserForPage } from "@/lib/auth/current-user";
 import { duplicateCodes } from "@/lib/common/codes";
 import { WEEKDAY_NAMES } from "@/lib/common/format-display";
@@ -34,6 +33,12 @@ export default async function CourseListPage({searchParams}:{searchParams:Promis
   else if (lecturer==="none") query = query.is("lecturer_id", null);
   else if (lecturer) query = query.eq("lecturer_id", lecturer);
   if (semester) query = query.eq("semester", semester);
+  if(archive==="unassigned"&&administrator) query=query.is("lecturer_id",null);
+  if(archive==="live"&&administrator) {
+    const {data:now,error}=await db.from("class_sessions").select("course_id").eq("status","open").gt("closes_at",new Date().toISOString()).limit(500);
+    if(error)throw error;
+    query=query.in("id",now.map(s=>s.course_id));
+  }
   query=query.eq("archived",archive==="1");
   const term=q.trim().slice(0,100);
   if(term){
@@ -59,24 +64,23 @@ export default async function CourseListPage({searchParams}:{searchParams:Promis
   // Mã lớp trùng nhau trong cùng học kỳ (chỉ khác hoa thường, khoảng trắng) còn sót từ trước.
   const clashes=duplicateCodes(codes.map(c=>c.code+" · "+c.semester));
   const waiting=courses.length?await createAdminSupabaseClient().from("join_requests").select("course_id").in("course_id",courses.map(c=>c.id)):{data:[]};
-  const live=!administrator&&courses.length?await db.from("class_sessions").select("id,course_id").in("course_id",courses.map(c=>c.id)).eq("status","open").gt("closes_at",new Date().toISOString()):{data:[]};
+  const live=courses.length?await db.from("class_sessions").select("id,course_id").in("course_id",courses.map(c=>c.id)).eq("status","open").gt("closes_at",new Date().toISOString()):{data:[]};
   const openSession=new Map((live.data||[]).map(s=>[s.course_id,s.id]));
   const counts=new Map<string,number>();
   for(const r of waiting.data||[]) counts.set(r.course_id,(counts.get(r.course_id)||0)+1);
   const people=teachers.map(t=>({value:t.id,label:`${t.full_name} (${t.email})`}));
   const rows:ClassRow[]=administrator?courses.map(c=>({id:c.id,code:c.code,subject:c.subjects?.name??"",semester:c.semester,
-    lecturerId:c.lecturer_id,lecturer:c.profiles?.full_name??null,students:c.enrollments[0]?.count??0,capacity:c.capacity,waiting:counts.get(c.id)??0,
+    lecturerId:c.lecturer_id,lecturer:c.profiles?.full_name??null,students:c.enrollments[0]?.count??0,capacity:c.capacity,waiting:counts.get(c.id)??0,openSession:openSession.get(c.id),
     schedule:[...c.course_schedules].sort((a:any,b:any)=>a.weekday-b.weekday||a.start_period-b.start_period)
       .map((s:any)=>`${WEEKDAY_NAMES[s.weekday]}, tiết ${s.start_period}–${s.start_period+s.periods-1}`)})):[];
-  const params={q,semester,lecturer,archive:archive==="1"?"1":""};
+  const params={q,semester,lecturer,archive:archive&&archive!=="0"?archive:""};
   return (
     <>
       <PageTitle
         title={administrator ? "Lớp học phần" : "Lớp của tôi"}
         actions={<div className="flex flex-wrap gap-2">
           {administrator ? <>
-            <Link href="/bai-tap" className="btn-outline">Bài tập mọi lớp</Link>
-            <Link href="/quan-tri/nhap?loai=batchClass" className="btn-outline">Nhập Excel</Link>
+            <Link href="/quan-tri/nhap?loai=batchClass" className="btn-outline">Nhập từ Excel</Link>
             <Link href="/quan-tri/lop" className="btn-primary">+ Tạo lớp</Link>
           </> : <>
             <Link href="/bai-tap" className="btn-outline">Bài tập mọi lớp</Link>
@@ -84,16 +88,17 @@ export default async function CourseListPage({searchParams}:{searchParams:Promis
           </>}
         </div>}
       />
-      <Form action="" className="mb-4 flex flex-wrap items-center gap-3">
-        <input key={q} className="input max-w-xs" type="search" name="q" defaultValue={q} aria-label="Tìm lớp" placeholder={administrator?"Mã lớp, học phần, giảng viên":"Mã lớp, học phần"}/>
-        <select className="input w-auto" name="semester" aria-label="Học kỳ" defaultValue={semester}>
+      <Form action="" className="filter-bar">
+        <input key={q} className="input" type="search" name="q" defaultValue={q} aria-label="Tìm lớp" placeholder={administrator?"Mã lớp, học phần, giảng viên":"Mã lớp, học phần"}/>
+        <select key={semester||"all"} className="input" name="semester" aria-label="Học kỳ" defaultValue={semester}>
           <option value="">Mọi học kỳ</option>{terms.map(([term])=><option key={term} value={term}>{term}</option>)}
         </select>
-        {administrator && <div className="min-w-0 basis-64"><SearchSelect key={lecturer} name="lecturer" defaultValue={lecturer} label="Giảng viên" placeholder="Gõ tên giảng viên" emptyLabel="Mọi giảng viên"
-          options={[{value:"none",label:"Chưa phân công"},...people]}/></div>}
-        <select className="input w-auto" name="archive" aria-label="Trạng thái" defaultValue={archive}><option value="0">Đang hoạt động</option><option value="1">Đã lưu trữ</option></select>
+        {administrator && lecturer && <input type="hidden" name="lecturer" value={lecturer}/>}
+        <select key={archive} className="input" name="archive" aria-label="Trạng thái" defaultValue={archive}><option value="0">Đang hoạt động</option>
+          {administrator && <><option value="live">Đang mở điểm danh</option><option value="unassigned">Chưa có giảng viên</option></>}
+          <option value="1">Đã lưu trữ</option></select>
         <button className="btn-outline shrink-0">Lọc</button>
-        {(q||semester||lecturer||archive==="1")&&<Link className="text-link" href="/giang-vien/lop">Xóa lọc</Link>}
+        {(q||semester||lecturer||params.archive)&&<Link className="text-link" href="/giang-vien/lop">Xóa lọc</Link>}
       </Form>
       {!!clashes.length && <p role="alert" className="mb-4 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">Có mã lớp đang trùng: {clashes.slice(0,5).map(group=>group.join(" và ")).join("; ")}{clashes.length>5&&` và ${clashes.length-5} nhóm khác`}. Mở một lớp, vào tab Thiết lập để đổi mã.</p>}
       {courses.length && administrator ? (
