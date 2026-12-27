@@ -6,6 +6,7 @@
 import Form from "next/form";
 import Link from "next/link";
 import { ClassHeader } from "@/components/common/ClassHeader";
+import { LeaveRequests } from "@/components/common/LeaveRequests";
 import { Card, EmptyMessage, StatusBadge } from "@/components/common/PageParts";
 import { Remove } from "@/components/common/Remove";
 import { SessionActions } from "@/components/common/SessionActions";
@@ -54,6 +55,7 @@ export default async function ClassRollPage({ params, searchParams }: { params: 
 
   return <>
     <ClassHeader id={courseId} tab="diem-danh" />
+    {!course.archived && <LeaveRequests courseId={courseId} />}
     <div className="mb-4 flex flex-wrap gap-2" role="group" aria-label="Cách xem">
       <Link className={book ? "btn-outline" : "btn-primary"} href={"/giang-vien/lop/" + courseId} aria-current={book ? undefined : "true"}>Các buổi ({list.length})</Link>
       <Link className={book ? "btn-primary" : "btn-outline"} href={"/giang-vien/lop/" + courseId + "?v=so"} aria-current={book ? "true" : undefined}>Sổ cả kỳ</Link>

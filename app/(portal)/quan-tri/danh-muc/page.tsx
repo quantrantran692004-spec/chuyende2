@@ -2,6 +2,7 @@
 import Form from "next/form";
 import Link from "next/link";
 import { RoomForm } from "../phong/RoomForm";
+import { SemesterArchive } from "@/components/admin/SemesterArchive";
 import { CopyButton } from "@/components/common/CopyButton";
 import { Pager } from "@/components/common/Pager";
 import { Card, EmptyMessage, PageTitle } from "@/components/common/PageParts";
@@ -45,6 +46,8 @@ export default async function CatalogPage({searchParams}:{searchParams:Promise<{
     </div>;
   } else if (tab === "hoc-ky") {
     const terms = await semesterCounts(db);
+    const finished = await fetchAll((a,b) => db.from("courses").select("semester").eq("archived",true).order("id").range(a,b));
+    const archivedOf = (term: string) => finished.filter(c => c.semester === term).length;
     content = <Card title="Học kỳ đang dùng" className="max-w-2xl">
       <p className="mb-3 text-sm">Học kỳ xuất hiện khi tạo lớp. Nếu gõ sai tên, đổi tại đây để sửa cho mọi lớp của học kỳ đó.</p>
       {!terms.length && <EmptyMessage>Chưa có lớp nào.</EmptyMessage>}
@@ -56,6 +59,7 @@ export default async function CatalogPage({searchParams}:{searchParams:Promise<{
             <label className="col-span-full">Tên mới<input className="input" name="to" required minLength={2} defaultValue={term}/></label>
           </SchoolForm>
         </details>
+        <div className="w-full"><SemesterArchive semester={term} active={count - archivedOf(term)} archived={archivedOf(term)}/></div>
       </div>)}
     </Card>;
   } else {

@@ -5,6 +5,7 @@ import { SessionRefresh } from "@/components/common/SessionRefresh";
 import type { UserProfile } from "@/lib/auth/current-user";
 import { myCourses } from "@/lib/common/courses";
 import { formatDate, formatDateTime, getVietnameseWeekday, WEEKDAY_NAMES } from "@/lib/common/format-display";
+import { pendingLeaves } from "@/lib/common/leave-list";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin-client";
 import { createServerSupabaseClient } from "@/lib/supabase/server-client";
 
@@ -24,6 +25,7 @@ export async function LecturerToday({ user }: { user: UserProfile }) {
   ]) : [empty, empty, empty, empty];
   if (schedules.error || sessions.error || suspects.error || joins.error) throw new Error("Không tải được dữ liệu hôm nay.");
 
+  const leaves = await pendingLeaves(ids);
   const course = (id: string) => courses.find(c => c.id === id);
   const live = (sessions.data as any[]).filter(s => s.status === "open" && Date.parse(s.opens_at) <= +now && +now < Date.parse(s.closes_at));
   const liveOf = (courseId: string) => live.find(s => s.course_id === courseId);
@@ -52,6 +54,11 @@ export async function LecturerToday({ user }: { user: UserProfile }) {
   for (const row of joins.data as any[]) requests.set(row.course_id, (requests.get(row.course_id) ?? 0) + 1);
   for (const [id, count] of requests) todos.push({ key: "j" + id, tag: "Vào lớp", title: `${count} sinh viên xin vào lớp`,
     detail: course(id)?.code ?? "", href: `/giang-vien/lop/${id}/sinh-vien`, action: "Xem" });
+
+  const excuses = new Map<string, number>();
+  for (const leave of leaves) excuses.set(leave.courseId, (excuses.get(leave.courseId) ?? 0) + 1);
+  for (const [id, count] of excuses) todos.push({ key: "p" + id, tag: "Xin phép", title: `${count} đơn xin phép vắng`,
+    detail: course(id)?.code ?? "", href: `/giang-vien/lop/${id}`, action: "Xem" });
 
   return <>
     <SessionRefresh />
