@@ -19,7 +19,7 @@ export default async function ProfilePage() {
     { label: "Họ và tên", value: currentUser.full_name },
     { label: "Vai trò", value: ROLE_NAMES[currentUser.role] },
     { label: "Mã ĐTC", value: currentUser.student_code },
-    { label: "Lớp", value: currentUser.class_name },
+    { label: "Lớp hành chính", value: currentUser.class_name },
     { label: "Khoa", value: currentUser.faculty },
     { label: "Email", value: currentUser.email },
     { label: "Điện thoại", value: currentUser.phone },

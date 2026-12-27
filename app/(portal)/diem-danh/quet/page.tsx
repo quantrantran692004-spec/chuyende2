@@ -18,7 +18,7 @@ export default async function ScanPage({ searchParams }: ScanPageProps) {
   const db = await createServerSupabaseClient();
   const {data, error} = await db.from("devices").select("id").eq("user_id",user.id).is("revoked_at",null).maybeSingle();
   if (error) throw error;
-  if (!data) redirect("/ca-nhan/thiet-bi");
+  if (!data) redirect("/ca-nhan/thiet-bi?quet=1");
   const addressParams = await searchParams;
 
   const hasCodeInAddress = Boolean(addressParams.s && addressParams.n && addressParams.sig);

@@ -6,15 +6,16 @@ import { Card, EmptyMessage, PageTitle } from "@/components/common/PageParts";
 import { requireUserForPage } from "@/lib/auth/current-user";
 import { absenceReport } from "@/lib/common/absence-report";
 import { pageOf, plain } from "@/lib/common/list-search";
-import { semesterCounts } from "@/lib/common/semesters";
+import { currentSemester, semesterCounts } from "@/lib/common/semesters";
 import { createServerSupabaseClient } from "@/lib/supabase/server-client";
 
 export default async function AbsencePage({ searchParams }: { searchParams: Promise<{ semester?: string; q?: string; page?: string; size?: string }> }) {
   await requireUserForPage(["admin"]);
   const asked = await searchParams;
   const q = (asked.q ?? "").trim().slice(0, 100);
-  const terms = (await semesterCounts(await createServerSupabaseClient())).map(([term]) => term);
-  const semester = terms.find(term => term === asked.semester) ?? terms[0] ?? "";
+  const db = await createServerSupabaseClient();
+  const terms = (await semesterCounts(db)).map(([term]) => term);
+  const semester = terms.find(term => term === asked.semester) ?? await currentSemester(db, terms) ?? "";
   const all = semester ? await absenceReport(semester) : [];
   const rows = q ? all.filter(r => plain([r.studentCode, r.name, r.className, r.courseCode, r.subject, r.lecturer].join(" ")).includes(plain(q))) : all;
   const { page: wanted, size } = pageOf(asked);
@@ -34,7 +35,7 @@ export default async function AbsencePage({ searchParams }: { searchParams: Prom
     <Card title={`${rows.length.toLocaleString("vi-VN")} lượt cảnh báo`}>
       {!rows.length ? <EmptyMessage>{q ? "Không tìm thấy." : "Chưa có sinh viên nào vắng quá 20%."}</EmptyMessage> :
         <div className="table-scroll"><table className="table table-compact">
-          <thead><tr><th>STT</th><th>Mã ĐTC</th><th>Họ và tên</th><th>Lớp</th><th>Lớp học phần</th><th>Giảng viên</th><th>Vắng</th></tr></thead>
+          <thead><tr><th>STT</th><th>Mã ĐTC</th><th>Họ và tên</th><th>Lớp hành chính</th><th>Lớp học phần</th><th>Giảng viên</th><th>Vắng</th></tr></thead>
           <tbody>{rows.slice((page - 1) * size, page * size).map((r, i) => <tr key={r.studentId + r.courseId}>
             <td>{(page - 1) * size + i + 1}</td><td>{r.studentCode}</td>
             <td><Link className="text-link" prefetch={false} href={"/quan-tri/sinh-vien/" + r.studentId}>{r.name}</Link></td>

@@ -32,10 +32,23 @@ export default async function StudyResultPage() {
   const summarize = (list: typeof all) => summarizeGrades(list.map(r => ({ total: r.grade?.total_score, credits: r.course.subjects?.credits ?? 0 })));
   const whole = summarize(all);
 
+  /** Tổng kết một học kỳ; tích lũy tính từ học kỳ đầu đến hết học kỳ đó. */
+  const termSum = (index: number) => {
+    const list = all.filter(r => r.course.semester === terms[index]);
+    const sum = summarize(list), soFar = summarize(all.filter(r => terms.indexOf(r.course.semester) <= index));
+    return <dl className={styles.termSum}>
+      <div><dt>TB học kỳ (hệ 10)</dt><dd>{sum.average10}</dd></div>
+      <div><dt>TB học kỳ (hệ 4)</dt><dd>{sum.average}</dd></div>
+      <div><dt>TB tích lũy (hệ 4)</dt><dd>{soFar.average}</dd></div>
+      <div><dt>Tín chỉ đạt học kỳ</dt><dd>{sum.passed}/{list.reduce((n, r) => n + (r.course.subjects?.credits ?? 0), 0)}</dd></div>
+      <div><dt>Tín chỉ tích lũy</dt><dd>{soFar.passed}</dd></div>
+    </dl>;
+  };
+
   const tests = Array.from({ length: TEST_COUNT }, (_, i) => i);
 
   const info: [string, string | null][] = [
-    ["Họ và tên", user.full_name], ["Mã sinh viên", user.student_code], ["Lớp hành chính", user.class_name],
+    ["Họ và tên", user.full_name], ["Mã ĐTC", user.student_code], ["Lớp hành chính", user.class_name],
     ["Khoa", user.faculty], ["Ngày sinh", user.date_of_birth?.split("-").reverse().join("/") ?? null], ["Email", user.email], ["Điện thoại", user.phone],
     ["TB tích lũy (hệ 4)", whole.average], ["TB tích lũy (hệ 10)", whole.average10], ["Tín chỉ tích lũy", String(whole.passed)],
   ];
@@ -47,7 +60,7 @@ export default async function StudyResultPage() {
       <Facts items={info} />
     </section>
     <Card main title="Điểm các học phần theo học kỳ">
-      {all.length ? <div className="table-scroll"><table className={"sheet " + styles.stack}>
+      {all.length ? <><div className={"table-scroll " + styles.marksTable}><table className="sheet">
         <thead>
           <tr>
             <th rowSpan={2}>STT</th><th rowSpan={2}>Mã lớp</th><th rowSpan={2} className={styles.name}>Tên học phần</th><th rowSpan={2}>Số TC</th>
@@ -58,38 +71,42 @@ export default async function StudyResultPage() {
         </thead>
         <tbody>{terms.map((term, termIndex) => {
           const list = all.filter(r => r.course.semester === term);
-          const sum = summarize(list);
-          // Tích lũy tính từ học kỳ đầu đến hết học kỳ này.
-          const soFar = summarize(all.filter(r => terms.indexOf(r.course.semester) <= termIndex));
           return <Fragment key={term}>
             <tr className="group"><th colSpan={11 + TEST_COUNT}>Học kỳ {term}</th></tr>
             {list.map(({ course, grade }, index) => {
               const letter = toLetterGrade(grade?.total_score);
               return <tr key={course.id}>
-                <td data-label="STT" className="num">{index + 1}</td>
-                <td data-label="Mã lớp">{course.code}</td>
+                <td className="num">{index + 1}</td>
+                <td>{course.code}</td>
                 <td className={styles.name}>{course.subjects?.name}</td>
-                <td data-label="Số TC" className="num">{course.subjects?.credits}</td>
-                <td data-label="Chuyên cần" className="num">{showScore(grade?.attendance_score)}</td>
-                {tests.map(i => <td key={i} data-label={"Kiểm tra " + (i + 1)} className="num">{showScore(grade?.test_scores?.[i])}</td>)}
-                <td data-label="Quá trình" className="num">{showScore(grade?.process_score)}</td>
-                <td data-label="Thi" className="num">{showScore(grade?.exam_score)}</td>
-                <td data-label="Tổng kết" className="num"><strong>{showScore(grade?.total_score)}</strong></td>
-                <td data-label="Thang 4" className="num">{letter ? toFourPoint(letter) : "—"}</td>
-                <td data-label="Điểm chữ" className="num"><strong>{letter || "—"}</strong></td>
-                <td data-label="Kết quả" className={"num " + (letter === "F" ? styles.bad : letter ? styles.good : styles.muted)}>{letter === "F" ? "Không đạt" : letter ? "Đạt" : "Chưa có điểm"}</td>
+                <td className="num">{course.subjects?.credits}</td>
+                <td className="num">{showScore(grade?.attendance_score)}</td>
+                {tests.map(i => <td key={i} className="num">{showScore(grade?.test_scores?.[i])}</td>)}
+                <td className="num">{showScore(grade?.process_score)}</td>
+                <td className="num">{showScore(grade?.exam_score)}</td>
+                <td className="num"><strong>{showScore(grade?.total_score)}</strong></td>
+                <td className="num">{letter ? toFourPoint(letter) : "—"}</td>
+                <td className="num"><strong>{letter || "—"}</strong></td>
+                <td className={"num " + (letter === "F" ? styles.bad : letter ? styles.good : styles.muted)}>{letter === "F" ? "Không đạt" : letter ? "Đạt" : "Chưa có điểm"}</td>
               </tr>;
             })}
-            <tr className="sum"><td colSpan={11 + TEST_COUNT} className={styles.wide}><dl className={styles.termSum}>
-              <div><dt>TB học kỳ (hệ 10)</dt><dd>{sum.average10}</dd></div>
-              <div><dt>TB học kỳ (hệ 4)</dt><dd>{sum.average}</dd></div>
-              <div><dt>TB tích lũy (hệ 4)</dt><dd>{soFar.average}</dd></div>
-              <div><dt>Tín chỉ đạt học kỳ</dt><dd>{sum.passed}/{list.reduce((n, r) => n + (r.course.subjects?.credits ?? 0), 0)}</dd></div>
-              <div><dt>Tín chỉ tích lũy</dt><dd>{soFar.passed}</dd></div>
-            </dl></td></tr>
+            <tr className="sum"><td colSpan={11 + TEST_COUNT}>{termSum(termIndex)}</td></tr>
           </Fragment>;
         })}</tbody>
-      </table></div> : <EmptyMessage>Bạn chưa học lớp nào.</EmptyMessage>}
+      </table></div>
+      <div className={styles.marksList}>{terms.map((term, termIndex) => <section key={term}>
+        <h3>Học kỳ {term}</h3>
+        {all.filter(r => r.course.semester === term).map(({ course, grade }) => {
+          const letter = toLetterGrade(grade?.total_score);
+          const parts: [string, unknown][] = [["Số tín chỉ", course.subjects?.credits], ["Chuyên cần", grade?.attendance_score], ...tests.map((i): [string, unknown] => ["Kiểm tra " + (i + 1), grade?.test_scores?.[i]]),
+            ["Quá trình", grade?.process_score], ["Thi", grade?.exam_score], ["Thang 4", letter ? toFourPoint(letter) : null]];
+          return <details key={course.id}>
+            <summary><b>{course.subjects?.name}</b>{letter ? <><b>{showScore(grade?.total_score)} · {letter}</b><span className={letter === "F" ? styles.bad : styles.good}>{letter === "F" ? "Không đạt" : "Đạt"}</span></> : <span className={styles.muted}>Chưa có điểm</span>}<small>{course.code}</small></summary>
+            <dl>{parts.filter(([, score]) => score != null).map(([label, score]) => <div key={label}><dt>{label}</dt><dd>{String(score)}</dd></div>)}</dl>
+          </details>;
+        })}
+        <div className={styles.sum}>{termSum(termIndex)}</div>
+      </section>)}</div></> : <EmptyMessage>Bạn chưa học lớp nào.</EmptyMessage>}
       <p className={styles.legend}>Quá trình 30% (gồm chuyên cần và các bài kiểm tra) · Thi 70% · Học phần đạt khi tổng kết từ 4.0 trở lên.</p>
     </Card>
   </>;

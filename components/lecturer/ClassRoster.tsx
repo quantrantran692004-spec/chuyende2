@@ -58,7 +58,7 @@ export function ClassRoster({ courseId, archived, students, start }: { courseId:
       <thead><tr>
         {!archived && <th><input type="checkbox" aria-label="Chọn cả trang" checked={students.every(s => picked.includes(s.id))}
           onChange={event => setPicked(event.target.checked ? students.map(s => s.id) : [])} /></th>}
-        <th>STT</th><th>Mã SV</th><th>Họ và tên</th><th>Ngày sinh</th><th>Lớp hành chính</th><th>Email</th><th>Tài khoản</th><th>Vắng</th><th>Thao tác</th>
+        <th>STT</th><th>Mã ĐTC</th><th>Họ và tên</th><th>Ngày sinh</th><th>Lớp hành chính</th><th>Email</th><th>Tài khoản</th><th>Vắng</th><th>Thao tác</th>
       </tr></thead>
       <tbody>{students.map((student, i) => {
         const profile = `/giang-vien/lop/${courseId}/sinh-vien/${student.id}`;

@@ -63,7 +63,7 @@ export function SchoolForm({ action, label, children, compact, secondary, danger
   return <form className={compact ? "" : "school-form"} onSubmit={send}>
     {children}
     <div className="col-span-full flex flex-wrap items-center gap-3">
-      <button type="submit" className={compact ? "text-sm underline text-ictu-red" : danger ? "btn-danger" : secondary ? "btn-outline" : "btn-primary"} disabled={pending}>
+      <button type="submit" className={compact ? "text-link reject-link" : danger ? "btn-danger" : secondary ? "btn-outline" : "btn-primary"} disabled={pending}>
         {pending ? "Đang lưu…" : label}
       </button>
       {feedback?.ok && action==="lecturer" && pathname!=="/quan-tri/lop" && <Link className="btn-outline" href="/quan-tri/lop">Tạo lớp cho giảng viên</Link>}

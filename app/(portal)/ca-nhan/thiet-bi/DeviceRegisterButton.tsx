@@ -10,7 +10,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { getDeviceFingerprint } from "@/lib/attendance/device-fingerprint";
 
-export function DeviceRegisterButton({ buttonLabel }: { buttonLabel: string }) {
+export function DeviceRegisterButton({ buttonLabel, scanNext }: { buttonLabel: string; /** Gắn xong thì quay lại trang quét mã. */ scanNext?: boolean }) {
   const router = useRouter();
   const [resultMessage, setResultMessage] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
@@ -27,7 +27,8 @@ export function DeviceRegisterButton({ buttonLabel }: { buttonLabel: string }) {
     const responseBody = await response.json().catch(() => ({}));
     setResultMessage(responseBody.message ?? (response.ok ? "Xong" : "Có lỗi"));
     setReady(response.ok);
-    if (response.ok) router.refresh();
+    if (response.ok && scanNext) router.push("/diem-danh/quet");
+    else if (response.ok) router.refresh();
     } catch {
       setResultMessage("Chưa thể gắn máy. Hãy dùng HTTPS, cho phép lưu dữ liệu và kiểm tra kết nối.");
     } finally { setIsSending(false); }

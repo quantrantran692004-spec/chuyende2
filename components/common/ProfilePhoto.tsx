@@ -43,14 +43,14 @@ export function ProfilePhoto({id,photo,editable=false}:{id:string;photo?:string|
     {loaded||photo ? <img src={loaded||photo||undefined} loading="lazy" alt="Ảnh hồ sơ" width={editable?88:44} height={editable?88:44} className="rounded-lg object-cover" /> :
       <span className="text-xs text-slate-500">Chưa có ảnh</span>}
     {editable && <div className="min-w-0">
-      <label className="label">Cập nhật ảnh chân dung
-        <input className="input mt-2" type="file" disabled={busy} accept="image/jpeg,image/png,image/webp" onChange={e=>{
+      <label className="btn-outline cursor-pointer">{loaded||photo ? "Đổi ảnh" : "Thêm ảnh"}
+        <input className="sr-only" type="file" disabled={busy} accept="image/jpeg,image/png,image/webp" onChange={e=>{
           const file=e.currentTarget.files?.[0];
           if (file) void upload(file);
           e.currentTarget.value="";
         }}/>
       </label>
-      <p role="status" className="text-xs text-slate-600">{busy ? "Đang lưu…" : message || "Ảnh vuông, tối đa 5 MB. Giảng viên dùng để đối chiếu tại lớp."}</p>
+      <p role="status" className="mt-2 text-xs text-slate-600">{busy ? "Đang lưu…" : message || "Ảnh vuông, tối đa 5 MB. Giảng viên dùng để đối chiếu tại lớp."}</p>
     </div>}
   </div>;
 }

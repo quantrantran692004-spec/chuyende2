@@ -30,7 +30,7 @@ const guestCalls = (rows: PendingRoll[], note?: string): ApproveCall[] => rows.m
 
 export function RollReview({ scans, guests }: { scans: PendingRoll[]; guests: PendingRoll[] }) {
   const [scope, setScope] = useState("");
-  const [hadGuests] = useState(guests.length > 0); // duyệt xong dòng cuối vẫn giữ khung để thấy kết quả
+  const [hadScans] = useState(scans.length > 0), [hadGuests] = useState(guests.length > 0); // duyệt xong dòng cuối vẫn giữ khung để thấy kết quả
   const all = [...scans, ...guests];
   const sessions = new Map<string, { title: string; at: string; count: number }>();
   for (const row of all) {
@@ -59,12 +59,12 @@ export function RollReview({ scans, guests }: { scans: PendingRoll[]; guests: Pe
       </select>
     </label>}
     {/* Đổi buổi đang xem thì bỏ các dòng đã chọn, tránh duyệt nhầm dòng không còn thấy. */}
-    <Card main className="mb-5" title={`Lượt điểm danh chờ duyệt (${mine.length})`}>
+    {(!!mine.length || hadScans || !outside.length) && <Card main className="mb-5" title={`Lượt điểm danh chờ duyệt (${mine.length})`}>
       <ApproveTable key={scope} rows={mine} columns={[photo, person, session, time, why]} what="lượt" approve={reviewCalls} reject={reviewCalls}
         confirmNote="Mọi người trong danh sách được ghi có mặt. Muốn đổi lại thì vào buổi học, bấm Sửa ở từng người."
         empty="Không có lượt nào đang chờ. Lượt quét ngoài vị trí lớp, sai wifi hoặc quét từ ảnh tải lên sẽ hiện ở đây kèm ảnh." />
-    </Card>
-    {(!!outside.length || hadGuests) && <Card title={`Quét khi chưa có tên trong lớp (${outside.length})`}>
+    </Card>}
+    {(!!outside.length || hadGuests) && <Card main={!mine.length && !!outside.length} title={`Quét khi chưa có tên trong lớp (${outside.length})`}>
       <ApproveTable key={scope} rows={outside} what="người" empty="Không còn ai chờ xác minh." approve={guestCalls} reject={guestCalls}
         confirmNote="Chỉ duyệt khi đã đối chiếu ảnh và thẻ. Duyệt là thêm vào lớp và ghi có mặt; người chưa có tài khoản sẽ được giữ lại để bạn cấp tài khoản trong buổi học."
         columns={[photo, { ...person, cell: row => <><b className="block">{row.name}</b>{row.studentCode || "Chưa có mã"} · {row.guest!.className}<small className="block">{row.guest!.email}</small></> }, session, time,

@@ -7,6 +7,7 @@ import styles from "@/components/student/student.module.css";
 import { requireUserForPage } from "@/lib/auth/current-user";
 import { isOverAbsence } from "@/lib/common/absence";
 import { formatDate, formatDateTime, formatTime, WEEKDAY_NAMES } from "@/lib/common/format-display";
+import { CLASS_MENU } from "@/lib/common/class-menu";
 import { showScore, testScores, toLetterGrade } from "@/lib/common/grades";
 import { ATTENDANCE_STATUS_NAMES } from "@/lib/common/labels";
 import { LEAVE_PREFIX, parseLeave } from "@/lib/common/leave";
@@ -14,6 +15,8 @@ import { createAdminSupabaseClient } from "@/lib/supabase/admin-client";
 import { createServerSupabaseClient } from "@/lib/supabase/server-client";
 
 const TABS = ["diem-danh", "bai-tap", "diem", "lich", "lich-thi"] as const;
+/** Mục lớn trên hàng tab, dùng chung tên và hình với trang lớp của giảng viên. */
+const GROUPS: Record<string, readonly string[]> = { "diem-danh": ["diem-danh"], "bai-tap": ["bai-tap"], diem: ["diem"], lich: ["lich", "lich-thi"] };
 
 export default async function MyClass({ params, searchParams }: {
   params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string }>;
@@ -48,6 +51,7 @@ export default async function MyClass({ params, searchParams }: {
   const history = (marks.data as any[]).sort((a, b) => a.class_sessions.opens_at.localeCompare(b.class_sessions.opens_at));
   const count = (status: string) => history.filter(m => m.status === status).length;
   const absent = count("absent");
+  const scanned = history.some(m => m.scanned_at);
   const now = Date.now();
   const work = (tasks.data as any[]).map(task => {
     const answer = task.submissions[0];
@@ -57,17 +61,21 @@ export default async function MyClass({ params, searchParams }: {
   const scored = work.filter(t => t.answer?.score != null);
   // Đơn gửi sau cùng của mỗi buổi là đơn đang có hiệu lực.
   const leaves = new Map(requests.data.map(r => [parseLeave(r.content)?.attendanceId, r]));
-  const tabLabels = { "diem-danh": "Điểm danh", "bai-tap": `Bài tập (${work.length})`, diem: "Điểm", lich: "Lịch học", "lich-thi": "Lịch thi" };
   const score = grade.data as any;
   const tests = testScores(score);
 
   return <>
     <PageTitle title={`${course.subjects?.name} · ${course.code}`} course={{ id, code: course.code }}
       note={[`Học kỳ ${course.semester}`, `${course.subjects?.credits} tín chỉ`, lecturerName && "Giảng viên: " + lecturerName].filter(Boolean).join(" · ")} />
-    <nav className={"tabs " + styles.classTabs} aria-label="Mục của lớp">
-      {TABS.map(key => <Link key={key} href={`/lop/${id}?tab=${key}`} replace scroll={false} prefetch={false}
-        aria-current={tab === key ? "page" : undefined}>{tabLabels[key]}</Link>)}
+    <nav className="tabs class-tabs" aria-label="Mục của lớp">
+      {CLASS_MENU.filter(group => group.key in GROUPS).map(group => <Link key={group.key} href={`/lop/${id}?tab=${group.key}`} replace scroll={false} prefetch={false}
+        aria-current={GROUPS[group.key].includes(tab) ? "page" : undefined}>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d={group.icon} /></svg><span>{group.label}</span></Link>)}
     </nav>
+    {GROUPS.lich.includes(tab) && <nav className="sub-tabs" aria-label="Loại lịch">
+      <Link href={`/lop/${id}?tab=lich`} replace scroll={false} prefetch={false} aria-current={tab === "lich" ? "page" : undefined}>Lịch học</Link>
+      <Link href={`/lop/${id}?tab=lich-thi`} replace scroll={false} prefetch={false} aria-current={tab === "lich-thi" ? "page" : undefined}>Lịch thi</Link>
+    </nav>}
 
     {tab === "diem-danh" && <>
       <div className={styles.tiles}><StatTiles items={[
@@ -80,18 +88,18 @@ export default async function MyClass({ params, searchParams }: {
       {isOverAbsence(absent, history.length) && <p className={styles.bad + " mb-3 text-sm"}>Cảnh báo: vắng quá 20% số buổi.</p>}
       <Card main title="Danh sách điểm danh" headerRight={<Link className="text-link" href="/diem-danh/lich-su">Bảng cả kỳ</Link>}>
         {history.length ? <div className="table-scroll"><table className={"sheet " + styles.stack}>
-          <thead><tr><th className="num">STT</th><th className={styles.name}>Buổi học</th><th>Giờ quét</th><th>Trạng thái</th><th>Xin phép vắng</th></tr></thead>
+          <thead><tr><th className="num">STT</th><th className={styles.name}>Buổi học</th>{scanned && <th>Giờ quét</th>}<th>Trạng thái</th>{!!absent && <th>Xin phép vắng</th>}</tr></thead>
           <tbody>{history.map((m, i) => {
             const leave = leaves.get(m.id);
             return <tr key={m.id}>
               <td className="num" data-label="STT">{i + 1}</td>
               <td className={styles.name}>{m.class_sessions.title}<div className={styles.muted + " text-xs"}>{formatDateTime(m.class_sessions.opens_at)}</div></td>
-              <td data-label="Giờ quét">{m.scanned_at ? formatTime(m.scanned_at) : "—"}</td>
+              {scanned && <td data-label="Giờ quét">{m.scanned_at ? formatTime(m.scanned_at) : "—"}</td>}
               <td><StatusBadge status={m.status}>{ATTENDANCE_STATUS_NAMES[m.status]}</StatusBadge></td>
-              <td className={styles.wide}>{m.status !== "absent" ? null : leave?.status === "pending" ? <span className={styles.warn}>Đã gửi đơn, chờ duyệt</span> : <>
+              {!!absent && <td className={styles.wide}>{m.status !== "absent" ? null : leave?.status === "pending" ? <span className={styles.warn}>Đã gửi đơn, chờ duyệt</span> : <>
                 {leave?.status === "rejected" && <p className={styles.bad}>Đơn chưa được chấp nhận: {leave.admin_note}</p>}
                 <SendLeave attendanceId={m.id} label={leave?.status === "rejected" ? "Gửi lại đơn" : "Xin phép vắng"} />
-              </>}</td>
+              </>}</td>}
             </tr>;
           })}</tbody>
         </table></div> : <EmptyMessage>Chưa có buổi đã chốt.</EmptyMessage>}

@@ -63,7 +63,7 @@ export function RollRegister({ courseId, archived, sessions, students, marks, st
     <div className="sheet-scroll">
       <table className="sheet register">
         <thead><tr>
-          <th>STT</th><th>Mã SV</th><th className="pin">Họ và tên</th><th>Lớp</th><th>Vắng</th><th>Phép</th>
+          <th>STT</th><th>Mã ĐTC</th><th className="pin">Họ và tên</th><th>Lớp hành chính</th><th>Vắng</th><th>Phép</th>
           {sessions.map((session, i) => <th key={session.id} className={session.open ? "day live" : "day"}>
             <Link href={"/giang-vien/buoi/" + session.id} prefetch={false} title={session.title}>{i + 1}<small>{session.open ? "Đang mở" : session.date}</small></Link>
           </th>)}

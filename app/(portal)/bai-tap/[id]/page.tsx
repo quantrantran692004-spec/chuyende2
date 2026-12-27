@@ -54,7 +54,7 @@ export default async function TaskDetail({params,searchParams}:{params:Promise<{
     </Card>
     <Card main title={`Bài nộp (${answers.data.length}/${roster.data.length}${waiting ? `, ${waiting} chờ chấm` : ""})`}>
       {!roster.data.length ? <EmptyMessage>Lớp chưa có sinh viên.</EmptyMessage> : <div className="table-scroll"><table className="sheet">
-        <thead><tr><th>STT</th><th>Mã SV</th><th>Họ và tên</th><th>Nộp lúc</th><th>Bài làm{gradable && !archived && " và chấm điểm"}</th>{gradable && <th>Điểm</th>}</tr></thead>
+        <thead><tr><th>STT</th><th>Mã ĐTC</th><th>Họ và tên</th><th>Nộp lúc</th><th>Bài làm{gradable && !archived && " và chấm điểm"}</th>{gradable && <th>Điểm</th>}</tr></thead>
         <tbody>{people.map((row, i) => {
           const answer = answersByStudent.get(row.student_id);
           return <tr key={row.student_id}>

@@ -22,15 +22,25 @@ a.item:hover strong { text-decoration:underline; }
 .legend i { width:16px; height:16px; border:1px solid #a9cbe4; background:#e4f0f9; }
 .legend i.exam { background:#fff3c4; border-color:#dfc36a; }
 .bar { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; margin-bottom:12px; }
-.bar form, .bar div { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
-.bar :global(.input) { width:auto; }
+.bar form, .bar > div { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+.bar :global(.input) { width:auto; margin:0; }
+.bar :global(.search-select) { margin:0; }
 .agenda { display:none; }
+.bar a b { display:none; font-weight:inherit; }
+@media (max-width:40rem) {
+  .bar form, .bar > div { width:100%; flex-wrap:nowrap; }
+  .bar form:has(:nth-child(4)) { flex-wrap:wrap; }
+  .bar form > select { flex:1; min-width:0; }
+  .bar > div > a { flex:1; justify-content:center; padding-inline:6px; white-space:nowrap; }
+  .bar > div > a span { display:none; }
+  .bar > div > a b { display:inline; }
+}
 @media (max-width:60rem) {
   .week:global(.sheet) { display:none; }
   .agenda { display:block; }
   .agenda section { margin-bottom:12px; }
   .agenda h3 { padding:7px 10px; margin-bottom:5px; background:var(--band); color:var(--navy); font-size:.875rem; font-weight:700; }
   .agenda h3.today { background:var(--blue); color:var(--surface); }
-  .agenda p { padding:2px 10px; font-size:.8125rem; color:var(--muted); }
+  .agenda p { padding:7px 10px; margin-bottom:12px; border:1px dashed var(--grid); font-size:.8125rem; color:var(--muted); }
   .actions a { min-height:40px; display:inline-flex; align-items:center; }
 }

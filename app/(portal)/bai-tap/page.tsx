@@ -73,20 +73,17 @@ async function ClassAssignments({id}:{id:string}) {
     waiting: gradable ? t.submissions.filter((answer: any) => !answer.graded_at).length as number : 0 }));
   return <>
     <ClassHeader id={id} page="bai-da-giao" />
-    <Card main title={`Bài đã giao (${items.length})`} headerRight={<div className="flex flex-wrap gap-2">
-      {!!items.length && <a className="btn-outline" href={`/api/courses/${id}/roster?loai=bai-tap`}>Xuất Excel bài tập</a>}
-      {!course.archived && <Link className="btn-primary" prefetch={false} href={"/bai-tap/moi?course=" + id}>+ Giao bài mới</Link>}
-    </div>}>
-      {!items.length ? <EmptyMessage>Chưa giao bài nào cho lớp này.</EmptyMessage> : <div className="table-scroll"><table className="sheet">
+    <Card main title={`Bài đã giao (${items.length})`} headerRight={!!items.length && <a className="btn-outline" href={`/api/courses/${id}/roster?loai=bai-tap`}>Xuất Excel bài tập</a>}>
+      {!items.length ? <EmptyMessage>Chưa giao bài nào cho lớp này.</EmptyMessage> : <div className="table-scroll"><table className={"sheet " + styles.stack}>
         <thead><tr><th>STT</th><th>Tên bài</th><th>Hạn nộp</th><th>Trạng thái</th><th>Đã nộp</th>{gradable && <th>Chờ chấm</th>}<th>Thao tác</th></tr></thead>
         <tbody>{items.map((t, i) => <tr key={t.id}>
-          <td className="num">{i + 1}</td>
+          <td className="num" data-label="STT">{i + 1}</td>
           <th scope="row"><Link className="text-link" prefetch={false} href={"/bai-tap/" + t.id}>{t.title}</Link></th>
-          <td className="num">{formatDateTime(t.due_at)}</td>
+          <td className="num" data-label="Hạn nộp">{formatDateTime(t.due_at)}</td>
           <td className="num">{t.closed ? "Đã hết hạn" : "Đang nhận bài"}</td>
-          <td className="num">{t.sent}</td>
-          {gradable && <td className={t.waiting ? "num over" : "num"}>{t.waiting}</td>}
-          <td><span className="row-actions">
+          <td className="num" data-label="Đã nộp">{t.sent}</td>
+          {gradable && <td data-label="Chờ chấm" className={t.waiting ? "num over" : "num"}>{t.waiting}</td>}
+          <td className={styles.wide}><span className="row-actions">
             <Link className="btn-outline" prefetch={false} href={"/bai-tap/" + t.id}>{t.waiting && !course.archived ? "Chấm bài" : "Xem bài nộp"}</Link>
             {!course.archived && <Link className="text-link" prefetch={false} href={`/bai-tap/${t.id}?sua=1`}>Sửa</Link>}
             {!course.archived && !t.sent && <Remove courseId={id} kind="assignments" itemId={t.id} label="Xóa" />}

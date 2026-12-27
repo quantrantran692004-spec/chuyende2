@@ -55,7 +55,7 @@ export function JoinRequests({courseId,rows}:{courseId:string;rows:Applicant[]})
     approve={list=>list.length===1?[{url:"/api/school",name:list[0].name,size:1,body:{action:"decision",decision:"accept",courseId,studentId:list[0].id}}]:[{url:"/api/school",name:"Xin vào lớp",size:list.length,body:{action:"acceptBatch",courseId,studentIds:list.map(row=>row.id)}}]}
     reject={(list,note)=>list.map(row=>({url:"/api/school",name:row.name,size:1,body:{action:"decision",decision:"reject",courseId,studentId:row.id,note}}))}
     columns={[
-      {head:"Mã SV",className:"whitespace-nowrap",cell:row=>row.code},
+      {head:"Mã ĐTC",className:"whitespace-nowrap",cell:row=>row.code},
       {head:"Họ và tên",className:"font-semibold",wide:true,cell:row=>row.name},
       {head:"Lớp hành chính",label:"Lớp",cell:row=>row.className},
     ]}/>;

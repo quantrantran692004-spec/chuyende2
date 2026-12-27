@@ -94,8 +94,6 @@ input,select,textarea { accent-color: var(--blue); }
 .day-heading { display:flex; align-items:center; justify-content:space-between; gap:16px; margin-bottom:24px; flex-wrap:wrap; }
 .day-heading h1 { font-size:1.7rem; font-weight:700; color:var(--navy); }
 .day-heading p, .empty-roll p { color:var(--muted); font-size:.9rem; margin-top:4px; }
-.dashboard { display:grid; grid-template-columns:minmax(0,1.6fr) minmax(0,1fr); gap:24px; align-items:start; }
-.dashboard .card-body { padding-block:8px; }
 .live-roll .card-body { padding-block:16px; }
 .empty-roll { padding:12px 0; }
 .list-row { display:flex; align-items:center; justify-content:space-between; gap:16px; padding:16px 0; font-size:.875rem; }
@@ -138,7 +136,6 @@ a.list-row:hover, a.list-row:hover strong { color:var(--blue); }
   .nav-item { justify-content:start; background:rgb(255 255 255 / 7%); }
   .nav-arrow { margin-left:auto; }
   .nav-sub { position:static; max-width:none; max-height:none; margin-top:4px; border-radius:6px; box-shadow:none; }
-  .dashboard { grid-template-columns:minmax(0,1fr); gap:20px; }
   .identity span:last-child { display:none; }
   .brand-link small { display:none; }
   /* Điện thoại và máy tính bảng dựng đứng: ảnh thành dải đầu trang, biểu mẫu ở dưới */
@@ -419,10 +416,10 @@ a.stat-tile:hover small { text-decoration:underline; }
 .sheet tbody tr.group > th { background:#d5e6f3; color:var(--navy); text-align:left; font-size:.875rem; font-weight:700; }
 .sheet .input { min-height:34px; padding:4px 8px; text-align:center; }
 :is(.table,.sheet) :is(.btn-primary,.btn-outline) { min-height:30px; padding:3px 12px; font-size:.8125rem; white-space:nowrap; }
-:is(.table,.sheet) td .text-link { min-height:0; padding:0; text-decoration:none; font-size:inherit; }
-:is(.table,.sheet) td .text-link:hover { text-decoration:underline; }
+:is(.table,.sheet) tbody :is(td,th) .text-link { min-height:0; padding:0; text-decoration:none; font-size:inherit; }
+:is(.table,.sheet) tbody :is(td,th) .text-link:hover { text-decoration:underline; }
 .quick { display:flex; flex-wrap:wrap; gap:2px 12px; }
-@media (pointer:coarse) { :is(.table,.sheet) :is(.btn-primary,.btn-outline,td .text-link) { min-height:40px; } }
+@media (pointer:coarse) { :is(.table,.sheet) :is(.btn-primary,.btn-outline,.text-link) { min-height:40px; } }
 /* Thông tin cá nhân hoặc thông tin lớp: nhãn bên trái, giá trị bên phải. */
 .facts { display:grid; grid-template-columns:repeat(auto-fit,minmax(17rem,1fr)); gap:0 32px; font-size:.9rem; }
 .facts div { display:grid; grid-template-columns:8.5rem minmax(0,1fr); gap:8px; padding:9px 0; border-bottom:1px solid var(--rule); }
@@ -481,6 +478,8 @@ a.pager-step:hover { background:var(--pale); }
 /* Biểu mẫu phủ kín khung, ba cột. */
 .form-wide .school-form { grid-template-columns:repeat(3,minmax(0,1fr)); }
 .form-wide .school-form > .pw-field { grid-column:span 2; }
+.form-wide .school-form > .wide-2 { grid-column:span 2; }
+@media (max-width:36rem) { .form-wide .school-form > .wide-2 { grid-column:auto; } }
 .form-wide details .school-form > .pw-field { grid-column:1/-1; }
 .form-wide details .school-form { grid-template-columns:minmax(0,1fr); }
 @media (max-width:60rem) { .form-wide .school-form { grid-template-columns:repeat(2,minmax(0,1fr)); } }

@@ -8,19 +8,19 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import { useSessionQr } from "@/lib/attendance/use-session-qr";
-import { formatDate } from "@/lib/common/format-display";
+import { sessionTitle } from "@/lib/common/session-title";
 
 export type QrRoom = { id: string; name: string; hasNetwork: boolean };
 type LiveSession = { id: string; title: string; closesAt: string };
 const MINUTES = [5, 10, 15, 30];
 
-export function ClassQr({ courseId, students, rooms, defaultRoomId, live }: {
-  courseId: string; students: number; rooms: QrRoom[]; defaultRoomId: string | null; live?: LiveSession;
+export function ClassQr({ courseId, students, held, rooms, defaultRoomId, live }: {
+  courseId: string; students: number; /** Số buổi đã có, để đặt tên buổi mới. */ held: number; rooms: QrRoom[]; defaultRoomId: string | null; live?: LiveSession;
 }) {
-  return live ? <OpenQr key={live.id} session={live} /> : <CreateQr courseId={courseId} students={students} rooms={rooms} defaultRoomId={defaultRoomId} />;
+  return live ? <OpenQr key={live.id} session={live} /> : <CreateQr courseId={courseId} students={students} held={held} rooms={rooms} defaultRoomId={defaultRoomId} />;
 }
 
-function CreateQr({ courseId, students, rooms, defaultRoomId }: { courseId: string; students: number; rooms: QrRoom[]; defaultRoomId: string | null }) {
+function CreateQr({ courseId, students, held, rooms, defaultRoomId }: { courseId: string; students: number; held: number; rooms: QrRoom[]; defaultRoomId: string | null }) {
   const router = useRouter();
   const [refreshing, startRefresh] = useTransition();
   const [sending, setSending] = useState(false);
@@ -35,7 +35,7 @@ function CreateQr({ courseId, students, rooms, defaultRoomId }: { courseId: stri
     try {
       const now = new Date();
       const response = await fetch("/api/sessions", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({
-        courseId, roomId: roomId || null, title: `Buổi học ngày ${formatDate(now)}`, opensAt: now.toISOString(), closesAt: new Date(+now + minutes * 60000).toISOString(),
+        courseId, roomId: roomId || null, title: sessionTitle(held, now), opensAt: now.toISOString(), closesAt: new Date(+now + minutes * 60000).toISOString(),
         durationMinutes: minutes, rotateSeconds: 10, checkGps: !!room, checkNetwork: !!room?.hasNetwork, openImmediately: true,
       }) });
       if (!response.ok) setError((await response.json()).message ?? "Chưa tạo được mã.");

@@ -16,7 +16,7 @@ export function DeviceRequestCard({ rows }: { rows: DeviceRequestRow[] }) {
   return <Card className="mb-5" title={`Xin đổi máy điểm danh (${rows.length})`}>
     <ApproveTable rows={rows} approve={calls} reject={calls} verb="Đồng ý" what="yêu cầu" empty="Đã xử lý hết." confirmNote="Máy cũ được gỡ, sinh viên tự gắn máy mới."
       columns={[
-        { head: "Mã SV", className: "whitespace-nowrap", cell: row => row.code },
+        { head: "Mã ĐTC", className: "whitespace-nowrap", cell: row => row.code },
         { head: "Họ và tên", wide: true, cell: row => <Link className="text-link" prefetch={false} href={row.href}>{row.name}</Link> },
         { head: "Lý do", wide: true, cell: row => row.reason },
         { head: "Gửi lúc", className: "num", label: "Gửi lúc", cell: row => formatDateTime(row.sentAt) },

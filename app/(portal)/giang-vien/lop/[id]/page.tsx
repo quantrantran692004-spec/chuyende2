@@ -46,7 +46,7 @@ export default async function ClassRollPage({ params, searchParams }: { params: 
 
   return <>
     <ClassHeader id={courseId} page="buoi" />
-    {!course.archived && <ClassQr courseId={courseId} students={students} defaultRoomId={course.room_id}
+    {!course.archived && <ClassQr courseId={courseId} students={students} held={list.length} defaultRoomId={course.room_id}
       rooms={(rooms.data ?? []).map(room => ({ id: room.id, name: room.name, hasNetwork: !!room.allowed_ip_cidrs?.length }))}
       live={live && { id: live.id, title: live.title, closesAt: live.closes_at }} />}
     <Card className="mb-5" title={`Các buổi điểm danh (${list.length})`}>

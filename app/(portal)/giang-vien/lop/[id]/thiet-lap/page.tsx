@@ -28,7 +28,7 @@ export default async function ClassSettings({params}:{params:Promise<{id:string}
 
   if (course.archived) return <>
     <ClassHeader id={id} page="thong-tin" />
-    <Card main title="Thông tin lớp" className="max-w-2xl">
+    <Card main title="Thông tin lớp">
       <table className="sheet"><tbody>
         <tr><th scope="row">Mã lớp</th><td>{course.code}</td></tr>
         <tr><th scope="row">Học phần</th><td>{subject?.name} ({subject?.credits} tín chỉ)</td></tr>
@@ -42,7 +42,7 @@ export default async function ClassSettings({params}:{params:Promise<{id:string}
 
   return <>
     <ClassHeader id={id} page="thong-tin" />
-    <Card main title="Thông tin lớp" className="max-w-4xl">
+    <Card main title="Thông tin lớp" className="form-wide">
       <SchoolForm action={admin?"assign":"classEdit"} label="Lưu thông tin lớp">
         <input type="hidden" name="courseId" value={id}/>
         <label>Mã lớp<input required className="input" name="code" minLength={2} maxLength={120} defaultValue={course.code}/></label>
@@ -51,13 +51,13 @@ export default async function ClassSettings({params}:{params:Promise<{id:string}
         <label>Phòng học thường dùng<select className="input" name="roomId" defaultValue={course.room_id ?? ""}>
           <option value="">Chưa có phòng</option>{rooms.data.map(room=><option key={room.id} value={room.id}>{room.name}</option>)}
         </select></label>
-        <div className="col-span-full">Học phần<SearchSelect name="subjectId" label="Học phần" required placeholder="Gõ tên hoặc mã học phần" emptyLabel="Chọn học phần" defaultValue={course.subject_id}
+        <div className="field">Học phần<SearchSelect name="subjectId" label="Học phần" required placeholder="Gõ tên hoặc mã học phần" emptyLabel="Chọn học phần" defaultValue={course.subject_id}
           options={choices.map(s=>({value:s.id,label:`${s.name}${s.code.startsWith("QR-")?"":" · "+s.code} (${s.credits} tín chỉ)`}))}/></div>
         {ownSubject && <>
           <label>Đổi tên học phần này<input required className="input" name="name" minLength={2} maxLength={120} defaultValue={subject!.name}/></label>
           <label>Số tín chỉ<input required className="input" name="credits" type="number" min={1} max={10} defaultValue={subject!.credits}/></label>
         </>}
-        {admin && <div className="col-span-full">Giảng viên phụ trách<SearchSelect name="email" label="Giảng viên phụ trách" required placeholder="Gõ tên hoặc email giảng viên" emptyLabel="Chọn giảng viên" defaultValue={course.profiles?.email || ""}
+        {admin && <div className="field">Giảng viên phụ trách<SearchSelect name="email" label="Giảng viên phụ trách" required placeholder="Gõ tên hoặc email giảng viên" emptyLabel="Chọn giảng viên" defaultValue={course.profiles?.email || ""}
           options={teachers.map(t=>({value:t.email,label:`${t.full_name} (${t.email})`}))}/></div>}
       </SchoolForm>
     </Card>

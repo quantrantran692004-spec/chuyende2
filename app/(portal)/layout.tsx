@@ -32,7 +32,7 @@ export default async function PortalLayout({ children }: { children: React.React
       <PortalHeader currentUser={currentUser} unreadNotificationCount={unreadNotificationCount}
         classes={(teaching?.data as any[] | undefined)?.map(c => [`${c.code} · ${c.subjects?.name ?? ""}`, "/giang-vien/lop/" + c.id])} />
       <PortalNavigation key={currentUser.id} role={currentUser.role}>
-        <main className="portal-content mx-auto w-full max-w-7xl flex-1 px-4 pb-6 sm:px-8 sm:pb-8">{children}</main>
+        <main className="portal-content mx-auto w-full max-w-7xl flex-1 px-4 pb-20 sm:px-8 sm:pb-8">{children}</main>
       </PortalNavigation>
       <footer className="border-t border-slate-200 bg-white">
         <div className="mx-auto max-w-7xl px-4 py-4 text-center text-xs max-sm:pr-20 max-sm:text-left text-slate-500">

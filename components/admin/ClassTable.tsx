@@ -33,9 +33,9 @@ export function ClassTable({ rows, start, teachers, archived, mine }: { rows: Cl
             {!!row.waiting && <Link className="chip chip-warn ml-2" prefetch={false} href={href + "/yeu-cau"}>{row.waiting} chờ duyệt</Link>}</td>
           <td className={"whitespace-nowrap " + styles.wide}>{row.schedule.length ? row.schedule.map(text => <span className="block" key={text}>{text}</span>).concat(archived ? [] : [<Link key="sua" className="text-link" prefetch={false} href={href + "/lich"}>Sửa lịch</Link>]) : archived ? "—" : <Link className="text-link" prefetch={false} href={href + "/lich"}>+ Thêm lịch</Link>}</td>
           <td className={styles.wide}><span className="row-actions">
-            {row.openSession && <Link className={mine ? "btn-outline" : "btn-primary"} prefetch={false} href={"/giang-vien/buoi/" + row.openSession}>Buổi đang mở</Link>}
-            {mine && !archived && !row.openSession && !!row.students && <Link className="btn-outline" prefetch={false} href={"/giang-vien/buoi/moi?course=" + row.id}>Tạo mã QR</Link>}
-            <Link className={mine ? "btn-primary" : "btn-outline"} prefetch={false} href={href} aria-label={(archived ? "Xem lớp " : "Vào lớp ") + row.code}>{archived ? "Xem lớp" : "Vào lớp"}</Link>
+            {row.openSession && <Link className="btn-primary" prefetch={false} href={"/giang-vien/buoi/" + row.openSession}>Buổi đang mở</Link>}
+            <Link className="btn-outline" prefetch={false} href={href} aria-label={(archived ? "Xem lớp " : "Vào lớp ") + row.code}>{archived ? "Xem lớp" : "Vào lớp"}</Link>
+            {mine && !archived && !row.openSession && !!row.students && <Link className="text-link" prefetch={false} href={"/giang-vien/buoi/moi?course=" + row.id}>Tạo mã QR</Link>}
             {!mine && !archived && <Link className="text-link" prefetch={false} href={href + "/thiet-lap"}>Sửa lớp</Link>}
           </span></td>
         </tr>;

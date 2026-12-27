@@ -26,7 +26,7 @@ export default async function ReviewByClass({ searchParams }: { searchParams: Pr
             <td className="num" data-label="STT">{i + 1}</td><td className="whitespace-nowrap font-semibold">{course.code}</td>
             <th scope="row" className={styles.wide}>{course.subjects?.name}</th><td className="num" data-label="Học kỳ">{course.semester}</td>
             <td className="num" data-label="Số buổi">{sessions}</td><td className="num" data-label="Chờ duyệt">{count ? <b>{count}</b> : 0}</td>
-            <td className="num">{count ? <Link className="btn-primary" prefetch={false} href={`/giang-vien/lop/${course.id}/duyet`} aria-label={"Duyệt lớp " + course.code}>Xem ảnh và duyệt</Link>
+            <td className="num">{count ? <Link className="btn-outline" prefetch={false} href={`/giang-vien/lop/${course.id}/duyet`} aria-label={"Duyệt lớp " + course.code}>Xem ảnh và duyệt</Link>
               : <Link className="text-link" prefetch={false} href={`/giang-vien/lop/${course.id}`} aria-label={"Xem các buổi của lớp " + course.code}>Xem các buổi</Link>}</td>
           </tr>)}</tbody>
         </table></div>}

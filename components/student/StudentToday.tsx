@@ -1,6 +1,6 @@
 /** Trang Hôm nay của sinh viên, xếp theo thứ tự cần làm: điểm danh, buổi học hôm nay, việc sắp đến hạn. Khối trống thì không hiện. */
 import Link from "next/link";
-import { Card, Facts } from "@/components/common/PageParts";
+import { Card } from "@/components/common/PageParts";
 import { SessionRefresh } from "@/components/common/SessionRefresh";
 import { PortalTrail } from "@/components/layout/PortalTrail";
 import type { UserProfile } from "@/lib/auth/current-user";
@@ -18,6 +18,8 @@ export async function StudentToday({ user }: { user: UserProfile }) {
   const db = await createServerSupabaseClient();
   const now = new Date();
   const iso = now.toISOString();
+  // Chỉ nhắc việc trong hai tuần tới; xa hơn đã có trang Bài tập và Lịch thi.
+  const soon = new Date(+now + 14 * 86400000).toISOString();
   const weekday = getVietnameseWeekday(now);
   const courses = await myCourses(db, user);
   const ids = courses.map(c => c.id);
@@ -28,9 +30,9 @@ export async function StudentToday({ user }: { user: UserProfile }) {
     ids.length ? db.from("course_schedules").select("id,course_id,weekday,start_period,periods,rooms(name)")
       .in("course_id", ids).order("start_period") : empty,
     db.from("devices").select("id").eq("user_id", user.id).is("revoked_at", null).maybeSingle(),
-    ids.length ? db.from("assignments").select("id,title,due_at,course_id,submissions(student_id)").in("course_id", ids).gt("due_at", iso).order("due_at") : empty,
-    ids.length ? db.from("exams").select("id,course_id,room,exam_at").in("course_id", ids).gte("exam_at", iso).order("exam_at").limit(3) : empty,
-    db.from("notifications").select("id,title,created_at").or(`user_id.is.null,user_id.eq.${user.id}`).order("created_at", { ascending: false }).limit(3),
+    ids.length ? db.from("assignments").select("id,title,due_at,course_id,submissions(student_id)").in("course_id", ids).gt("due_at", iso).lt("due_at", soon).order("due_at") : empty,
+    ids.length ? db.from("exams").select("id,course_id,room,exam_at").in("course_id", ids).gte("exam_at", iso).lt("exam_at", soon).order("exam_at") : empty,
+    db.from("notifications").select("id,title,body,created_at").or(`user_id.is.null,user_id.eq.${user.id}`).order("created_at", { ascending: false }).limit(3),
     db.from("attendance").select("session_id,status,class_sessions!inner(course_id,status)").eq("student_id", user.id).limit(1000),
     db.from("grades").select("total_score,courses(subjects(credits))").eq("student_id", user.id),
   ]);
@@ -52,8 +54,8 @@ export async function StudentToday({ user }: { user: UserProfile }) {
   const todo = [
     ...work.map(t => ({ key: t.id, at: t.due_at as string, kind: "Nộp bài", title: t.title as string, courseId: t.course_id as string, href: "/bai-tap/" + t.id })),
     ...(exams.data as any[]).map(e => ({ key: e.id, at: e.exam_at as string, kind: "Thi", title: `Phòng ${e.room}`, courseId: e.course_id as string, href: `/lop/${e.course_id}?tab=lich-thi` })),
-  ].sort((a, b) => Date.parse(a.at) - Date.parse(b.at)).slice(0, 8);
-  const scan = <Link className={styles.scan} href={needsDevice ? "/ca-nhan/thiet-bi" : "/diem-danh/quet"}>
+  ].sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
+  const scan = <Link className={styles.scan} href={needsDevice ? "/ca-nhan/thiet-bi?quet=1" : "/diem-danh/quet"}>
     <svg width="22" height="22" viewBox="0 0 24 24" stroke="currentColor" fill="none" strokeWidth="2" aria-hidden="true">
       <path d="M3 8V3h5M16 3h5v5M3 16v5h5M21 16v5h-5M8 8h3v3H8zM14 8h2v2h-2zM8 14h2v2H8zM13 14h3v3" />
     </svg>
@@ -104,7 +106,7 @@ export async function StudentToday({ user }: { user: UserProfile }) {
       </p>}
 
       {tasks.error && <p role="alert" className="mb-5">Chưa tải được danh sách bài tập.</p>}
-      {!!todo.length && <Card title={`Việc sắp đến hạn (${todo.length})`} className="mb-5">
+      {!!todo.length && <Card title={`Việc trong 14 ngày tới (${todo.length})`} className="mb-5">
         <table className={"sheet " + styles.stack}>
           <thead><tr><th>Thời gian</th><th>Loại</th><th>Học phần</th><th>Nội dung</th><th>Thao tác</th></tr></thead>
           <tbody>{todo.map(item => <tr key={item.key}>
@@ -117,35 +119,31 @@ export async function StudentToday({ user }: { user: UserProfile }) {
         </table>
       </Card>}
 
-      <div className="dashboard">
-        <Card title={`Lớp đang học (${courses.length})`}>
-          <table className={"sheet " + styles.stack}>
-            <thead><tr><th>STT</th><th>Mã lớp</th><th>Tên học phần</th><th>Vắng</th><th>Thao tác</th></tr></thead>
-            <tbody>{courses.map((c, i) => {
-              const mine = closed.filter(m => m.class_sessions.course_id === c.id);
-              const missed = mine.filter(m => m.status === "absent").length;
-              return <tr key={c.id}>
-                <td data-label="STT" className="num">{i + 1}</td>
-                <td data-label="Mã lớp">{c.code}</td>
-                <th scope="row" className={styles.wide}>{c.subjects?.name}</th>
-                <td data-label="Vắng" className={"num " + (isOverAbsence(missed, mine.length) ? styles.bad : "")}>{mine.length ? `${missed}/${mine.length} buổi` : "—"}</td>
-                <td className="num"><Link className="btn-outline" href={"/lop/" + c.id} aria-label={"Vào lớp " + c.code}>Vào lớp</Link></td>
-              </tr>;
-            })}</tbody>
-          </table>
-        </Card>
-        <div className="space-y-5 min-w-0">
-          <Card title="Kết quả của bạn">
-            <Facts items={[
-              ["Buổi vắng", <Link key="v" className="text-link" href="/diem-danh/lich-su">{absent}/{closed.length} buổi{overCourses ? `, ${overCourses} lớp vắng quá 20%` : ""}</Link>],
-              ["Điểm trung bình hệ 4", <Link key="d" className="text-link" href="/ca-nhan/ket-qua">{gpa}</Link>],
-            ]} />
-          </Card>
-          {!!notices.data?.length && <Card title="Thông báo mới" headerRight={<Link className="text-link" href="/thong-bao">Xem tất cả</Link>}>
-            {(notices.data as any[]).map(n => <Link className="list-row" key={n.id} href="/thong-bao"><span>{n.title}</span><small className="whitespace-nowrap">{formatDate(n.created_at)}</small></Link>)}
-          </Card>}
-        </div>
-      </div>
+      <Card title={`Lớp đang học (${courses.length})`} className="mb-5">
+        <table className={"sheet " + styles.stack}>
+          <thead><tr><th>STT</th><th>Mã lớp</th><th>Tên học phần</th><th>Vắng</th><th>Thao tác</th></tr></thead>
+          <tbody>{courses.map((c, i) => {
+            const mine = closed.filter(m => m.class_sessions.course_id === c.id);
+            const missed = mine.filter(m => m.status === "absent").length;
+            return <tr key={c.id}>
+              <td data-label="STT" className="num">{i + 1}</td>
+              <td data-label="Mã lớp">{c.code}</td>
+              <th scope="row" className={styles.wide}>{c.subjects?.name}</th>
+              <td data-label="Vắng" className={"num " + (isOverAbsence(missed, mine.length) ? styles.bad : "")}>{mine.length ? `${missed}/${mine.length} buổi` : "—"}</td>
+              <td className="num"><Link className="btn-outline" href={"/lop/" + c.id} aria-label={"Vào lớp " + c.code}>Vào lớp</Link></td>
+            </tr>;
+          })}</tbody>
+        </table>
+        <p className={styles.totals}>
+          <span>Vắng cả kỳ: <b className={overCourses ? styles.bad : undefined}>{absent}/{closed.length} buổi{overCourses ? `, ${overCourses} lớp quá 20%` : ""}</b></span>
+          <span>Điểm trung bình hệ 4: <Link className="text-link" href="/ca-nhan/ket-qua">{gpa}</Link></span>
+        </p>
+      </Card>
+      {!!notices.data?.length && <Card title="Thông báo mới" headerRight={<Link className="text-link" href="/thong-bao">Xem tất cả</Link>}>
+        {(notices.data as any[]).map(n => <Link className="list-row" key={n.id} href="/thong-bao">
+          <span className="min-w-0"><b className="block font-semibold">{n.title}</b><small className="line-clamp-1">{n.body}</small></span>
+          <small className="whitespace-nowrap">{formatDateTime(n.created_at)}</small></Link>)}
+      </Card>}
     </>}
   </>;
 }

@@ -141,7 +141,7 @@ export function GradeEditor({ courseId, initialRows, full, archived, importing }
           if (file) readFile(file);
         }} />
         <h3>Hoặc dán thẳng từ Excel</h3>
-        <div className="max-w-2xl">
+        <div>
           <p className="mb-2 text-sm text-slate-600">
             Chép cả bảng kèm dòng tiêu đề (Mã ĐTC{full && ", Chuyên cần, KT1, KT2, KT3"}, Điểm quá trình, Điểm thi). Không có tiêu đề thì chỉ chép Mã ĐTC, điểm quá trình, điểm thi. Ô trống giữ nguyên điểm cũ.
           </p>
@@ -154,19 +154,12 @@ export function GradeEditor({ courseId, initialRows, full, archived, importing }
         </div>
         <h3>2. Kiểm tra bảng dưới rồi bấm Lưu điểm</h3>
       </section>}
-      {!archived && <div className="mb-3 flex flex-wrap items-center gap-3">
-        <button className="btn-primary" onClick={saveGrades} disabled={busy || !!invalid || !initialRows.length}>
-          Lưu điểm
-        </button>
-        {!!invalid && <span className="text-sm text-ictu-red">Có {invalid} dòng điểm không hợp lệ (phải từ 0 đến 10).</span>}
-        {statusMessage ? <span role="status" className="text-sm text-slate-600">{statusMessage}</span> : null}
-      </div>}
       {stale && <p role="status" className="class-note">Chuyên cần đã đổi sau lần lưu trước. Bấm Lưu điểm để sinh viên thấy điểm mới.</p>}
       <div className="sheet-scroll">
         <table className="sheet scores">
           <thead>
             <tr>
-              <th rowSpan={2}>STT</th><th rowSpan={2}>Mã SV</th><th rowSpan={2} className="pin">Họ và tên</th><th rowSpan={2}>Lớp</th><th rowSpan={2}>Vắng</th>
+              <th rowSpan={2}>STT</th><th rowSpan={2}>Mã ĐTC</th><th rowSpan={2} className="pin">Họ và tên</th><th rowSpan={2}>Lớp hành chính</th><th rowSpan={2}>Vắng</th>
               {full && <th colSpan={TEST_COUNT + 1}>Điểm thành phần</th>}
               <th rowSpan={2}>Quá trình<small>30%</small></th><th rowSpan={2}>Thi<small>70%</small></th><th rowSpan={2}>Tổng kết</th><th rowSpan={2}>Điểm chữ</th>
             </tr>
@@ -198,6 +191,11 @@ export function GradeEditor({ courseId, initialRows, full, archived, importing }
           </tbody>
         </table>
       </div>
+      {!archived && !!initialRows.length && <div className="save-bar">
+        <button className="btn-primary" onClick={saveGrades} disabled={busy || !!invalid}>Lưu điểm</button>
+        {invalid ? <span className="text-ictu-red">Có {invalid} dòng điểm không hợp lệ (phải từ 0 đến 10).</span>
+          : <span role="status">{statusMessage || (dirty ? "Có điểm chưa lưu." : "")}</span>}
+      </div>}
       {full && <p className="mt-3 text-sm text-slate-600">
         Quá trình = (chuyên cần + 2 × trung bình kiểm tra) / 3. Tổng = 30% quá trình + 70% thi. Ô chuyên cần để trống thì tính theo số buổi vắng.
         Chưa có bài kiểm tra thì gõ thẳng điểm quá trình.

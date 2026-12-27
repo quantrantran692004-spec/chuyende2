@@ -170,7 +170,7 @@ export function AccountTable({ role, people, start, total, filters, sorting, siz
           </> : <>
             <td>{p.phone || "—"}</td>
             <td><span className="cell-flow">{p.teaching.map(c => <Link key={c.id} className="chip" prefetch={false} href={"/giang-vien/lop/" + c.id}>{c.code}</Link>)}
-              {p.classCount > p.teaching.length && <span className="chip chip-muted">+{p.classCount - p.teaching.length}</span>}
+              {p.classCount > p.teaching.length && <Link className="chip chip-muted" prefetch={false} href={"/giang-vien/lop?lecturer=" + p.id} aria-label={`Xem cả ${p.classCount} lớp của ${p.name}`}>+{p.classCount - p.teaching.length}</Link>}
               {!locked && <PickCourse lecturerId={p.id} name={p.name} courses={courses} />}</span></td>
           </>}
           <td>{p.archived ? <span className="chip chip-muted">Đã khóa</span> : p.pending ? <span className="chip chip-warn">Mật khẩu tạm</span> : <span className="chip">Đang dùng</span>}</td>

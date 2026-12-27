@@ -12,6 +12,7 @@ import { type Call, choice, EVERYONE, number, type Plan, rows, STAFF, text, text
 import { type SentNotice, sentNotices } from "@/lib/common/class-notices";
 import { pendingDeviceRequests } from "@/lib/common/device-requests";
 import { formatDate, formatDateTime, formatTime, WEEKDAY_NAMES } from "@/lib/common/format-display";
+import { sessionTitle } from "@/lib/common/session-title";
 import { hasColumn } from "@/lib/common/has-column";
 import { ATTENDANCE_STATUS_NAMES } from "@/lib/common/labels";
 import { pendingLeaves } from "@/lib/common/leave-list";
@@ -61,7 +62,7 @@ export const writeTools: Tool[] = [
         title: `${draft ? "Lưu nháp buổi" : "Mở mã QR"} điểm danh lớp ${classLabel(c)}`,
         details: [`Cho quét ${minutes} phút${draft ? "" : ", đóng lúc " + formatTime(closes)}`, room ? `Phòng ${room.name}` : "Không kiểm tra phòng",
           gps || wifi ? "Đối chiếu " + [gps && "GPS", wifi && "wifi trường"].filter(Boolean).join(" và ") : "Mọi lượt quét sẽ chờ duyệt tay vì không đối chiếu GPS hoặc wifi"],
-        calls: [{ method: "POST", path: "/api/sessions", body: { courseId: c.id, roomId, title: a.ten_buoi ?? `Buổi học ngày ${formatDate(ctx.now)}`, opensAt: ctx.now.toISOString(), closesAt: closes.toISOString(),
+        calls: [{ method: "POST", path: "/api/sessions", body: { courseId: c.id, roomId, title: a.ten_buoi ?? sessionTitle((await ctx.sessions(c.id)).length, ctx.now), opensAt: ctx.now.toISOString(), closesAt: closes.toISOString(),
           durationMinutes: minutes, rotateSeconds: Math.round(a.doi_ma_giay ?? 10), checkGps: gps, checkNetwork: wifi, openImmediately: !draft } }],
         done: draft ? "Đã lưu buổi nháp." : "Đã mở mã QR.",
         links: [...(draft ? [] : [{ label: "Chiếu mã QR", href: "/chieu/{id}" }]), { label: "Bảng điểm danh", href: "/giang-vien/buoi/{id}" }],

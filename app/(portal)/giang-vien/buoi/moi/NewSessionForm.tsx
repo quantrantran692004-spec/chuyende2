@@ -6,24 +6,26 @@
 "use client";
 
 import { formatTime } from "@/lib/common/format-display";
+import { sessionTitle } from "@/lib/common/session-title";
 import { vietnamInput } from "@/lib/common/school";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
-type CourseOption = { id: string; label: string; defaultRoomId: string | null };
+type CourseOption = { id: string; label: string; students: number; defaultRoomId: string | null; /** Số buổi đã có. */ held: number };
 type RoomOption = { id: string; name: string; hasNetwork: boolean };
-type NewSessionFormProps = { courseOptions: CourseOption[]; rooms: RoomOption[]; preselectedCourseId?: string };
+type NewSessionFormProps = { courseOptions: CourseOption[]; rooms: RoomOption[]; preselectedCourseId?: string; /** Lớp đang hoặc sắp học, chọn sẵn nhưng vẫn đổi được. */ suggestedCourseId?: string };
 
 const DEFAULT_OPEN_MINUTES = 15;
 const QUICK_MINUTES = [5, 10, 15, 30];
 
-export function NewSessionForm({ courseOptions, rooms, preselectedCourseId }: NewSessionFormProps) {
+export function NewSessionForm({ courseOptions, rooms, preselectedCourseId, suggestedCourseId }: NewSessionFormProps) {
   const router = useRouter();
-  const firstCourseId = courseOptions.find((course) => course.id === preselectedCourseId)?.id ?? courseOptions[0]?.id ?? "";
+  const firstCourseId = courseOptions.find((course) => course.id === (preselectedCourseId ?? suggestedCourseId))?.id ?? courseOptions[0]?.id ?? "";
 
   const [courseId, setCourseId] = useState(firstCourseId);
   const [roomId, setRoomId] = useState(courseOptions.find((course) => course.id === firstCourseId)?.defaultRoomId ?? "");
+  const heldBy = (id: string) => courseOptions.find((option) => option.id === id)?.held ?? 0;
   const [title, setTitle] = useState("");
   const [opensAt, setOpensAt] = useState("");
   const [now, setNow] = useState<number | null>(null);
@@ -37,11 +39,13 @@ export function NewSessionForm({ courseOptions, rooms, preselectedCourseId }: Ne
 
   useEffect(() => {
     const start = new Date();
-    setTitle(`Buổi học ngày ${start.toLocaleDateString("vi-VN", {timeZone:"Asia/Ho_Chi_Minh"})}`);
+    setTitle(sessionTitle(heldBy(firstCourseId), start));
     setOpensAt(vietnamInput(start));
     setNow(start.getTime());
     const clock = setInterval(() => setNow(Date.now()), 30000);
     return () => clearInterval(clock);
+    // Chỉ đặt giá trị đầu; sau đó người dùng tự sửa.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   /** Đổi phòng thì bật sẵn các kiểm tra phòng đó hỗ trợ. */
@@ -52,6 +56,8 @@ export function NewSessionForm({ courseOptions, rooms, preselectedCourseId }: Ne
   }
 
   function handleCourseChange(newCourseId: string) {
+    // Chưa tự đặt tên thì tên buổi đi theo lớp vừa chọn.
+    if (title === sessionTitle(heldBy(courseId), new Date())) setTitle(sessionTitle(heldBy(newCourseId), new Date()));
     setCourseId(newCourseId);
     chooseRoom(courseOptions.find((course) => course.id === newCourseId)?.defaultRoomId ?? "");
   }
@@ -119,7 +125,7 @@ export function NewSessionForm({ courseOptions, rooms, preselectedCourseId }: Ne
               {!courseOptions.length ? <option value="">Chưa có lớp được phân công</option> : null}
               {courseOptions.map((option) => <option key={option.id} value={option.id}>{option.label}</option>)}
             </select>
-            {courseId && <Link href={`/giang-vien/lop/${courseId}/them-sinh-vien`} className="text-link">Thêm sinh viên cho lớp này</Link>}
+            {course?.students === 0 && <p className="mt-2 text-sm text-ictu-red">Lớp chưa có sinh viên. <Link href={`/giang-vien/lop/${courseId}/them-sinh-vien`} className="text-link">Thêm sinh viên</Link></p>}
           </div>
           <div>
             <label className="label" htmlFor="session-title">Tên buổi</label>

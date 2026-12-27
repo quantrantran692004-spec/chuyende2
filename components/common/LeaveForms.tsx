@@ -51,7 +51,7 @@ export function LeaveTable({ leaves }: { leaves: PendingLeave[] }) {
   return <ApproveTable<LeaveRow> rows={leaves.map(leave => ({ ...leave, id: leave.requestId }))} approve={calls} reject={calls}
     verb="Cho phép" what="đơn" empty="Không có đơn nào đang chờ. Sinh viên gửi đơn từ buổi bị ghi vắng; đồng ý thì buổi đó chuyển thành nghỉ có phép." confirmNote="Các buổi trong đơn chuyển từ vắng thành nghỉ có phép."
     columns={[
-      { head: "Mã SV", className: "whitespace-nowrap", cell: row => row.studentCode },
+      { head: "Mã ĐTC", className: "whitespace-nowrap", cell: row => row.studentCode },
       { head: "Họ và tên", className: "font-semibold", wide: true, cell: row => row.name },
       { head: "Buổi", wide: true, cell: row => <>{row.sessionTitle}<small className="block">{formatDateTime(row.sessionAt)}</small></> },
       { head: "Lý do", className: "whitespace-pre-wrap", wide: true, cell: row => row.reason },

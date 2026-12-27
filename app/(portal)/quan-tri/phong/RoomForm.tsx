@@ -64,34 +64,14 @@ export function RoomForm({room,addOnly}:{addOnly?:boolean;room?:{id:string;name:
   }
 
   return (
-    <form className="space-y-3" onSubmit={handleSubmit}>
-      <div>
-        <label className="label">Tên phòng</label>
-        <input className="input" value={formValues.name} onChange={updateField("name")} required placeholder="C1-301" />
-      </div>
-      <div className="grid grid-cols-2 gap-2">
-        <div>
-          <label className="label">Vĩ độ</label>
-          <input className="input" value={formValues.latitude} onChange={updateField("latitude")} required />
-        </div>
-        <div>
-          <label className="label">Kinh độ</label>
-          <input className="input" value={formValues.longitude} onChange={updateField("longitude")} required />
-        </div>
-      </div>
-      <button type="button" className="text-xs text-ictu underline" onClick={fillCurrentPosition}>
-        Lấy vị trí hiện tại của máy này
-      </button>
-      <div>
-        <label className="label">Bán kính cho phép (m)</label>
-        <input className="input" type="number" min={10} max={1000} value={formValues.radiusMeters} onChange={updateField("radiusMeters")} />
-      </div>
-      <div>
-        <label className="label">Dải IP wifi (cách nhau dấu phẩy)</label>
-        <input className="input" value={formValues.ipRanges} onChange={updateField("ipRanges")} placeholder="203.162.0.0/24" />
-      </div>
-      {resultMessage ? <p className="text-sm">{resultMessage}</p> : null}
-      <button className="btn-primary w-full">Lưu phòng</button>
+    <form className="school-form" onSubmit={handleSubmit}>
+      <label>Tên phòng<input className="input" value={formValues.name} onChange={updateField("name")} required placeholder="C1-301" /></label>
+      <label>Bán kính cho phép (m)<input className="input" type="number" min={10} max={1000} value={formValues.radiusMeters} onChange={updateField("radiusMeters")} /></label>
+      <label>Dải IP wifi (cách nhau dấu phẩy)<input className="input" value={formValues.ipRanges} onChange={updateField("ipRanges")} placeholder="203.162.0.0/24" /></label>
+      <label>Vĩ độ<input className="input" value={formValues.latitude} onChange={updateField("latitude")} required /></label>
+      <label>Kinh độ<input className="input" value={formValues.longitude} onChange={updateField("longitude")} required /></label>
+      <div className="self-end"><button type="button" className="btn-outline" onClick={fillCurrentPosition}>Lấy vị trí của máy này</button></div>
+      <div className="col-span-full flex flex-wrap items-center gap-3"><button className="btn-primary">Lưu phòng</button>{resultMessage && <span role="status" className="text-sm">{resultMessage}</span>}</div>
     </form>
   );
 }

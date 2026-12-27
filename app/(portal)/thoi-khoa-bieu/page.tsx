@@ -10,6 +10,7 @@ import { requireUserForPage } from "@/lib/auth/current-user";
 import { myCourses } from "@/lib/common/courses";
 import { fetchAll } from "@/lib/common/fetch-all";
 import { formatTime, getVietnameseWeekday } from "@/lib/common/format-display";
+import { currentSemester } from "@/lib/common/semesters";
 import { shiftDays, showDay, weekOf, weekRange } from "@/lib/common/week";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin-client";
 import { createServerSupabaseClient } from "@/lib/supabase/server-client";
@@ -22,10 +23,10 @@ export default async function Timetable({ searchParams }: { searchParams: Promis
   const courses = await myCourses(db, user);
   const terms = Array.from(new Set(courses.map(c => c.semester)));
   const { semester, lecturer = "", room = "", tuan } = await searchParams;
-  const selected = terms.find(term => term === semester) ?? terms[0];
   const week = weekOf(tuan);
   const [from, to] = weekRange(week);
   const admin = user.role === "admin", student = user.role === "student";
+  const selected = terms.find(term => term === semester) ?? await currentSemester(db, terms, admin ? undefined : courses.map(c => c.id));
   // Quản trị thấy mọi lớp, nên cần lọc theo giảng viên hoặc phòng mới đọc được lịch.
   const [teachers, rooms] = admin ? await Promise.all([
     fetchAll((a, b) => db.from("profiles").select("id,full_name").eq("role", "lecturer").eq("archived", false).order("full_name").order("id").range(a, b)),
@@ -83,15 +84,15 @@ export default async function Timetable({ searchParams }: { searchParams: Promis
             {terms.map(term => <option key={term} value={term}>Học kỳ {term}</option>)}
           </select>
           {admin && <>
-            <div className="min-w-0 basis-64"><SearchSelect name="lecturer" key={"gv" + lecturer} defaultValue={lecturer} label="Giảng viên" placeholder="Gõ tên giảng viên" emptyLabel="Mọi giảng viên" options={teachers.map(t => ({ value: t.id, label: t.full_name }))} /></div>
+            <div className="w-52 max-sm:w-full"><SearchSelect name="lecturer" key={"gv" + lecturer} defaultValue={lecturer} label="Giảng viên" placeholder="Gõ tên giảng viên" emptyLabel="Mọi giảng viên" options={teachers.map(t => ({ value: t.id, label: t.full_name }))} /></div>
             <select className="input" name="room" aria-label="Phòng" key={"p" + room} defaultValue={room}><option value="">Mọi phòng</option>{rooms.data?.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}</select>
           </>}
           <button className="btn-outline">Xem</button>
         </Form>
         <div>
-          <Link className="btn-outline" href={go(shiftDays(week[0], -7))}>‹ Tuần trước</Link>
+          <Link className="btn-outline" href={go(shiftDays(week[0], -7))} aria-label="Tuần trước">‹ <span>Tuần trước</span><b>Trước</b></Link>
           <Link className="btn-outline" href={go("")}>Tuần này</Link>
-          <Link className="btn-outline" href={go(shiftDays(week[0], 7))}>Tuần sau ›</Link>
+          <Link className="btn-outline" href={go(shiftDays(week[0], 7))} aria-label="Tuần sau"><span>Tuần sau</span><b>Sau</b> ›</Link>
         </div>
       </div>
       {terms.length ? <WeekTable week={week} items={items} /> : <EmptyMessage>Chưa có lớp học nào.</EmptyMessage>}

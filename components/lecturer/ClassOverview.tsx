@@ -58,7 +58,7 @@ export async function ClassOverview({ courses }: { courses: Course[] }) {
             <td className="num" data-label="Tỷ lệ đi học">{rate === null ? "—" : rate + "%"}</td>
             <td data-label="Vắng quá 20%" className={over ? "num over" : "num"}>{over ? <Link className="underline" prefetch={false} href={base + "/chuyen-can?sort=absent"}>{over}</Link> : 0}</td>
             {gradable && <td className="num" data-label="Bài chờ chấm">{ungraded ? <Link className="underline" prefetch={false} href={"/bai-tap?course=" + course.id}>{ungraded}</Link> : 0}</td>}
-            <td className="num"><Link className="btn-primary" prefetch={false} href={base} aria-label={"Vào lớp " + course.code}>Vào lớp</Link></td>
+            <td className="num"><Link className="btn-outline" prefetch={false} href={base} aria-label={"Vào lớp " + course.code}>Vào lớp</Link></td>
           </tr>;
         })}</tbody>
       </table></div>

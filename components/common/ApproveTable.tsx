@@ -78,12 +78,13 @@ export function ApproveTable<T extends ApproveRow>({ rows, columns, approve, rej
 
   return <>
     <div className="bulk-bar">
-      <button type="button" className="btn-primary" disabled={busy} onClick={() => ask(rows, false)}>{busy ? "Đang xử lý…" : `${verb} tất cả (${rows.length})`}</button>
-      {chosen.length ? <>
-        <button type="button" className="btn-outline" disabled={busy} onClick={() => ask(chosen, false)}>{verb} đã chọn ({chosen.length})</button>
+      {/* Một nút duyệt: chưa tích ai là tất cả, đã tích thì chỉ những người được tích. */}
+      <button type="button" className="btn-primary" disabled={busy} onClick={() => ask(chosen.length ? chosen : rows, false)}>{busy ? "Đang xử lý…" : chosen.length ? `${verb} đã chọn (${chosen.length})` : `${verb} tất cả (${rows.length})`}</button>
+      {!!chosen.length && <>
         <button type="button" className="btn-outline" disabled={busy} onClick={() => ask(chosen, true)}>Từ chối đã chọn ({chosen.length})</button>
+        {chosen.length < rows.length && shown.every(row => picked.includes(row.id)) && <button type="button" className="text-link" disabled={busy} onClick={() => setPicked(rows.map(row => row.id))}>Chọn cả {rows.length} {what}</button>}
         <button type="button" className="text-link" onClick={() => setPicked([])}>Bỏ chọn</button>
-      </> : <button type="button" className="text-link" disabled={busy} onClick={() => setPicked(rows.map(row => row.id))}>Chọn tất cả</button>}
+      </>}
     </div>
     {results}
     <div className="table-scroll"><table className={"sheet approve-table " + styles.stack}>
@@ -98,8 +99,8 @@ export function ApproveTable<T extends ApproveRow>({ rows, columns, approve, rej
         <td className="num" data-label="STT">{start + i + 1}</td>
         {columns.map(column => <td key={column.head} data-label={column.label} className={[column.className, column.wide && styles.wide].filter(Boolean).join(" ") || undefined}>{column.cell(row)}</td>)}
         <td className={styles.wide}><span className="row-actions">
-          <button type="button" className="btn-primary" disabled={busy} aria-label={`${verb} ${row.name}`} onClick={() => run(approve([row]), "Đã xử lý")}>{verb}</button>
-          <button type="button" className="btn-outline" disabled={busy} aria-label={"Từ chối " + row.name} onClick={() => ask([row], true)}>Từ chối</button>
+          <button type="button" className="btn-outline" disabled={busy} aria-label={`${verb} ${row.name}`} onClick={() => run(approve([row]), "Đã xử lý")}>{verb}</button>
+          <button type="button" className="text-link reject-link" disabled={busy} aria-label={"Từ chối " + row.name} onClick={() => ask([row], true)}>Từ chối</button>
         </span></td>
       </tr>)}</tbody>
     </table></div>

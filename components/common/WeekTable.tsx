@@ -37,6 +37,13 @@ export function WeekTable({ week, items }: { week: string[]; items: WeekItem[] }
   const today = vietnamToday();
   const days = week.map((date, i) => ({ date, name: WEEKDAY_NAMES[i + 2],
     items: items.filter(item => item.weekday === i + 2).sort((a, b) => order(a) - order(b)) }));
+  // Điện thoại: các ngày trống liền nhau gộp thành một dòng.
+  const agenda: (typeof days)[] = [];
+  for (const day of days) {
+    const last = agenda.at(-1);
+    if (!day.items.length && last && !last[0].items.length) last.push(day);
+    else agenda.push([day]);
+  }
   return <>
     <table className={"sheet " + styles.week}>
       <thead><tr><th className={styles.shift}>Ca học</th>
@@ -49,10 +56,10 @@ export function WeekTable({ week, items }: { week: string[]; items: WeekItem[] }
         </td>)}
       </tr>)}</tbody>
     </table>
-    <div className={styles.agenda}>{days.map(day => <section key={day.date}>
-      <h3 className={day.date === today ? styles.today : undefined}>{day.name}, {showDay(day.date)}{day.date === today && " · Hôm nay"}</h3>
-      {day.items.length ? day.items.map(item => <Item key={item.id} item={item} />) : <p>Không có tiết.</p>}
-    </section>)}</div>
+    <div className={styles.agenda}>{agenda.map(group => group[0].items.length ? <section key={group[0].date}>
+      <h3 className={group[0].date === today ? styles.today : undefined}>{group[0].name}, {showDay(group[0].date)}{group[0].date === today && " · Hôm nay"}</h3>
+      {group[0].items.map(item => <Item key={item.id} item={item} />)}
+    </section> : <p key={group[0].date}>{group.map(day => day.name + (day.date === today ? " (hôm nay)" : "")).join(", ")}: không có tiết.</p>)}</div>
     <p className={styles.legend}><span><i /> Lịch học</span><span><i className={styles.exam} /> Lịch thi</span></p>
   </>;
 }

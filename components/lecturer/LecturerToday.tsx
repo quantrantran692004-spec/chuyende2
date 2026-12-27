@@ -50,8 +50,8 @@ export async function LecturerToday({ user }: { user: UserProfile }) {
   for (const s of sessions.data as any[]) {
     if (live.includes(s)) continue;
     const draft = s.status === "draft";
-    todos.push({ key: s.id, tag: draft ? "Nháp" : "Chốt sổ", title: draft ? "Buổi tạo rồi chưa mở" : "Buổi hết giờ chưa đóng",
-      code: course(s.course_id)?.code ?? "", detail: s.title, href: "/giang-vien/buoi/" + s.id, action: "Mở" });
+    todos.push({ key: s.id, tag: "Điểm danh", title: draft ? "Buổi đã tạo, chưa mở mã" : "Hết giờ quét, chưa đóng buổi",
+      code: course(s.course_id)?.code ?? "", detail: s.title, href: "/giang-vien/buoi/" + s.id, action: draft ? "Mở mã" : "Đóng buổi" });
   }
   const requests = new Map<string, number>();
   for (const row of joins.data as any[]) requests.set(row.course_id, (requests.get(row.course_id) ?? 0) + 1);
@@ -86,10 +86,10 @@ export async function LecturerToday({ user }: { user: UserProfile }) {
             <td className="num" data-label="Phòng">{lesson.room || "Chưa xếp"}</td>
             <td className="num" data-label="Điểm danh">{open ? <b className="text-emerald-800">Đang mở</b> : done ? "Đã chốt" : "Chưa mở"}</td>
             <td className={styles.wide}><span className="row-actions">
-              <Link className="btn-outline" prefetch={false} href={base}>Vào lớp</Link>
               {open ? <Link className="btn-primary" prefetch={false} href={"/giang-vien/buoi/" + open.id}>Vào buổi điểm danh</Link>
                 : done ? <Link className="btn-outline" prefetch={false} href={"/giang-vien/buoi/" + done.id}>Xem kết quả</Link>
                 : <Link className="btn-primary" prefetch={false} href={"/giang-vien/buoi/moi?course=" + lesson.courseId}>Tạo mã QR</Link>}
+              <Link className="text-link" prefetch={false} href={base}>Vào lớp</Link>
             </span></td>
           </tr>;
         })}</tbody>
@@ -101,7 +101,7 @@ export async function LecturerToday({ user }: { user: UserProfile }) {
         : <span>Các lớp chưa xếp lịch học. Vào lớp, mục Lịch để thêm.</span>}
     </p>}
     {!!todos.length && <Card title={`Việc cần xử lý (${todos.length})`} className="mb-5">
-      <div className="table-scroll max-h-[26rem] overflow-y-auto"><table className={"sheet " + styles.stack}>
+      <div className="table-scroll"><table className={"sheet " + styles.stack}>
         <thead><tr><th>STT</th><th>Loại việc</th><th>Nội dung</th><th>Mã lớp</th><th>Chi tiết</th><th>Thao tác</th></tr></thead>
         <tbody>{todos.map((todo, i) => <tr key={todo.key}>
           <td className="num" data-label="STT">{i + 1}</td><td className="whitespace-nowrap">{todo.tag}</td><td className={"font-semibold " + styles.wide}>{todo.title}</td><td className="whitespace-nowrap">{todo.code}</td><td className={styles.wide}>{todo.detail}</td>

@@ -7,7 +7,7 @@ export default async function NewClassNotice({params}:{params:Promise<{id:string
   const { id } = await params;
   return <>
     <ClassHeader id={id} page="soan" />
-    <Card main title="Gửi thông báo cho lớp" className="max-w-3xl">
+    <Card main title="Gửi thông báo cho lớp">
       <p className="mb-3 text-sm text-slate-600">Chỉ sinh viên đang có tên trong lớp nhận được. Gửi nhầm thì sửa hoặc thu hồi ở mục Thông báo đã gửi.</p>
       <SchoolForm action="classNotice" label="Gửi cho cả lớp">
         <input name="courseId" value={id} type="hidden" />

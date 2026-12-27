@@ -14,7 +14,9 @@ export const CLASS_MENU: ClassGroup[] = [
   ] },
   { key: "sinh-vien", label: "Sinh viên", icon: "M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7ZM3 20c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5M16 4.5a3.5 3.5 0 0 1 0 6.5M18 14.8c1.9.8 3 2.6 3 5.2", items: [
     { key: "danh-sach", label: "Danh sách sinh viên", path: "/sinh-vien" },
-    { key: "them", label: "Thêm sinh viên", path: "/them-sinh-vien", live: true },
+    { key: "them", label: "Chọn sinh viên có sẵn", path: "/them-sinh-vien", live: true },
+    { key: "them-moi", label: "Tạo sinh viên mới", path: "/them-sinh-vien/moi", live: true },
+    { key: "them-nhieu", label: "Thêm nhiều sinh viên", path: "/them-sinh-vien/nhieu", live: true },
     { key: "yeu-cau", label: "Yêu cầu chờ duyệt", path: "/yeu-cau", live: true },
   ] },
   { key: "bai-tap", label: "Bài tập", icon: "M9 4h6v3H9zM9 5.5H6V21h12V5.5h-3M9 12h6M9 16h4", items: [

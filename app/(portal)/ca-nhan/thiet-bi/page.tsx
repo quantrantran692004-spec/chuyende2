@@ -11,8 +11,9 @@ import { requireUserForPage } from "@/lib/auth/current-user";
 import { formatDateTime } from "@/lib/common/format-display";
 import { createServerSupabaseClient } from "@/lib/supabase/server-client";
 
-export default async function DevicePage() {
+export default async function DevicePage({ searchParams }: { searchParams: Promise<{ quet?: string }> }) {
   const currentUser = await requireUserForPage(["student"]);
+  const toScan = !!(await searchParams).quet;
   const supabase = await createServerSupabaseClient();
   const { data: myDevice } = await supabase
     .from("devices")
@@ -26,12 +27,13 @@ export default async function DevicePage() {
   return (
     <>
       <PageTitle title="Thiết bị điểm danh" />
-      <div className="grid gap-6 md:grid-cols-2">
+      {toScan && !myDevice && <p className="today-line" role="status"><strong>Gắn máy này rồi mới quét mã được.</strong><span>Chỉ làm một lần, gắn xong sẽ mở lại trang quét.</span></p>}
+      <div className="grid gap-5 md:grid-cols-2">
         <Card title="Vì sao phải gắn thiết bị?">
           <ul className="list-disc space-y-1 pl-5 text-sm text-slate-600">
             <li>Mỗi tài khoản chỉ điểm danh được trên một máy đã gắn.</li>
             <li>Dùng cùng một trình duyệt khi gắn thiết bị và quét mã. Không dùng chế độ riêng tư.</li>
-            <li>Đổi máy hoặc xoá dữ liệu trình duyệt thì gửi yêu cầu gỡ máy cũ ở khung bên, rồi gắn lại.</li>
+            {myDevice && <li>Đổi máy hoặc xóa dữ liệu trình duyệt thì gửi yêu cầu gỡ máy này, được duyệt rồi gắn lại.</li>}
           </ul>
         </Card>
         <Card title="Thiết bị của bạn">
@@ -51,7 +53,7 @@ export default async function DevicePage() {
           ) : (
             <div className="space-y-3 text-sm">
               <p>Bạn chưa gắn thiết bị. Hãy mở trang này trên điện thoại hoặc laptop bạn dùng để điểm danh, rồi bấm nút dưới.</p>
-              <DeviceRegisterButton buttonLabel="Gắn máy này với tài khoản" />
+              <DeviceRegisterButton buttonLabel="Gắn máy này với tài khoản" scanNext={toScan} />
             </div>
           )}
         </Card>

@@ -1,7 +1,7 @@
 /** Thông báo > Thông báo đã gửi: sửa hoặc thu hồi thông báo đã gửi cho lớp. */
-import Link from "next/link";
 import { ClassHeader } from "@/components/common/ClassHeader";
 import { Card, EmptyMessage } from "@/components/common/PageParts";
+import styles from "@/components/student/student.module.css";
 import { SchoolForm } from "@/components/common/SchoolForm";
 import { sentNotices } from "@/lib/common/class-notices";
 import { formatDateTime } from "@/lib/common/format-display";
@@ -15,16 +15,16 @@ export default async function ClassNotices({params}:{params:Promise<{id:string}>
   const courseField = <input name="courseId" value={id} type="hidden" />;
   return <>
     <ClassHeader id={id} page="da-gui" />
-    <Card main title={`Thông báo bạn đã gửi (${notices.length})`} headerRight={!course.archived && <Link className="btn-primary" prefetch={false} href={`/giang-vien/lop/${id}/thong-bao/moi`}>+ Gửi thông báo</Link>}>
-      {!notices.length ? <EmptyMessage>Chưa gửi thông báo nào cho lớp này.</EmptyMessage> : <div className="table-scroll"><table className="sheet">
+    <Card main title={`Thông báo bạn đã gửi (${notices.length})`}>
+      {!notices.length ? <EmptyMessage>Chưa gửi thông báo nào cho lớp này.</EmptyMessage> : <div className="table-scroll"><table className={"sheet " + styles.stack}>
         <thead><tr><th>STT</th><th>Gửi lúc</th><th>Tiêu đề</th><th>Nội dung</th><th>Người nhận</th>{!course.archived && <th>Thao tác</th>}</tr></thead>
         <tbody>{notices.map((notice,i) => <tr key={notice.sentAt}>
-          <td className="num">{i+1}</td>
+          <td className="num" data-label="STT">{i+1}</td>
           <td className="num">{formatDateTime(notice.sentAt)}</td>
-          <td className="font-semibold">{notice.title}</td>
-          <td><p className="line-clamp-3 whitespace-pre-wrap">{notice.body}</p></td>
-          <td className="num">{notice.people}</td>
-          {!course.archived && <td><div className="row-edit">
+          <td className={"font-semibold " + styles.wide}>{notice.title}</td>
+          <td className={styles.wide}><p className="line-clamp-3 whitespace-pre-wrap">{notice.body}</p></td>
+          <td className="num" data-label="Người nhận">{notice.people}</td>
+          {!course.archived && <td className={styles.wide}><div className="row-edit">
             <details><summary className="text-link">Sửa</summary><SchoolForm action="classNoticeEdit" label="Lưu thông báo">
               {courseField}<input type="hidden" name="sentAt" value={notice.sentAt}/>
               <label className="col-span-full">Tiêu đề<input name="title" className="input" required minLength={2} maxLength={100} defaultValue={notice.title}/></label>

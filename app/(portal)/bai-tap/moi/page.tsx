@@ -15,12 +15,12 @@ export default async function NewAssignment({searchParams}:{searchParams:Promise
   if (course.archived) redirect("/giang-vien/lop/" + id);
   return <>
     <ClassHeader id={id} page="giao-bai" />
-    <Card main title="Giao bài mới" className="max-w-3xl">
+    <Card main title="Giao bài mới" className="form-wide">
       <SchoolForm action="assignment" label="Giao bài">
         <input type="hidden" name="courseId" value={id}/>
-        <label className="col-span-full">Tiêu đề<input name="title" className="input" required maxLength={160}/></label>
-        <label className="col-span-full">Yêu cầu<textarea name="instructions" maxLength={5000} rows={6} required className="input" /></label>
-        <label className="col-span-full">Hạn nộp (giờ Việt Nam)<input className="input" type="datetime-local" name="dueAt" required/></label>
+        <label className="wide-2">Tiêu đề<input name="title" className="input" required maxLength={160}/></label>
+        <label>Hạn nộp (giờ Việt Nam)<input className="input" type="datetime-local" name="dueAt" required/></label>
+        <label className="col-span-full">Yêu cầu<textarea name="instructions" maxLength={5000} rows={8} required className="input" /></label>
       </SchoolForm>
     </Card>
   </>;
