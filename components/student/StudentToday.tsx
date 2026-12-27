@@ -1,6 +1,6 @@
 /** Trang Hôm nay của sinh viên: việc điểm danh ở trên cùng, rồi số liệu, lịch, bài, thi, thông báo. */
 import Link from "next/link";
-import { Card, EmptyMessage } from "@/components/common/PageParts";
+import { Card, EmptyMessage, StatTiles } from "@/components/common/PageParts";
 import { SessionRefresh } from "@/components/common/SessionRefresh";
 import { PortalTrail } from "@/components/layout/PortalTrail";
 import type { UserProfile } from "@/lib/auth/current-user";
@@ -75,16 +75,16 @@ export async function StudentToday({ user }: { user: UserProfile }) {
     </section>
     {!courses.length && <Link className="btn-outline mb-5" href="/lop">Chưa có lớp? Gửi yêu cầu vào lớp</Link>}
 
-    <div className="card stats">
-      <Link href="/lop"><b>{courses.length}</b><small>Lớp đang học</small></Link>
-      <Link href="/bai-tap"><b>{work.length}</b><small>Bài cần nộp</small></Link>
-      <Link href="/diem-danh/lich-su"><b className={overCourses ? styles.bad : undefined}>{absent}</b><small>{overCourses ? `Buổi vắng · ${overCourses} lớp quá 20%` : "Buổi vắng"}</small></Link>
-      <Link href="/ca-nhan/ket-qua"><b>{gpa}</b><small>Điểm TB hệ 4</small></Link>
-    </div>
+    <div className={styles.tiles}><StatTiles items={[
+      { label: "Lớp đang học", value: courses.length, href: "/lop", icon: "/lop", note: "Xem lớp" },
+      { label: "Bài cần nộp", value: work.length, href: "/bai-tap", icon: "/thoi-khoa-bieu", note: "Xem bài" },
+      { label: "Buổi vắng", value: <strong className={overCourses ? styles.bad : undefined}>{absent}</strong>, href: "/diem-danh/lich-su", icon: "/diem-danh", note: overCourses ? `${overCourses} lớp vắng quá 20%` : "Xem chuyên cần" },
+      { label: "Điểm TB hệ 4", value: gpa, href: "/ca-nhan/ket-qua", icon: "/ca-nhan/ket-qua", note: "Xem bảng điểm" },
+    ]} /></div>
 
     <div className="dashboard">
       <div className="space-y-5 min-w-0">
-        <Card title="Lịch hôm nay" headerRight={<Link className="text-link" href="/thoi-khoa-bieu">Thời khóa biểu</Link>}>
+        <Card main title="Lịch hôm nay" headerRight={<Link className="text-link" href="/thoi-khoa-bieu">Thời khóa biểu</Link>}>
           {schedules.data?.length ? (schedules.data as any[]).map(s => {
             const c = findCourse(s.course_id);
             return <Link className="list-row" key={s.id} href={"/lop/" + s.course_id}>

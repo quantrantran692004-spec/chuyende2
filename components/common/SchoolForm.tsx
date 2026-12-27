@@ -8,8 +8,8 @@ import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
 import type { SchoolAction } from "@/lib/common/school";
 
-export function SchoolForm({ action, label, children, compact, secondary }: {
-  action: SchoolAction["action"]; label: string; children: React.ReactNode; compact?: boolean; secondary?: boolean;
+export function SchoolForm({ action, label, children, compact, secondary, danger }: {
+  action: SchoolAction["action"]; label: string; children: React.ReactNode; compact?: boolean; secondary?: boolean; danger?: boolean;
 }) {
   const [pending, setPending] = useState(false);
   const [feedback, setFeedback] = useState<{ ok: boolean; message: string }>();
@@ -23,6 +23,7 @@ export function SchoolForm({ action, label, children, compact, secondary }: {
     if (pending || (compact && !confirm(label+"? Xác nhận thay đổi dữ liệu."))) return;
     if (action==="accountEmail" && !confirm("Đã xác minh địa chỉ nhận thư khôi phục và muốn đổi email đăng nhập?"))return;
     if (action==="archive" && !confirm("Xác nhận thay đổi quyền truy cập của tài khoản này?")) return;
+    if (action==="deleteAccount" && !confirm("Xóa hẳn tài khoản này? Không khôi phục lại được.")) return;
     if (action==="classNotice" && !confirm("Gửi thông báo này cho cả lớp?")) return;
     if (action === "reset" && !confirm("Đã xác minh danh tính và muốn thay mật khẩu hiện tại bằng mật khẩu tạm?")) return;
     const form = event.currentTarget;
@@ -41,9 +42,10 @@ export function SchoolForm({ action, label, children, compact, secondary }: {
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...data, action }),
       });
       const { message, courseId } = await response.json();
-      setFeedback({ ok: response.ok, message: response.ok && later ? "Đã tạo. Khi cần gửi, bấm Xuất file tài khoản kèm mật khẩu ở trang danh sách." : message });
+      setFeedback({ ok: response.ok, message: response.ok && later ? "Đã tạo. Khi cần gửi, bấm Xuất file kèm mật khẩu ở trang danh sách." : message });
       if (response.ok) {
         if (data.temporaryPassword && !later) setHandover({ email: String(data.email || data.handoverEmail || ""), password: String(data.temporaryPassword) });
+        if(action==="deleteAccount"){router.push(pathname.slice(0,pathname.lastIndexOf("/")));router.refresh();return;}
         if(action==="manageClass"){router.push("/giang-vien/lop");router.refresh();return;}
         if(action==="removeFromClass"&&data.kind==="assignments"){router.push("/bai-tap?course="+data.courseId);router.refresh();return;}
         if (action === "course" && courseId) router.push(`/giang-vien/lop/${courseId}/sinh-vien`);
@@ -59,7 +61,7 @@ export function SchoolForm({ action, label, children, compact, secondary }: {
   return <form className={compact ? "" : "school-form"} onSubmit={send}>
     {children}
     <div className="col-span-full flex flex-wrap items-center gap-3">
-      <button type="submit" className={compact ? "text-sm underline text-ictu-red" : secondary ? "btn-outline" : "btn-primary"} disabled={pending}>
+      <button type="submit" className={compact ? "text-sm underline text-ictu-red" : danger ? "btn-danger" : secondary ? "btn-outline" : "btn-primary"} disabled={pending}>
         {pending ? "Đang lưu…" : label}
       </button>
       {feedback?.ok && action==="lecturer" && pathname!=="/quan-tri/lop" && <Link className="btn-outline" href="/quan-tri/lop">Tạo lớp cho giảng viên</Link>}

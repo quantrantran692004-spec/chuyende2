@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { anyColumnLike, likePattern } from "@/lib/common/list-search";
 
 export type AccountRole = "student" | "lecturer";
-export type AccountSearch = { q?: string; lop?: string; khoa?: string; state?: string; sort?: string; dir?: string; page?: string; size?: string };
+export type AccountSearch = { q?: string; lop?: string; khoa?: string; state?: string; sort?: string; dir?: string; page?: string; size?: string; /** Mở khung thêm tài khoản. */ them?: string };
 
 export const ACCOUNT_STATES: Record<AccountRole, [value: string, label: string][]> = {
   student: [["", "Đang hoạt động"], ["pending", "Chưa đổi mật khẩu"], ["noclass", "Chưa xếp lớp"], ["device", "Đã gắn điện thoại"], ["nodevice", "Chưa gắn điện thoại"], ["locked", "Đã khóa"]],

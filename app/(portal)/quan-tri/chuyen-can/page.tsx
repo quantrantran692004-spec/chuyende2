@@ -21,13 +21,13 @@ export default async function AbsencePage({ searchParams }: { searchParams: Prom
   const page = Math.min(wanted, Math.max(1, Math.ceil(rows.length / size)));
 
   return <>
-    <PageTitle title="Sinh viên vắng nhiều" note="Vắng quá 20% số buổi đã chốt. Buổi có phép không tính là vắng."
+    <PageTitle title="Sinh viên vắng quá 20%" note="Tính trên số buổi đã chốt. Buổi có phép không tính là vắng."
       actions={!!all.length && <a className="btn-outline" href={"/api/reports/absence?" + new URLSearchParams({ semester })}>Xuất Excel cả học kỳ</a>} />
-    <Form action="" className="mb-4 flex flex-wrap items-center gap-3">
-      <select className="input w-auto" name="semester" aria-label="Học kỳ" key={semester} defaultValue={semester}>
+    <Form action="" className="filter-bar">
+      <select className="input" name="semester" aria-label="Học kỳ" key={semester} defaultValue={semester}>
         {terms.map(term => <option key={term} value={term}>{term}</option>)}
       </select>
-      <input key={q} className="input max-w-xs" type="search" name="q" defaultValue={q} placeholder="Tìm sinh viên, lớp, giảng viên" aria-label="Tìm" />
+      <input key={q} className="input" type="search" name="q" defaultValue={q} placeholder="Tìm sinh viên, lớp, giảng viên" aria-label="Tìm" />
       <button className="btn-outline shrink-0">Lọc</button>
       {q && <Link className="text-link" href={"/quan-tri/chuyen-can?" + new URLSearchParams({ semester })}>Xóa lọc</Link>}
     </Form>

@@ -5,7 +5,7 @@
  * và danh sách chi tiết từng buổi.
  */
 import Link from "next/link";
-import { Card, EmptyMessage, PageTitle } from "@/components/common/PageParts";
+import { Card, EmptyMessage, PageTitle, StatusBadge } from "@/components/common/PageParts";
 import styles from "@/components/student/student.module.css";
 import { isOverAbsence } from "@/lib/common/absence";
 import { requireUserForPage } from "@/lib/auth/current-user";
@@ -49,13 +49,13 @@ export default async function AttendanceHistoryPage() {
   return <>
     <PageTitle title="Chuyên cần cả kỳ" />
     {!records.length && <Card><EmptyMessage>Chưa có buổi điểm danh nào.</EmptyMessage></Card>}
-    {terms.map(term => {
+    {terms.map((term, index) => {
       const list = courses.filter(([, entry]) => entry.course.semester === term);
       const columns = Math.max(...list.map(([, entry]) => entry.marks.length));
-      return <Card key={term} title={"Học kỳ " + term} className="mb-5">
-        <div className="table-scroll"><table className={"table table-compact " + styles.sheet + " " + styles.marks}>
+      return <Card key={term} main={!index} title={"Học kỳ " + term} className="mb-5">
+        <div className="table-scroll"><table className={"sheet " + styles.marks}>
           <thead><tr>
-            <th>Học phần</th>
+            <th className={"pin " + styles.subject}>Học phần</th>
             {Array.from({ length: columns }, (_, i) => <th key={i} title={"Buổi " + (i + 1)}>{i + 1}</th>)}
             <th>Vắng</th><th>Có phép</th>
           </tr></thead>
@@ -63,16 +63,16 @@ export default async function AttendanceHistoryPage() {
             const absent = marks.filter(m => m.status === "absent").length;
             const over = isOverAbsence(absent, marks.length);
             return <tr key={id}>
-              <td><Link className="text-link" href={"/lop/" + id}>{course.subjects?.name}</Link><small>{course.code}</small></td>
+              <th scope="row" className={"pin " + styles.subject}><Link className="text-link" href={"/lop/" + id}>{course.subjects?.name}</Link><small>{course.code}</small></th>
               {Array.from({ length: columns }, (_, i) => {
                 const mark = marks[i];
                 if (!mark) return <td key={i} />;
                 const [sign, className] = MARKS[mark.status] ?? ["—", styles.muted];
                 const text = `${mark.class_sessions.title}, ${formatDateTime(mark.class_sessions.opens_at)}: ${ATTENDANCE_STATUS_NAMES[mark.status]}`;
-                return <td key={i} className={className} title={text} aria-label={text}>{sign}</td>;
+                return <td key={i} className={"num " + className} title={text} aria-label={text}>{sign}</td>;
               })}
-              <td className={over ? styles.bad : undefined}>{absent}/{marks.length}{over && <small className={styles.bad}>Quá 20%</small>}</td>
-              <td>{marks.filter(m => m.status === "excused").length}</td>
+              <td className={"num" + (over ? " " + styles.bad : "")}>{absent}/{marks.length}{over && <small className={styles.bad}>Quá 20%</small>}</td>
+              <td className="num">{marks.filter(m => m.status === "excused").length}</td>
             </tr>;
           })}</tbody>
         </table></div>
@@ -82,14 +82,14 @@ export default async function AttendanceHistoryPage() {
 
     {!!records.length && <details className="card p-4">
       <summary className="cursor-pointer font-semibold">Chi tiết từng buổi ({records.length})</summary>
-      <div className="table-scroll mt-3"><table className={"table " + styles.sheet}>
+      <div className="table-scroll mt-3"><table className="sheet">
         <thead><tr><th>Buổi</th><th>Học phần</th><th>Giờ quét</th><th>Trạng thái</th><th>Ghi chú</th></tr></thead>
         <tbody>{[...records].reverse().map((record: any) => (
           <tr key={record.id}>
             <td>{record.class_sessions.title}<div className="text-xs text-slate-500">{formatDateTime(record.class_sessions.opens_at)}</div></td>
             <td>{record.class_sessions.courses?.subjects?.name}</td>
             <td>{formatDateTime(record.scanned_at)}</td>
-            <td className={(MARKS[record.status] ?? ["", styles.muted])[1]}>{ATTENDANCE_STATUS_NAMES[record.status]}</td>
+            <td><StatusBadge status={record.status}>{ATTENDANCE_STATUS_NAMES[record.status]}</StatusBadge></td>
             <td className="text-xs text-slate-600">{[...(record.reasons ?? []), record.edit_note].filter(Boolean).join("; ")}</td>
           </tr>
         ))}</tbody>

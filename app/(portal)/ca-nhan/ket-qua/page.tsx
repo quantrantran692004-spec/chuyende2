@@ -5,7 +5,7 @@
  */
 import { Fragment } from "react";
 import Link from "next/link";
-import { Card, EmptyMessage, PageTitle } from "@/components/common/PageParts";
+import { Card, EmptyMessage, Facts, PageTitle, StatTiles } from "@/components/common/PageParts";
 import styles from "@/components/student/student.module.css";
 import { requireUserForPage } from "@/lib/auth/current-user";
 import { showScore, summarizeGrades, testScores, toLetterGrade } from "@/lib/common/grades";
@@ -40,42 +40,41 @@ export default async function StudyResultPage() {
     <PageTitle title="Bảng điểm" actions={<Link className="btn-outline" href="/ca-nhan/ho-so">Hồ sơ cá nhân</Link>} />
     <section className={"card " + styles.person} aria-label="Thông tin sinh viên">
       {photo.data && <img src={photo.data.photo} alt="Ảnh sinh viên" />}
-      <dl>{info.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value || "—"}</dd></div>)}</dl>
+      <Facts items={info} />
     </section>
-    <div className={"card " + styles.facts}>
-      <div><b>{whole.average}</b><small>Điểm TB hệ 4</small></div>
-      <div><b>{whole.credits}</b><small>Tín chỉ đã có điểm</small></div>
-      <div><b>{whole.passed}</b><small>Tín chỉ đạt</small></div>
-      <div><b>{all.length}</b><small>Học phần</small></div>
-    </div>
+    <div className={styles.tiles}><StatTiles items={[
+      { label: "Điểm TB hệ 4", value: whole.average },
+      { label: "Tín chỉ đã có điểm", value: whole.credits },
+      { label: "Tín chỉ đạt", value: whole.passed },
+      { label: "Học phần", value: all.length },
+    ]} /></div>
 
-    <Card title="Điểm các học phần theo học kỳ">
-      {all.length ? <div className="table-scroll"><table className={"table table-compact " + styles.sheet + " " + styles.stack}>
+    <Card main title="Điểm các học phần theo học kỳ">
+      {all.length ? <div className="table-scroll"><table className={"sheet " + styles.stack}>
         <thead><tr>
-          <th className={styles.name}>Học phần</th><th className={styles.center}>TC</th><th className={styles.center}>Chuyên cần</th>
-          <th className={styles.center}>Kiểm tra</th><th className={styles.center}>Quá trình</th><th className={styles.center}>Thi</th>
-          <th className={styles.center}>Tổng</th><th className={styles.center}>Chữ</th>
+          <th className={styles.name}>Học phần</th><th>TC</th><th>Chuyên cần</th>
+          <th>Kiểm tra</th><th>Quá trình</th><th>Thi</th><th>Tổng</th><th>Chữ</th>
         </tr></thead>
         <tbody>{terms.map(term => {
           const list = all.filter(r => r.course.semester === term);
           const sum = summarize(list);
           return <Fragment key={term}>
-            <tr className={styles.term}><th colSpan={8}>Học kỳ {term}</th></tr>
+            <tr className="group"><th colSpan={8}>Học kỳ {term}</th></tr>
             {list.map(({ course, grade }) => {
               const tests = testScores(grade);
               const letter = toLetterGrade(grade?.total_score);
               return <tr key={course.id}>
                 <td className={styles.name}>{course.subjects?.name}<div className={styles.muted + " text-xs"}>{course.code}</div></td>
-                <td data-label="TC" className={styles.center}>{course.subjects?.credits}</td>
-                <td data-label="Chuyên cần" className={styles.center}>{showScore(grade?.attendance_score)}</td>
-                <td data-label="Kiểm tra" className={styles.center}>{tests.length ? tests.join(" · ") : "—"}</td>
-                <td data-label="Quá trình" className={styles.center}>{showScore(grade?.process_score)}</td>
-                <td data-label="Thi" className={styles.center}>{showScore(grade?.exam_score)}</td>
-                <td data-label="Tổng" className={styles.center}><strong>{showScore(grade?.total_score)}</strong></td>
-                <td data-label="Chữ" className={styles.center + (letter === "F" ? " " + styles.bad : "")}>{letter || "—"}</td>
+                <td data-label="TC" className="num">{course.subjects?.credits}</td>
+                <td data-label="Chuyên cần" className="num">{showScore(grade?.attendance_score)}</td>
+                <td data-label="Kiểm tra" className="num">{tests.length ? tests.join(" · ") : "—"}</td>
+                <td data-label="Quá trình" className="num">{showScore(grade?.process_score)}</td>
+                <td data-label="Thi" className="num">{showScore(grade?.exam_score)}</td>
+                <td data-label="Tổng" className="num"><strong>{showScore(grade?.total_score)}</strong></td>
+                <td data-label="Chữ" className={"num" + (letter === "F" ? " " + styles.bad : "")}>{letter || "—"}</td>
               </tr>;
             })}
-            <tr className={styles.total}><td colSpan={8} className={styles.wide}>
+            <tr className="sum"><td colSpan={8} className={styles.wide}>
               Trung bình học kỳ (hệ 4): <strong>{sum.average}</strong> · Tín chỉ đạt: <strong>{sum.passed}/{list.reduce((n, r) => n + (r.course.subjects?.credits ?? 0), 0)}</strong>
             </td></tr>
           </Fragment>;

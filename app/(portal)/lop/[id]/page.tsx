@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { SendLeave } from "@/components/common/LeaveForms";
-import { Card, EmptyMessage, PageTitle } from "@/components/common/PageParts";
+import { Card, EmptyMessage, PageTitle, StatTiles, StatusBadge } from "@/components/common/PageParts";
 import styles from "@/components/student/student.module.css";
 import { requireUserForPage } from "@/lib/auth/current-user";
 import { isOverAbsence } from "@/lib/common/absence";
@@ -14,7 +14,6 @@ import { createAdminSupabaseClient } from "@/lib/supabase/admin-client";
 import { createServerSupabaseClient } from "@/lib/supabase/server-client";
 
 const TABS = ["diem-danh", "bai-tap", "diem", "lich"] as const;
-const STATUS_CLASS: Record<string, string> = { present: styles.good, absent: styles.bad, suspect: styles.warn, excused: styles.muted };
 
 export default async function MyClass({ params, searchParams }: {
   params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string }>;
@@ -65,30 +64,30 @@ export default async function MyClass({ params, searchParams }: {
   return <>
     <PageTitle title={`${course.subjects?.name} · ${course.code}`} course={{ id, code: course.code }}
       note={[`Học kỳ ${course.semester}`, `${course.subjects?.credits} tín chỉ`, lecturerName && "Giảng viên: " + lecturerName].filter(Boolean).join(" · ")} />
-    <nav className="tabs" aria-label="Mục của lớp">
+    <nav className={"tabs " + styles.classTabs} aria-label="Mục của lớp">
       {TABS.map(key => <Link key={key} href={`/lop/${id}?tab=${key}`} replace scroll={false} prefetch={false}
         aria-current={tab === key ? "page" : undefined}>{tabLabels[key]}</Link>)}
     </nav>
 
     {tab === "diem-danh" && <>
-      <div className={"card " + styles.facts}>
-        <div><b>{history.length}</b><small>Buổi đã chốt</small></div>
-        <div><b>{count("present")}</b><small>Có mặt</small></div>
-        <div><b className={absent ? styles.bad : undefined}>{absent}</b><small>Vắng</small></div>
-        <div><b>{count("excused")}</b><small>Có phép</small></div>
-        {!!count("suspect") && <div><b>{count("suspect")}</b><small>Chờ duyệt</small></div>}
-      </div>
+      <div className={styles.tiles}><StatTiles items={[
+        { label: "Buổi đã chốt", value: history.length },
+        { label: "Có mặt", value: count("present") },
+        { label: "Vắng", value: <strong className={absent ? styles.bad : undefined}>{absent}</strong> },
+        { label: "Có phép", value: count("excused") },
+        ...(count("suspect") ? [{ label: "Chờ duyệt", value: count("suspect") }] : []),
+      ]} /></div>
       {isOverAbsence(absent, history.length) && <p className={styles.bad + " mb-3 text-sm"}>Cảnh báo: vắng quá 20% số buổi.</p>}
-      <Card title="Danh sách điểm danh" headerRight={<Link className="text-link" href="/diem-danh/lich-su">Bảng cả kỳ</Link>}>
-        {history.length ? <div className="table-scroll"><table className={"table " + styles.sheet + " " + styles.stack}>
-          <thead><tr><th className={styles.center}>STT</th><th className={styles.name}>Buổi học</th><th>Giờ quét</th><th>Trạng thái</th><th>Xin phép vắng</th></tr></thead>
+      <Card main title="Danh sách điểm danh" headerRight={<Link className="text-link" href="/diem-danh/lich-su">Bảng cả kỳ</Link>}>
+        {history.length ? <div className="table-scroll"><table className={"sheet " + styles.stack}>
+          <thead><tr><th className="num">STT</th><th className={styles.name}>Buổi học</th><th>Giờ quét</th><th>Trạng thái</th><th>Xin phép vắng</th></tr></thead>
           <tbody>{history.map((m, i) => {
             const leave = leaves.get(m.id);
             return <tr key={m.id}>
-              <td className={styles.center} data-label="STT">{i + 1}</td>
+              <td className="num" data-label="STT">{i + 1}</td>
               <td className={styles.name}>{m.class_sessions.title}<div className={styles.muted + " text-xs"}>{formatDateTime(m.class_sessions.opens_at)}</div></td>
               <td data-label="Giờ quét">{m.scanned_at ? formatTime(m.scanned_at) : "—"}</td>
-              <td className={STATUS_CLASS[m.status]}>{ATTENDANCE_STATUS_NAMES[m.status]}</td>
+              <td><StatusBadge status={m.status}>{ATTENDANCE_STATUS_NAMES[m.status]}</StatusBadge></td>
               <td className={styles.wide}>{m.status !== "absent" ? null : leave?.status === "pending" ? <span className={styles.warn}>Đã gửi đơn, chờ duyệt</span> : <>
                 {leave?.status === "rejected" && <p className={styles.bad}>Đơn chưa được chấp nhận: {leave.admin_note}</p>}
                 <SendLeave attendanceId={m.id} label={leave?.status === "rejected" ? "Gửi lại đơn" : "Xin phép vắng"} />
@@ -100,34 +99,34 @@ export default async function MyClass({ params, searchParams }: {
     </>}
 
     {tab === "bai-tap" && <>
-      <div className={"card " + styles.facts}>
-        <div><b>{work.length}</b><small>Bài trong học kỳ</small></div>
-        <div><b>{sent}/{work.length}</b><small>Đã nộp</small></div>
-        <div><b>{scored.length}</b><small>Đã chấm</small></div>
-        <div><b>{scored.length ? (scored.reduce((sum, t) => sum + Number(t.answer.score), 0) / scored.length).toFixed(1) : "—"}</b><small>Điểm trung bình bài tập</small></div>
-      </div>
-      <Card title="Danh sách bài tập">
+      <div className={styles.tiles}><StatTiles items={[
+        { label: "Bài trong học kỳ", value: work.length },
+        { label: "Đã nộp", value: `${sent}/${work.length}` },
+        { label: "Đã chấm", value: scored.length },
+        { label: "Điểm trung bình bài tập", value: scored.length ? (scored.reduce((sum, t) => sum + Number(t.answer.score), 0) / scored.length).toFixed(1) : "—" },
+      ]} /></div>
+      <Card main title="Danh sách bài tập">
         {work.length ? <>
           <div className={styles.progress} role="progressbar" aria-label="Tiến độ nộp bài" aria-valuemin={0} aria-valuemax={work.length} aria-valuenow={sent}>
             <span style={{ width: (sent / work.length) * 100 + "%" }} />
           </div>
-          <div className="table-scroll"><table className={"table " + styles.sheet + " " + styles.stack}>
-            <thead><tr><th className={styles.center}>STT</th><th className={styles.name}>Bài tập</th><th>Hạn nộp</th><th>Tiến độ</th><th className={styles.center}>Điểm</th></tr></thead>
+          <div className="table-scroll"><table className={"sheet " + styles.stack}>
+            <thead><tr><th className="num">STT</th><th className={styles.name}>Bài tập</th><th>Hạn nộp</th><th>Tiến độ</th><th className="num">Điểm</th></tr></thead>
             <tbody>{work.map((t, i) => <tr key={t.id}>
-              <td className={styles.center} data-label="STT">{i + 1}</td>
+              <td className="num" data-label="STT">{i + 1}</td>
               <td className={styles.name}><Link className="text-link" href={"/bai-tap/" + t.id}>{t.title}</Link>
                 {t.answer?.feedback && <div className={styles.muted + " text-xs"}>Nhận xét: {t.answer.feedback}</div>}</td>
               <td data-label="Hạn nộp">{formatDateTime(t.due_at)}</td>
-              <td className={t.answer ? styles.good : t.closed ? styles.bad : styles.warn}>{t.answer ? "Đã nộp " + formatDate(t.answer.submitted_at) : t.closed ? "Quá hạn" : "Chưa nộp"}</td>
-              <td className={styles.center} data-label="Điểm">{t.answer?.score != null ? <strong>{showScore(t.answer.score)}</strong> : <span className={styles.muted}>{t.answer ? "Chưa chấm" : "—"}</span>}</td>
+              <td><StatusBadge status={t.answer ? "present" : t.closed ? "absent" : "pending"}>{t.answer ? "Đã nộp " + formatDate(t.answer.submitted_at) : t.closed ? "Quá hạn" : "Chưa nộp"}</StatusBadge></td>
+              <td className="num" data-label="Điểm">{t.answer?.score != null ? <strong>{showScore(t.answer.score)}</strong> : <span className={styles.muted}>{t.answer ? "Chưa chấm" : "—"}</span>}</td>
             </tr>)}</tbody>
           </table></div>
         </> : <EmptyMessage>Chưa có bài tập.</EmptyMessage>}
       </Card>
     </>}
 
-    {tab === "diem" && <Card title="Điểm học phần" headerRight={<Link className="text-link" href="/ca-nhan/ket-qua">Bảng điểm toàn khóa</Link>}>
-      {score ? <div className="table-scroll"><table className={"table " + styles.sheet + " " + styles.stack}>
+    {tab === "diem" && <Card main title="Điểm học phần" headerRight={<Link className="text-link" href="/ca-nhan/ket-qua">Bảng điểm toàn khóa</Link>}>
+      {score ? <div className="table-scroll"><table className={"sheet " + styles.stack}>
         <thead><tr><th>Chuyên cần</th><th>Bài kiểm tra</th><th>Quá trình (30%)</th><th>Thi (70%)</th><th>Tổng kết</th><th>Điểm chữ</th></tr></thead>
         <tbody><tr>
           <td data-label="Chuyên cần">{showScore(score.attendance_score)}</td>
@@ -141,8 +140,8 @@ export default async function MyClass({ params, searchParams }: {
     </Card>}
 
     {tab === "lich" && <div className="grid items-start gap-5 lg:grid-cols-2">
-      <Card title="Lịch học hằng tuần" headerRight={<Link className="text-link" href="/thoi-khoa-bieu">Thời khóa biểu</Link>}>
-        {schedules.data.length ? <table className={"table " + styles.sheet + " " + styles.stack}>
+      <Card main title="Lịch học hằng tuần" headerRight={<Link className="text-link" href="/thoi-khoa-bieu">Thời khóa biểu</Link>}>
+        {schedules.data.length ? <table className={"sheet " + styles.stack}>
           <thead><tr><th>Thứ</th><th>Tiết</th><th>Phòng</th></tr></thead>
           <tbody>{(schedules.data as any[]).map(s => <tr key={s.id}>
             <td data-label="Thứ">{WEEKDAY_NAMES[s.weekday]}</td><td data-label="Tiết">{s.start_period}–{s.start_period + s.periods - 1}</td><td data-label="Phòng">{s.rooms?.name ?? "Chưa xếp phòng"}</td>
@@ -150,7 +149,7 @@ export default async function MyClass({ params, searchParams }: {
         </table> : <EmptyMessage>Chưa có lịch học.</EmptyMessage>}
       </Card>
       <Card title="Lịch thi">
-        {exams.data.length ? <table className={"table " + styles.sheet + " " + styles.stack}>
+        {exams.data.length ? <table className={"sheet " + styles.stack}>
           <thead><tr><th>Thời gian</th><th>Phòng</th><th>Hình thức</th></tr></thead>
           <tbody>{exams.data.map(e => <tr key={e.id}><td data-label="Thời gian">{formatDateTime(e.exam_at)}</td><td data-label="Phòng">{e.room}</td><td data-label="Hình thức">{e.form}</td></tr>)}</tbody>
         </table> : <EmptyMessage>Chưa có lịch thi.</EmptyMessage>}

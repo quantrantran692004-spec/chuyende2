@@ -7,10 +7,12 @@ const classes:Entry = ["Lớp của tôi","/giang-vien/lop"];
 const allClasses:Entry = ["Lớp học phần","/giang-vien/lop"];
 const myClasses:Entry = ["Lớp của tôi","/lop"];
 const timetable:Entry = ["Lịch","/thoi-khoa-bieu"];
+/** Quản trị xếp lịch trong từng lớp; trang lịch chung chỉ để tra phòng và giảng viên. */
+const ROOM_TIMES="Lịch theo phòng và giảng viên";
 const assistant:Entry = ["Trợ lý","/tro-ly-ai"];
 export const menus:Record<UserRole,Entry[]>={
   admin:[["Tổng quan","/quan-tri"],["Sinh viên","/quan-tri/sinh-vien"],["Giảng viên","/quan-tri/giang-vien"],
-    allClasses,["Lịch học","/thoi-khoa-bieu"],["Danh mục","/quan-tri/danh-muc"],["Hệ thống","/quan-tri/he-thong"]],
+    allClasses,["Danh mục","/quan-tri/danh-muc"],["Hệ thống","/quan-tri/he-thong"]],
   lecturer:[home,classes,timetable,assistant],
   student:[home,myClasses,["Thời khóa biểu","/thoi-khoa-bieu"],["Bảng điểm","/ca-nhan/ket-qua"],assistant],
 };
@@ -20,7 +22,7 @@ const labels:Record<string,string>={
   "/quan-tri/sinh-vien":"Sinh viên", "/quan-tri/giang-vien":"Giảng viên",
   "/quan-tri/danh-muc":"Danh mục", "/quan-tri/he-thong":"Hệ thống",
   "/quan-tri/ai":"Cấu hình AI", "/quan-tri/nhat-ky":"Nhật ký quét mã", "/quan-tri/du-lieu-mau":"Dữ liệu mẫu", "/quan-tri/nhap":"Nhập Excel",
-  "/quan-tri/thong-bao":"Gửi thông báo", "/quan-tri/chuyen-can":"Sinh viên vắng nhiều", "/ca-nhan/ho-so":"Hồ sơ cá nhân", "/thong-bao":"Thông báo",
+  "/quan-tri/thong-bao":"Gửi thông báo", "/quan-tri/chuyen-can":"Sinh viên vắng quá 20%", "/ca-nhan/ho-so":"Hồ sơ cá nhân", "/thong-bao":"Thông báo",
   "/ca-nhan/ket-qua":"Bảng điểm", "/ca-nhan/lich-thi":"Lịch thi", "/ca-nhan/thiet-bi":"Thiết bị điểm danh",
   "/thoi-khoa-bieu":"Thời khóa biểu", "/tro-ly-ai":"Trợ lý", "/lop":"Lớp của tôi",
   "/diem-danh/lich-su":"Chuyên cần cả kỳ", "/diem-danh/quet":"Quét mã QR", "/bai-tap":"Bài tập",
@@ -48,7 +50,7 @@ export function pageLabel(path:string) {
 const sections:Record<UserRole,[prefix:string,section:string][]>={
   admin:[
     ["/giang-vien/","/giang-vien/lop"],["/quan-tri/lop","/giang-vien/lop"],["/bai-tap","/giang-vien/lop"],
-    ["/ca-nhan/lich-thi","/thoi-khoa-bieu"],
+    ["/thoi-khoa-bieu","/giang-vien/lop"],["/ca-nhan/lich-thi","/giang-vien/lop"],
     ["/quan-tri/thong-bao","/quan-tri/he-thong"],["/quan-tri/ai","/quan-tri/he-thong"],
     ["/quan-tri/du-lieu-mau","/quan-tri/he-thong"],["/quan-tri/nhat-ky","/quan-tri/he-thong"],["/quan-tri/nhap","/quan-tri"],["/quan-tri/chuyen-can","/quan-tri"],["/tro-ly-ai","/quan-tri"],
   ],
@@ -81,12 +83,13 @@ export function routeTrail(role:UserRole,path:string,course?:CourseContext):Entr
   }
   if(path.startsWith("/bai-tap/") && role!=="student")trail.push([course ? "Bài tập · "+course.code : "Bài tập",
     course?"/bai-tap?course="+encodeURIComponent(course.id):"/bai-tap"]);
-  if(path==="/ca-nhan/lich-thi")trail.push([role==="admin"?"Lịch học":"Thời khóa biểu","/thoi-khoa-bieu"]);
+  if(role==="admin" && (path==="/thoi-khoa-bieu" || path==="/ca-nhan/lich-thi"))trail.push(allClasses);
+  if(path==="/ca-nhan/lich-thi")trail.push([role==="admin"?ROOM_TIMES:"Thời khóa biểu","/thoi-khoa-bieu"]);
   if(path==="/ca-nhan/thiet-bi")trail.push(["Hồ sơ cá nhân","/ca-nhan/ho-so"]);
   const person=path.match(/^(\/quan-tri\/(sinh-vien|giang-vien))\/[^/]+$/);
   if(person)trail.push([pageLabel(person[1]),person[1]]);
   if(/^\/quan-tri\/(thong-bao|ai|du-lieu-mau|nhat-ky)$/.test(path))trail.push(["Hệ thống","/quan-tri/he-thong"]);
-  trail.push([path===classPath && course ? course.code : role==="admin"&&path==="/thoi-khoa-bieu" ? "Lịch học" : pageLabel(path)||"Trang hiện tại",path]);
+  trail.push([path===classPath && course ? course.code : role==="admin"&&path==="/thoi-khoa-bieu" ? ROOM_TIMES : pageLabel(path)||"Trang hiện tại",path]);
   return trail;
 }
 

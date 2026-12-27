@@ -132,8 +132,8 @@ export function PasswordFile({ role, filters, selection }: { role: AccountRole; 
   // Giữ nguyên trên trang cả khi bỏ chọn giữa chừng, chỉ ẩn nút khi chưa làm gì.
   if (selection && !selection.length && step === "idle") return null;
   if (step === "idle" || step === "loading") return <span className={selection ? "copy-line mb-3" : "copy-line"}>
-    <button type="button" className={selection ? "btn-outline" : "btn-primary"} disabled={step === "loading"} onClick={open}>
-      {step === "loading" ? "Đang lấy danh sách…" : selection ? "Xuất file kèm mật khẩu cho người đã chọn" : "Xuất file tài khoản kèm mật khẩu"}</button>
+    <button type="button" className="btn-outline" disabled={step === "loading"} onClick={open}>
+      {step === "loading" ? "Đang lấy danh sách…" : selection ? "Xuất file kèm mật khẩu cho người đã chọn" : "Xuất file kèm mật khẩu"}</button>
     {message && <span role="status">{message}</span>}
   </span>;
 

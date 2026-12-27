@@ -40,9 +40,9 @@ export default async function MyClasses() {
       <SchoolForm action="cancelJoin" label="Rút yêu cầu" compact><input type="hidden" name="courseId" value={r.course_id} /></SchoolForm>
     </div>)}
     {!courses.length && <Card className="mb-5"><EmptyMessage>Bạn chưa có lớp. Xin mã lớp và học kỳ từ giảng viên rồi gửi yêu cầu bên dưới.</EmptyMessage></Card>}
-    {terms.map(term => <Card key={term} title={"Học kỳ " + term} className="mb-5">
-      <div className="table-scroll"><table className={"table " + styles.sheet + " " + styles.stack}>
-        <thead><tr><th className={styles.name}>Học phần</th><th className={styles.center}>Tín chỉ</th><th>Giảng viên</th><th>Chuyên cần</th><th>Bài tập</th><th aria-label="Mở lớp" /></tr></thead>
+    {terms.map((term, index) => <Card key={term} main={!index} title={"Học kỳ " + term} className="mb-5">
+      <div className="table-scroll"><table className={"sheet " + styles.stack}>
+        <thead><tr><th className={styles.name}>Học phần</th><th className="num">Tín chỉ</th><th>Giảng viên</th><th>Chuyên cần</th><th>Bài tập</th><th aria-label="Mở lớp" /></tr></thead>
         <tbody>{courses.filter(c => c.semester === term).map(course => {
           const mine = (marks.data as any[]).filter(m => m.class_sessions.course_id === course.id);
           const absent = mine.filter(m => m.status === "absent").length;
@@ -51,7 +51,7 @@ export default async function MyClasses() {
           return <tr key={course.id}>
             <td className={styles.name}><Link className="text-link" href={"/lop/" + course.id}>{course.subjects?.name}</Link>
               <div className={styles.muted + " text-xs"}>{course.code}</div></td>
-            <td className={styles.center} data-label="Tín chỉ">{course.subjects?.credits}</td>
+            <td className="num" data-label="Tín chỉ">{course.subjects?.credits}</td>
             <td data-label="Giảng viên">{lecturers.get(course.id) ?? "—"}</td>
             <td data-label="Chuyên cần" className={isOverAbsence(absent, mine.length) ? styles.bad : undefined}>{mine.length ? `Vắng ${absent}/${mine.length} buổi` : <span className={styles.muted}>Chưa có buổi</span>}</td>
             <td data-label="Bài tập">{work.length ? <>Đã nộp {work.filter(t => t.submissions.length).length}/{work.length}
