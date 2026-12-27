@@ -1,11 +1,13 @@
 /** Trang: /lop/<mã lớp> — mọi thứ của một lớp đối với sinh viên. */
 import Link from "next/link";
+import { SendLeave } from "@/components/common/LeaveForms";
 import { notFound } from "next/navigation";
 import { Card, EmptyMessage, PageTitle, StatusBadge } from "@/components/common/PageParts";
 import { requireUserForPage } from "@/lib/auth/current-user";
 import { isOverAbsence } from "@/lib/common/absence";
 import { formatDateTime, WEEKDAY_NAMES } from "@/lib/common/format-display";
 import { ATTENDANCE_STATUS_NAMES } from "@/lib/common/labels";
+import { LEAVE_PREFIX, parseLeave } from "@/lib/common/leave";
 import { createServerSupabaseClient } from "@/lib/supabase/server-client";
 
 export default async function MyClass({ params }: { params: Promise<{ id: string }> }) {
@@ -19,18 +21,21 @@ export default async function MyClass({ params }: { params: Promise<{ id: string
   if (member.error || found.error) throw member.error || found.error;
   if (!member.data || !found.data) notFound();
   const course = found.data as any;
-  const [marks, tasks, grade, schedules, exams] = await Promise.all([
+  const [marks, tasks, grade, schedules, exams, requests] = await Promise.all([
     db.from("attendance").select("id,status,class_sessions!inner(title,opens_at,status,course_id)").eq("student_id", user.id)
       .eq("class_sessions.course_id", id).eq("class_sessions.status", "closed").limit(1000),
     db.from("assignments").select("id,title,due_at,submissions(student_id)").eq("course_id", id).order("due_at", { ascending: false }),
     db.from("grades").select("process_score,exam_score,total_score").eq("course_id", id).eq("student_id", user.id).maybeSingle(),
     db.from("course_schedules").select("id,weekday,start_period,periods,rooms(name)").eq("course_id", id).order("weekday"),
     db.from("exams").select("id,exam_at,room,form").eq("course_id", id).order("exam_at"),
+    db.from("service_requests").select("content,status,admin_note").eq("student_id", user.id).like("content", LEAVE_PREFIX + "%").order("created_at"),
   ]);
-  if (marks.error || tasks.error || grade.error || schedules.error || exams.error) throw new Error("Không tải được dữ liệu lớp");
+  if (marks.error || tasks.error || grade.error || schedules.error || exams.error || requests.error) throw new Error("Không tải được dữ liệu lớp");
   const history = (marks.data as any[]).sort((a, b) => b.class_sessions.opens_at.localeCompare(a.class_sessions.opens_at));
   const absent = history.filter(m => m.status === "absent").length;
   const now = Date.now();
+  // Đơn gửi sau cùng của mỗi buổi là đơn đang có hiệu lực.
+  const leaves = new Map(requests.data.map(r => [parseLeave(r.content)?.attendanceId, r]));
 
   return <>
     <PageTitle title={`${course.subjects?.name} · ${course.code}`} course={{ id, code: course.code }} />
@@ -38,10 +43,19 @@ export default async function MyClass({ params }: { params: Promise<{ id: string
     <div className="grid items-start gap-5 lg:grid-cols-2">
       <Card title={history.length ? `Chuyên cần · vắng ${absent}/${history.length} buổi` : "Chuyên cần"}>
         {isOverAbsence(absent, history.length) && <p className="mb-2 text-sm font-semibold text-ictu-red">Cảnh báo: vắng quá 20% số buổi.</p>}
-        {history.length ? history.map(m => <div className="list-row" key={m.id}>
-          <div>{m.class_sessions.title}<small>{formatDateTime(m.class_sessions.opens_at)}</small></div>
-          <StatusBadge status={m.status}>{ATTENDANCE_STATUS_NAMES[m.status]}</StatusBadge>
-        </div>) : <EmptyMessage>Chưa có buổi đã chốt.</EmptyMessage>}
+        {history.length ? history.map(m => {
+          const leave = leaves.get(m.id);
+          return <div className="list-row flex-wrap" key={m.id}>
+            <div>{m.class_sessions.title}<small>{formatDateTime(m.class_sessions.opens_at)}</small></div>
+            <StatusBadge status={m.status}>{ATTENDANCE_STATUS_NAMES[m.status]}</StatusBadge>
+            {m.status === "absent" && <div className="w-full text-sm">
+              {leave?.status === "pending" ? <p className="text-amber-800">Đã gửi đơn xin phép, chờ duyệt.</p> : <>
+                {leave?.status === "rejected" && <p className="text-ictu-red">Đơn chưa được chấp nhận: {leave.admin_note}</p>}
+                <SendLeave attendanceId={m.id} label={leave?.status === "rejected" ? "Gửi lại đơn" : "Xin phép vắng"} />
+              </>}
+            </div>}
+          </div>;
+        }) : <EmptyMessage>Chưa có buổi đã chốt.</EmptyMessage>}
       </Card>
       <div className="min-w-0 space-y-5">
         <Card title="Bài tập">

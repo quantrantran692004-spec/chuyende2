@@ -6,6 +6,7 @@
 import Form from "next/form";
 import Link from "next/link";
 import { ClassHeader } from "@/components/common/ClassHeader";
+import { LeaveRequests } from "@/components/common/LeaveRequests";
 import { Card, EmptyMessage, StatusBadge } from "@/components/common/PageParts";
 import { Remove } from "@/components/common/Remove";
 import { SessionActions } from "@/components/common/SessionActions";
@@ -36,6 +37,7 @@ export default async function ClassRollPage({ params, searchParams }: { params: 
   const closed = list.filter(s => s.status === "closed").reverse();
   const lookup = new Map(marks.map(m => [m.session_id + m.student_id, m.status]));
   const absences = new Map<string, number>();
+  const recorded = new Map<string, number>(); // số buổi đã chốt có bản ghi của từng sinh viên
   const closedIds = new Set(closed.map(s => s.id));
   const tally = new Map<string, { present: number; suspect: number; total: number }>();
   for (const mark of marks) {
@@ -44,6 +46,7 @@ export default async function ClassRollPage({ params, searchParams }: { params: 
     if (mark.status === "present") count.present++;
     if (mark.status === "suspect") count.suspect++;
     tally.set(mark.session_id, count);
+    if (closedIds.has(mark.session_id)) recorded.set(mark.student_id, (recorded.get(mark.student_id) ?? 0) + 1);
     if (mark.status === "absent" && closedIds.has(mark.session_id)) absences.set(mark.student_id, (absences.get(mark.student_id) ?? 0) + 1);
   }
   const students = (enrollments.data ?? []).map((row: any) => row.profiles).filter(Boolean)
@@ -54,6 +57,7 @@ export default async function ClassRollPage({ params, searchParams }: { params: 
 
   return <>
     <ClassHeader id={courseId} tab="diem-danh" />
+    {!course.archived && <LeaveRequests courseId={courseId} />}
     <div className="mb-4 flex flex-wrap gap-2" role="group" aria-label="Cách xem">
       <Link className={book ? "btn-outline" : "btn-primary"} href={"/giang-vien/lop/" + courseId} aria-current={book ? undefined : "true"}>Các buổi ({list.length})</Link>
       <Link className={book ? "btn-primary" : "btn-outline"} href={"/giang-vien/lop/" + courseId + "?v=so"} aria-current={book ? "true" : undefined}>Sổ cả kỳ</Link>
@@ -97,7 +101,7 @@ export default async function ClassRollPage({ params, searchParams }: { params: 
           <tbody>{visible.map((student: any) => {
             const absent = absences.get(student.id) ?? 0;
             return <tr key={student.id}><td className="whitespace-nowrap">{student.student_code} · {student.full_name}</td>
-              <td className={isOverAbsence(absent, closed.length) ? "font-semibold text-ictu-red" : ""}>{absent}</td>
+              <td className={isOverAbsence(absent, recorded.get(student.id) ?? 0) ? "font-semibold text-ictu-red" : ""}>{absent}</td>
               {closed.map(c => <td key={c.id}>{SYMBOLS[lookup.get(c.id + student.id) || ""] || "—"}</td>)}</tr>;
           })}</tbody></table></div>
       </>}

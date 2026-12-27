@@ -51,7 +51,8 @@ export async function TodoList() {
       href: `/giang-vien/lop/${course.id}/sinh-vien`, action: "Thêm sinh viên" });
   }
 
-  return <Card className="mb-5" title={`Cần xử lý · ${todos.length}`}>
+  return <Card className="mb-5" title={`Cần xử lý · ${todos.length}`}
+    headerRight={<Link className="text-link" href="/quan-tri/chuyen-can">Sinh viên vắng nhiều</Link>}>
     {!todos.length && <EmptyMessage>Không có việc nào đang chờ.</EmptyMessage>}
     <div className="max-h-[28rem] overflow-auto">
       {todos.map(todo => <div key={todo.key} className="list-row flex-wrap">
