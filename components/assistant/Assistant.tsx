@@ -9,7 +9,7 @@ import { AnswerLinkTo, MessageText } from "./MessageText";
 import { Robot } from "./Robot";
 import styles from "./assistant.module.css";
 import type { UserRole } from "@/lib/auth/current-user";
-import type { AgentEvent } from "@/lib/chatbot/agent";
+import type { AgentEvent } from "@/lib/chatbot/hands";
 import type { Link } from "@/lib/chatbot/tool";
 import { createBrowserSupabaseClient } from "@/lib/supabase/browser-client";
 

@@ -1,27 +1,16 @@
-/** Vòng làm việc của trợ lý: mô hình chọn công cụ, máy chủ chạy, trả kết quả lại, tới khi có câu trả lời. */
+/** Vòng làm việc khi dùng key AI (dự phòng cho bộ não tự chạy ở brain/): mô hình chọn công cụ, máy chủ chạy, trả kết quả lại, tới khi có câu trả lời. */
 import { HttpError, ROLE_NAMES } from "@/lib/auth/current-user";
-import { holdPlan, linkLines, runPlan } from "@/lib/chatbot/actions";
+import { linkLines } from "@/lib/chatbot/actions";
 import type { AssistantContext } from "@/lib/chatbot/context";
-import { type ChatMessage, type ModelSession, openSession, type AiSettings, type ToolCall, type ToolSpec } from "@/lib/chatbot/model";
+import { type AgentEvent, Hands } from "@/lib/chatbot/hands";
+import { type ChatMessage, type ModelSession, openSession, type AiSettings, type ToolSpec } from "@/lib/chatbot/model";
 import { readTools } from "@/lib/chatbot/read-tools";
-import { cleanArgs, type Link, type Plan, type Tool } from "@/lib/chatbot/tool";
+import type { Link, Tool } from "@/lib/chatbot/tool";
 import { writeTools } from "@/lib/chatbot/write-tools";
 import { formatDate, formatTime, getVietnameseWeekday, WEEKDAY_NAMES } from "@/lib/common/format-display";
 
-/** Một dòng gửi về trình duyệt. */
-export type AgentEvent =
-  | { type: "step"; label: string }
-  | { type: "confirm"; token: string; title: string; details: string[]; danger: boolean; passwordFor?: string }
-  | { type: "changed" }
-  | { type: "done"; text: string; links: Link[] }
-  | { type: "error"; message: string };
-
 const MAX_ROUNDS = 10;
 const DEADLINE_MS = 52_000;
-const MAX_TOOL_CALLS = 30;
-/** Quá số này trong một lượt thì coi là sửa hàng loạt, phải xác nhận. */
-const FREE_CHANGES = 5;
-const MAX_OUTPUT_CHARS = 14_000;
 
 export const toolsFor = (role: AssistantContext["user"]["role"]) => [...readTools, ...writeTools].filter(tool => tool.roles.includes(role));
 
@@ -63,11 +52,6 @@ async function situation(ctx: AssistantContext) {
   return `[Bây giờ là ${formatTime(ctx.now)} ${WEEKDAY_NAMES[getVietnameseWeekday(ctx.now)]} ngày ${formatDate(ctx.now)}. Người dùng: ${ctx.user.full_name}.${page ? ` Lớp đang mở trên màn hình: ${page.code}.` : ""}]`;
 }
 
-function shorten(output: unknown) {
-  const text = JSON.stringify(output);
-  return text.length <= MAX_OUTPUT_CHARS ? output : { bi_cat: true, luu_y: "Kết quả quá dài nên chỉ còn phần đầu. Lọc hẹp hơn nếu cần đủ.", phan_dau: text.slice(0, MAX_OUTPUT_CHARS) };
-}
-
 export async function runAgent(ctx: AssistantContext, settings: AiSettings, history: ChatMessage[], emit: (event: AgentEvent) => void,
   open: typeof openSession = openSession): Promise<{ text: string; links: Link[] }> {
   const tools = toolsFor(ctx.user.role), byName = new Map(tools.map(tool => [tool.name, tool]));
@@ -75,81 +59,24 @@ export async function runAgent(ctx: AssistantContext, settings: AiSettings, hist
   const session: ModelSession = open(settings, systemPrompt(ctx.user.role), tools.map(specOf),
     [...history.slice(0, -1), { role: "user", content: `${await situation(ctx)}\n\n${last.content}` }]);
   const signal = AbortSignal.timeout(DEADLINE_MS), started = Date.now();
-  const links = new Map<string, Link>();
-  /** Kết quả các việc đã xin làm trong lượt này, để mô hình gọi lặp thì không làm hai lần. */
-  const requested = new Map<string, unknown>();
-  const finished: string[] = [];
-  let changes = 0, used = 0, held = 0;
-
-  async function change(plan: Plan): Promise<unknown> {
-    if (plan.confirm || plan.passwordFor || ctx.tainted || changes >= FREE_CHANGES) {
-      const token = await holdPlan(ctx.user.id, plan);
-      held++;
-      emit({ type: "confirm", token, title: plan.title, details: plan.details ?? [], danger: !!plan.danger, passwordFor: plan.passwordFor });
-      return { cho_xac_nhan: true, viec: plan.title };
-    }
-    changes++;
-    const result = await runPlan(plan);
-    if (!result.ok) return { loi: result.message, ...(result.failures.length ? { chi_tiet: result.failures } : {}) };
-    finished.push(`${plan.title}: ${result.message}`);
-    for (const link of result.links) links.set(link.href, link);
-    emit({ type: "changed" });
-    return { da_lam: plan.title, ket_qua: result.message, chi_tiet: plan.details, ...(result.failures.length ? { khong_lam_duoc: result.failures } : {}) };
-  }
-
-  async function use(call: ToolCall): Promise<{ output: unknown; failed?: boolean }> {
-    const tool = byName.get(call.name);
-    try {
-      if (!tool) throw new HttpError(404, "Không có công cụ này.");
-      if (++used > MAX_TOOL_CALLS) throw new HttpError(429, "Đã làm quá nhiều bước trong một lượt. Dừng lại và báo phần đã xong.");
-      const args = cleanArgs(tool.fields, tool.required ?? [], call.args);
-      emit({ type: "step", label: tool.step });
-      if (tool.kind === "read") {
-        const output = shorten(await tool.run(ctx, args));
-        if (tool.untrusted) ctx.tainted = true;
-        return { output };
-      }
-      const same = tool.name + JSON.stringify(args);
-      if (requested.has(same)) return { output: { da_xu_ly_truoc_do: requested.get(same) } };
-      const plan = await tool.plan(ctx, args);
-      let output: unknown;
-      if ("already" in plan) {
-        for (const link of plan.links ?? []) links.set(link.href, link);
-        output = plan.already;
-      } else output = await change(plan);
-      const failed = !!(output as { loi?: string } | null)?.loi;
-      if (!failed) requested.set(same, output);
-      return { output, failed };
-    } catch (error) {
-      if (error instanceof HttpError) return { output: { loi: error.message }, failed: true };
-      console.error("Trợ lý: lỗi công cụ", call.name, error instanceof Error ? error.name : (error as { code?: string })?.code ?? "database");
-      return { output: { loi: "Không tải được dữ liệu cho bước này." }, failed: true };
-    }
-  }
-
-  /** Hết giờ hoặc nhà cung cấp lỗi giữa chừng: việc đã làm rồi thì phải nói ra, không để người dùng làm lại lần nữa. */
-  const partial = (reason: string) => {
-    const pending = held ? "\nCòn việc đang chờ bạn bấm xác nhận ở trên." : "";
-    return { text: `${finished.length ? "Đã làm:\n" + finished.map(line => "- " + line).join("\n") + "\n\n" : ""}${reason}${pending}`, links: [...links.values()] };
-  };
-
+  const hands = new Hands(ctx, tools, emit);
   for (let round = 0; round < MAX_ROUNDS; round++) {
     let turn;
     try { turn = await session.next(signal); }
     catch (error) {
-      if ((finished.length || held) && error instanceof HttpError) return partial(error.message);
+      if (hands.busy && error instanceof HttpError) return hands.partial(error.message);
       throw error;
     }
-    if (!turn.calls.length) return turn.text.trim() ? { text: turn.text.trim(), links: [...links.values()] } : partial(finished.length || held ? "" : "Mình chưa hiểu ý bạn. Bạn nói rõ hơn được không?");
+    if (!turn.calls.length) return turn.text.trim() ? { text: turn.text.trim(), links: hands.allLinks } : hands.partial(hands.busy ? "" : "Mình chưa hiểu ý bạn. Bạn nói rõ hơn được không?");
     if (Date.now() - started > DEADLINE_MS) break;
     // Tra cứu thì chạy cùng lúc; thay đổi dữ liệu thì theo đúng thứ tự mô hình đưa ra.
     const readsOnly = turn.calls.every(call => byName.get(call.name)?.kind === "read");
     const results = [];
-    if (readsOnly) results.push(...await Promise.all(turn.calls.map(use)));
-    else for (const call of turn.calls) results.push(await use(call));
-    session.addResults(results.map((result, index) => ({ call: turn.calls[index], ...result })));
+    if (readsOnly) results.push(...await Promise.all(turn.calls.map(call => hands.use(call))));
+    else for (const call of turn.calls) results.push(await hands.use(call));
+    session.addResults(results.map(({ output, failed }, index) => ({ call: turn.calls[index], output, failed })));
   }
-  return partial("Việc này cần nhiều bước hơn một lượt cho phép. Nhắn \"làm tiếp\" để mình làm phần còn lại.");
+  return hands.partial("Việc này cần nhiều bước hơn một lượt cho phép. Nhắn \"làm tiếp\" để mình làm phần còn lại.");
 }
 
 /** Lưu cả đường dẫn để mở lại lịch sử vẫn bấm được. */

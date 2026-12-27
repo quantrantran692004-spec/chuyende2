@@ -3,7 +3,8 @@
  *      DELETE /api/chat  ẩn lịch sử trò chuyện của mình
  */
 import { createErrorResponse, HttpError, requireUserForApi } from "@/lib/auth/current-user";
-import { type AgentEvent, runAgent, savedAnswer } from "@/lib/chatbot/agent";
+import { runAgent, savedAnswer } from "@/lib/chatbot/agent";
+import type { AgentEvent } from "@/lib/chatbot/hands";
 import { settingsFor } from "@/lib/chatbot/ai-settings";
 import { AssistantContext, classOfPage } from "@/lib/chatbot/context";
 import { recentMessages, recordQuestion, saveAnswer } from "@/lib/chatbot/history";

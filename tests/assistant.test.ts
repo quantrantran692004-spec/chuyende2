@@ -21,7 +21,8 @@ const school = vi.hoisted(() => vi.fn());
 vi.mock("@/app/api/school/route", () => ({ POST: school }));
 
 import { holdPlan, runPlan, settlePlan } from "@/lib/chatbot/actions";
-import { type AgentEvent, runAgent, toolsFor } from "@/lib/chatbot/agent";
+import { runAgent, toolsFor } from "@/lib/chatbot/agent";
+import type { AgentEvent } from "@/lib/chatbot/hands";
 import { matchClasses, matchPeople, matchSessions, pickOne } from "@/lib/chatbot/context";
 import { alternate } from "@/lib/chatbot/history";
 import { explainFailure, openSession, providerOfKey, type ToolCall } from "@/lib/chatbot/model";

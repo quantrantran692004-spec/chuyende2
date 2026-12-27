@@ -1,0 +1,103 @@
+/** Những câu không cần tra dữ liệu: chào hỏi, chỉ đường tới trang, giải thích quy định và cách dùng web. */
+import type { UserRole } from "@/lib/auth/current-user";
+import { type Query, skills } from "@/lib/chatbot/brain/skills";
+import { w } from "@/lib/chatbot/brain/sentence";
+import { EVERYONE, STAFF } from "@/lib/chatbot/tool";
+import { formatDate, formatTime, getVietnameseWeekday, WEEKDAY_NAMES } from "@/lib/common/format-display";
+
+export type Said = { text: string; links?: { label: string; href: string }[]; choices?: string[] };
+
+/** Trang trong web, theo chữ người dùng hay gọi. */
+const PAGES: [roles: UserRole[], words: string, label: string, href: string][] = [
+  [["admin"], "tong quan|quan tri|trang chu", "Tổng quan", "/quan-tri"], [["lecturer", "student"], "trang chu|hom_nay", "Hôm nay", "/trang-chu"],
+  [["admin"], "nhat_ky", "Nhật ký quét mã", "/quan-tri/nhat-ky"], [["admin"], "cau hinh ai|key|ai", "Cấu hình AI", "/quan-tri/ai"], [["admin"], "du_lieu mau", "Dữ liệu mẫu", "/quan-tri/du-lieu-mau"],
+  [["admin"], "nhap excel|nhap file|import|nhap danh_sach", "Nhập Excel", "/quan-tri/nhap"], [["admin"], "vang qua|canh bao|chuyen_can", "Sinh viên vắng quá 20%", "/quan-tri/chuyen-can"], [["admin"], "gui thong_bao", "Gửi thông báo", "/quan-tri/thong-bao"],
+  [["admin"], "danh muc|phong|hoc_phan|mon|hoc_ky", "Danh mục", "/quan-tri/danh-muc"], [["admin"], "he thong", "Hệ thống", "/quan-tri/he-thong"], [["admin"], "tao lop", "Tạo lớp học phần", "/quan-tri/lop"], [["admin"], "sinh_vien", "Sinh viên", "/quan-tri/sinh-vien"], [["admin"], "giang_vien", "Giảng viên", "/quan-tri/giang-vien"],
+  [["student"], "quet|quet ma|camera", "Quét mã QR", "/diem-danh/quet"], [["student"], "lich_thi", "Lịch thi", "/ca-nhan/lich-thi"], [["student"], "chuyen_can|diem_danh|nhat_ky|vang", "Chuyên cần cả kỳ", "/diem-danh/lich-su"], [["student"], "diem|bang diem|ket qua", "Bảng điểm", "/ca-nhan/ket-qua"], [["student"], "thiet_bi|may", "Thiết bị điểm danh", "/ca-nhan/thiet-bi"], [["student"], "lop|mon", "Lớp của tôi", "/lop"],
+  [STAFF, "tao buoi|qr|diem_danh", "Tạo buổi QR", "/giang-vien/buoi/moi"], [EVERYONE, "bai_tap|bai", "Bài tập", "/bai-tap"], [EVERYONE, "lich_hoc|lich", "Lịch", "/thoi-khoa-bieu"], [EVERYONE, "thong_bao", "Thông báo", "/thong-bao"], [EVERYONE, "ho_so|ca nhan|anh dai dien", "Hồ sơ cá nhân", "/ca-nhan/ho-so"], [EVERYONE, "mat_khau", "Đổi mật khẩu", "/doi-mat-khau"], [STAFF, "lop", "Danh sách lớp", "/giang-vien/lop"],
+];
+
+/** Trang con của một lớp, nối sau địa chỉ lớp. */
+export const CLASS_TABS: [words: string, label: string, tab: string][] = [
+  ["lich_thi", "Lịch thi", "/lich-thi"], ["lich_hoc|lich", "Lịch học", "/lich"], ["thong_bao", "Thông báo", "/thong-bao"], ["them sinh_vien|nhap excel|nhap danh_sach", "Thêm sinh viên", "/them-sinh-vien"], ["don|xin_phep|don nghi", "Đơn xin nghỉ", "/don-nghi"], ["yeu cau", "Yêu cầu", "/yeu-cau"], ["diem|so_ diem|bang diem", "Sổ điểm", "/diem"], ["chuyen_can|bang diem_danh|so_ diem_danh", "Bảng điểm danh cả kỳ", "/chuyen-can"], ["sinh_vien|danh_sach", "Danh sách sinh viên", "/sinh-vien"], ["thiet lap|cai dat", "Thiết lập lớp", "/thiet-lap"],
+];
+
+/** Hỏi đáp về quy định và sự cố hay gặp. Điều kiện đầu tiên khớp thì trả lời. */
+const ANSWERS: [roles: UserRole[], on: (h: (source: string) => boolean) => boolean, text: string, links?: Said["links"]][] = [
+  [EVERYONE, h => h("quen|mat|khong nho") && h("mat_khau") && h("toi|minh|em|quen mat_khau|lam_sao") && !h("\\{nguoi\\}|cho ban|cho sinh_vien|cap_lai cho"), "Ở màn đăng nhập bấm **Quên mật khẩu**, web gửi đường dẫn đặt lại vào email của bạn. Không nhận được thư thì nhờ giảng viên hoặc quản trị cấp lại mật khẩu tạm.", [{ label: "Quên mật khẩu", href: "/quen-mat-khau" }]],
+  [EVERYONE, h => h("doi|sua|thay|dat") && h("mat_khau") && !h("\\{nguoi\\}|cho|cua ban|sinh_vien|giang_vien|chua doi|ai"), "Mật khẩu của bạn thì bạn tự đổi ở trang này, mình không bao giờ hỏi mật khẩu trong chat.", [{ label: "Đổi mật khẩu", href: "/doi-mat-khau" }]],
+  [EVERYONE, h => h("doi|sua|thay|cap nhat|tai|them|up") && h("anh dai dien|avatar|anh ca nhan|anh ho_so|anh the|anh cua toi|anh toi"), "Mở Hồ sơ cá nhân rồi bấm vào ảnh để đổi.", [{ label: "Hồ sơ cá nhân", href: "/ca-nhan/ho-so" }]],
+  [["student"], h => h("tai_sao|sao|the_nao|la gi|la sao|nghia la") && h("cho_duyet|nghi_ngo"), "Lượt quét chờ duyệt khi web chưa đối chiếu được chắc chắn: ở xa phòng học, không bật vị trí, không dùng wifi trường hoặc máy khác máy đã gắn. Giảng viên xem rồi quyết định, bạn không cần quét lại."],
+  [["student"], h => h("khong|loi|bi loi|hong|tai_sao") && h("quet|camera|qr|vi tri|gps|diem_danh duoc|check in"), "Thử lần lượt: dùng đúng máy và trình duyệt đã gắn, cho phép camera và vị trí, không dùng chế độ ẩn danh, bật wifi trường nếu lớp yêu cầu, rồi quét lại vì mã đổi liên tục. Vẫn không được thì báo giảng viên ghi tay ngay trong buổi.", [{ label: "Quét mã QR", href: "/diem-danh/quet" }, { label: "Thiết bị điểm danh", href: "/ca-nhan/thiet-bi" }]],
+  [["student"], h => h("gan|dang_ky|them|lien ket") && h("thiet_bi|dien_thoai|may|may moi"), "Mở Thiết bị điểm danh bằng chính điện thoại sẽ dùng để quét rồi bấm gắn. Mỗi tài khoản chỉ một máy; đổi máy thì gửi yêu cầu gỡ máy cũ.", [{ label: "Thiết bị điểm danh", href: "/ca-nhan/thiet-bi" }]],
+  [["student"], h => h("diem_danh ho|quet ho|diem_danh giup|quet giup|diem_danh thay"), "Mỗi người phải tự quét bằng máy của mình, mình không điểm danh hộ được.", [{ label: "Quét mã QR", href: "/diem-danh/quet" }]],
+  [EVERYONE, h => h("cam thi|bao_nhieu buoi thi_? (?:bi |duoc )?|duoc (?:vang|nghi) (?:may|bao_nhieu|toi_da)|(?:vang|nghi) (?:may|bao_nhieu)(?: buoi)? (?:thi_?|la) |20 %|qua 20") && h("cam thi|bi|duoc|quy dinh|tinh the_nao|la gi|toi_da") && !h("ai|danh_sach|\\{nguoi\\}|nhung"), "Vắng không phép quá **20%** số buổi đã chốt thì web cảnh báo. Buổi có phép không tính là vắng. Có cấm thi hay không là do giảng viên và nhà trường quyết định."],
+  [EVERYONE, h => h("tinh|cong thuc|cach tinh|he so|trong so|phan tram") && h("diem|qua_trinh|tong ket|chuyen_can") && h("the_nao|lam_sao|cach|cong thuc|ra sao|gi|bao_nhieu|he so|trong so"), "Điểm chuyên cần = tỷ lệ buổi không vắng × 10. Quá trình = (chuyên cần + 2 × trung bình các bài kiểm tra) / 3. Tổng kết = 30% quá trình + 70% thi. Từ 8,5 là A, 7 là B, 5,5 là C, 4 là D, dưới 4 là không đạt."],
+  [EVERYONE, h => h("chong gian lan|gian lan|chong quet ho|chong diem_danh ho|bao mat|an toan") && h("the_nao|lam_sao|cach|gi|ra sao|co|khong"), "Mã QR đổi sau vài giây nên chụp gửi cho nhau không dùng được. Mỗi tài khoản gắn một máy, lượt quét được đối chiếu vị trí và wifi, có ảnh chụp lúc quét; lượt đáng ngờ chuyển cho giảng viên duyệt."],
+  [STAFF, h => h("khong co dien_thoai|khong mang dien_thoai|het pin|quen dien_thoai|hong dien_thoai|khong quet duoc|chua co tai_khoan"), "Bạn nhắn: “Ghi Lan có mặt buổi hôm nay lớp CS101”, hoặc bấm ghi tay trong Bảng điểm danh của buổi. Người chưa có tài khoản thì gửi yêu cầu ngoài danh sách từ trang quét, bạn duyệt sau."],
+  [STAFF, h => h("nhap|import|them") && h("excel|file") && h("sinh_vien|danh_sach|lop|diem"), "Danh sách sinh viên: vào lớp, mở **Thêm sinh viên**, tải file mẫu, điền rồi tải lên. Điểm: mở **Sổ điểm** của lớp rồi dán từ Excel vào bảng. Mình không đọc được file đính kèm trong chat.", [{ label: "Danh sách lớp", href: "/giang-vien/lop" }]],
+  [STAFF, h => h("mat_khau") && h("excel|file|ca lop|danh_sach|tat_ca|hang loat|xuat"), "Trong Danh sách sinh viên có nút **Xuất file kèm mật khẩu**: web đặt mật khẩu tạm mới cho những người chưa đổi mật khẩu và tải file về.", [{ label: "Danh sách lớp", href: "/giang-vien/lop" }]],
+  [["lecturer"], h => h("(?:tao|mo|lap|them)(?: \\S+){0,3} (?:lop|\\{lop\\})") && !h("qr|diem_danh|bai|lich|buoi|sinh_vien|\\{nguoi\\}|phong|\\{email\\}"), "Lớp học phần do quản trị tạo và giao cho bạn. Khi đã có lớp, bạn quản lý toàn bộ: sinh viên, điểm danh, điểm, bài tập, lịch, thông báo.", [{ label: "Lớp của tôi", href: "/giang-vien/lop" }]],
+  [["admin"], h => h("key|api|openai|gemini|claude|chatgpt|gpt") , "Mình chạy được ngay trong web, không cần key. Key chỉ là dự phòng cho câu mình chưa hiểu; dán key của OpenAI, Claude hoặc Gemini ở Cấu hình AI.", [{ label: "Cấu hình AI", href: "/quan-tri/ai" }]],
+  [EVERYONE, h => h("key|api|openai|gemini|claude|chatgpt|gpt"), "Mình chạy được ngay trong web, không cần key. Key chỉ là dự phòng cho câu mình chưa hiểu; muốn gắn thì bấm biểu tượng chìa khóa ở trên."],
+  [["admin"], h => h("du_lieu mau"), "Dữ liệu mẫu chỉ dùng để chạy thử khi cơ sở dữ liệu còn trống, nên mình chỉ mở trang cho bạn.", [{ label: "Dữ liệu mẫu", href: "/quan-tri/du-lieu-mau" }]],
+  [STAFF, h => h("mo_khoa|khoa|dinh chi") && h("tai_khoan") && !h("khoa_"), "Khóa và mở khóa tài khoản là việc của quản trị. Bạn có thể gỡ sinh viên khỏi lớp mình dạy."],
+  [["student"], h => h("(?:sua|doi|cap nhat)") && h("ngay_sinh|ho ten|ten|ma sinh_vien|email|dien_thoai|ho_so|thong tin|lop hanh chinh") && !h("bai|lop"), "Thông tin hồ sơ do giảng viên hoặc quản trị sửa, bạn nhắn thầy cô phụ trách lớp. Bạn tự đổi được ảnh và mật khẩu.", [{ label: "Hồ sơ cá nhân", href: "/ca-nhan/ho-so" }]],
+  [["student"], h => h("(?:sua|nhap|doi|nang|xin|cho)(?: \\S+){0,3} diem") && !h("diem_danh|xem"), "Điểm do giảng viên nhập, mình không sửa được. Thấy sai thì bạn liên hệ giảng viên của lớp."],
+  [["student"], h => h("tao|mo|chot|xoa|sua|ghi") && h("qr|buoi|diem_danh|co_mat") && !h("xem"), "Việc này chỉ giảng viên của lớp làm được. Bạn vào điểm danh bằng cách quét mã ở lớp.", [{ label: "Quét mã QR", href: "/diem-danh/quet" }]],
+];
+
+const HELLO = "xin chao|chao|chao ban|hello|hi|hey|alo|alo alo|e|chao robot|chao tro ly|chao ai";
+const COMMANDS = 6;
+
+/** Câu mẫu theo vai trò, để giới thiệu và để gợi ý. */
+export const samples = (role: UserRole) => ({
+  student: ["Tôi vắng mấy buổi rồi?", "Hôm nay tôi học gì?", "Bài nào sắp hết hạn?", "Điểm của tôi thế nào?", "Xin phép buổi vắng gần nhất vì …", "Gửi yêu cầu vào lớp …"],
+  lecturer: ["Tạo mã QR điểm danh lớp …", "Ai nghỉ quá 2 buổi?", "Có việc nào đang chờ tôi duyệt?", "Gửi thông báo lớp …: …", "Nhập điểm thi lớp …: Lan 8, Minh 7,5", "Tải bảng điểm lớp … ra Excel"],
+  admin: ["Tổng quan hôm nay", "Toàn trường ai vắng quá 20%?", "Lớp nào chưa có lịch học?", "Tạo mã QR điểm danh lớp …", "Tạo tài khoản sinh viên …", "Gửi thông báo toàn trường: …"],
+})[role].slice(0, COMMANDS);
+
+const link = (href: string, lop?: string) => href.includes("{lop}") ? lop ? href.replace("{lop}", lop) : "/giang-vien/lop" : href;
+
+/** Câu hỏi cách làm: "làm sao để…", "cách…", "có xóa được lớp không". */
+export const asksHow = (q: Query) => w("lam_sao|huong_dan|cach|chi_? cach|chi_? (?:toi|minh|em)|muon .* (?:thi_|phai|can) (?:lam|the_nao|gi|vao)|o_dau|cho_? nao|co .* duoc (?:lop|bai|buoi|diem|khong ai|sinh_vien).* khong").test(q.head) && !w("(?:hoc|thi|day|phong|lop|buoi) o_dau|hoc cho_? nao|the_nao$").test(q.head);
+
+export function guide(q: Query, options: { lop?: string; picked?: string }): Said | null {
+  const h = (source: string) => w(source).test(q.head), role = q.role, t = q.head.replace(/ [!?.,]+$/g, "").trim();
+  if (new RegExp(`^(?:${HELLO})(?: (?:ban|robot|em|bot|tro ly|nhe|a|oi))*$`).test(t)) return { text: "Chào bạn, mình là trợ lý của web điểm danh. Bạn cần làm gì cứ nhắn, ví dụ:", choices: samples(role) };
+  if (/^(?:cam on|thank|thanks|tks|ok|oke|okay|tot|hay qua|gioi|gioi qua|duoc roi|the thoi_?|xong roi|ngon|tuyet|good)(?: (?:ban|nhe|nhieu|em|robot|qua|roi|minh|a|lam))*$/.test(t)) return { text: "Không có gì, cần gì cứ nhắn mình." };
+  if (/^(?:tam biet|bye|bye bye|pp)/.test(t)) return { text: "Tạm biệt bạn." };
+  if (h("ban (?:la ai|la gi|ten gi|lam duoc (?:gi|nhung gi|viec gi)|biet lam gi|giup (?:duoc )?(?:gi|toi gi)|co the lam gi)|lam duoc (?:nhung )?gi|co chuc nang gi|(?:nhung |cac )?chuc nang(?: nao| gi)?|tro giup|help|menu|giup (?:duoc )?gi|biet lam (?:nhung )?gi|co the giup gi|nhung viec gi")) return overview(role);
+  if (/^(?:bay gio |gio )?(?:la )?(?:may_gio|hom_nay (?:la )?(?:ngay (?:bao_nhieu|may|gi)|thu may)|hom_nay ngay may|ngay may|thu may)(?: roi| hom_nay)?$/.test(t)) return { text: `Bây giờ là ${formatTime(q.now)}, ${WEEKDAY_NAMES[getVietnameseWeekday(q.now)]} ngày ${formatDate(q.now)}.` };
+  if (/^(?:xac nhan|dong_y|lam di|co|u|uh|yes|dung__?|duyet|chap_nhan)(?: di| nhe| luon)?$/.test(t)) return { text: "Nếu có thẻ xác nhận ở trên thì bạn bấm **Xác nhận** ngay trên thẻ nhé. Việc cần xác nhận mình không tự làm khi chỉ nhắn chữ." };
+
+  const how = asksHow(q);
+  const known = ANSWERS.find(([roles, on]) => roles.includes(role) && on(h));
+  // Câu giao việc rõ ràng thì để việc đó chạy; chỉ trả lời quy định khi hỏi cách làm, hỏi vì sao, hoặc không có việc nào khớp.
+  if (known && (how || !options.picked || h("tai_sao|quy dinh|cong thuc|cach tinh|la gi|key|du_lieu mau") || ALWAYS.has(known[2]))) return { text: known[2], links: known[3] };
+
+  const opening = h("(?:mo|vao|den|chuyen den|chuyen sang|dua toi (?:den|toi)|di den|cho toi (?:vao|den))(?: \\S+)? (?:trang|muc|phan|menu|tab)|link|duong dan|o_dau|cho_? nao|trang nao|muc nao") && !h("(?:hoc|thi|day|lop|phong) o_dau");
+  if (opening) {
+    const tab = options.lop && role !== "student" && CLASS_TABS.find(([words]) => h(words));
+    if (tab) return { text: `Đây là trang ${tab[1]} của lớp:`, links: [{ label: tab[1], href: `/giang-vien/lop/${options.lop}${tab[2]}` }] };
+    const page = PAGES.find(([roles, words]) => roles.includes(role) && h(words));
+    if (page && !(how && options.picked && !h("trang|muc|link|duong dan"))) return { text: `Đây là trang ${page[2]}:`, links: [{ label: page[2], href: page[3] }] };
+  }
+  if (how && options.picked) {
+    const skill = skills.find(item => item.id === options.picked)!;
+    return { text: `Bạn chỉ cần nhắn mình: “${skill.say}”.${skill.how ? " Muốn tự làm: " + skill.how[0].toLowerCase() + skill.how.slice(1) : skill.page ? " Muốn tự làm thì mở trang bên dưới." : ""}`,
+      links: skill.page ? [{ label: skill.page[0], href: role === "student" ? skill.page[1].replace("/giang-vien/lop", "/lop") : link(skill.page[1], options.lop) }] : undefined, choices: skill.say.includes("…") ? [skill.say] : undefined };
+  }
+  return null;
+}
+/** Các câu này phải trả lời ngay cả khi có việc khác khớp, vì việc đó người hỏi không làm được. */
+const ALWAYS = new Set(ANSWERS.filter(([, , text]) => /^(Lớp học phần do quản trị|Điểm do giảng viên|Việc này chỉ giảng viên|Mỗi người phải tự quét|Khóa và mở khóa|Mật khẩu của bạn|Ở màn đăng nhập|Mở Hồ sơ cá nhân|Danh sách sinh viên: vào|Trong Danh sách sinh viên|Thông tin hồ sơ)/.test(text)).map(([, , text]) => text));
+
+function overview(role: UserRole): Said {
+  const lines = {
+    student: ["Xem lịch học, lịch thi, điểm, số buổi vắng, bài tập, thông báo", "Xin phép vắng, xin vào lớp, xin đổi máy điểm danh, nộp bài", "Giải thích cách tính điểm, cách quét mã, lỗi hay gặp"],
+    lecturer: ["Điểm danh: tạo mã QR, gia hạn, chốt, sửa có mặt hoặc vắng, thống kê ai nghỉ nhiều", "Lớp: thêm, gỡ, sửa sinh viên, duyệt đơn, cấp lại mật khẩu, gỡ máy", "Điểm, bài tập, lịch học, lịch thi, thông báo", "Tải file Excel, tìm phòng trống, xem việc đang chờ"],
+    admin: ["Mọi việc của giảng viên ở mọi lớp", "Tạo lớp, phân công giảng viên, tạo và khóa tài khoản", "Phòng, học phần, học kỳ, thông báo toàn trường", "Số liệu toàn trường, nhật ký, file Excel"],
+  }[role];
+  return { text: "Mình làm được các việc này ngay trong web, bạn cứ nhắn như nói chuyện:\n" + lines.map(line => "- " + line).join("\n"), choices: samples(role) };
+}

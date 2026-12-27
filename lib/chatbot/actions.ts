@@ -35,6 +35,18 @@ const broadcast: Handler = async request => {
   } catch (error) { return createErrorResponse(error); }
 };
 
+/** Như nút "Đánh dấu đã đọc" ở trang Thông báo: ghi bằng phiên của chính người đó. */
+const markRead: Handler = async () => {
+  try {
+    const user = await requireUserForApi(), db = await createServerSupabaseClient();
+    const [list, read] = await Promise.all([db.from("notifications").select("id").or(`user_id.is.null,user_id.eq.${user.id}`).limit(1000), db.from("notification_reads").select("notification_id").eq("user_id", user.id)]);
+    if (list.error || read.error) throw list.error ?? read.error;
+    const seen = new Set(read.data.map(row => row.notification_id)), rows = list.data.filter(n => !seen.has(n.id)).map(n => ({ notification_id: n.id, user_id: user.id }));
+    if (rows.length) { const { error } = await db.from("notification_reads").insert(rows); if (error) throw error; }
+    return Response.json({ message: rows.length ? `Đã đánh dấu đọc ${rows.length} thông báo.` : "Bạn đã đọc hết thông báo rồi." });
+  } catch (error) { return createErrorResponse(error); }
+};
+
 /** Chỉ những địa chỉ này, trợ lý không gọi được gì khác. */
 const ROUTES: [pattern: RegExp, handlers: Partial<Record<Call["method"], Handler>>][] = [
   [/^\/api\/school$/, { POST: school.POST }],
@@ -51,6 +63,7 @@ const ROUTES: [pattern: RegExp, handlers: Partial<Record<Call["method"], Handler
   [/^\/api\/semester$/, { POST: semester.POST }],
   [/^\/api\/admin\/devices\/([\w-]+)$/, { DELETE: adminDevice.DELETE }],
   [/^\/toan-truong$/, { POST: broadcast }],
+  [/^\/da-doc$/, { POST: markRead }],
 ];
 
 type Outcome = { ok: boolean; message?: string; ids: { id?: string; courseId?: string } };

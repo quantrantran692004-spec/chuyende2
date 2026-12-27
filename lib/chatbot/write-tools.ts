@@ -7,7 +7,7 @@
 import { HttpError } from "@/lib/auth/current-user";
 import { type AssistantContext, type ClassInfo, classLabel, key, matchPeople, matchSessions, type Person, personLabel, pickOne, type SessionInfo, sessionLabel } from "@/lib/chatbot/context";
 import { CLASS_FIELD, classLink } from "@/lib/chatbot/read-tools";
-import { type Call, choice, NEW_PASSWORD, number, type Plan, rows, STAFF, text, texts, type Tool, TYPED_PASSWORD, vietnamTime, yes } from "@/lib/chatbot/tool";
+import { type Call, choice, EVERYONE, NEW_PASSWORD, number, type Plan, rows, STAFF, text, texts, type Tool, TYPED_PASSWORD, vietnamTime, yes } from "@/lib/chatbot/tool";
 import { type SentNotice, sentNotices } from "@/lib/common/class-notices";
 import { pendingDeviceRequests } from "@/lib/common/device-requests";
 import { formatDate, formatDateTime, formatTime, WEEKDAY_NAMES } from "@/lib/common/format-display";
@@ -97,10 +97,16 @@ export const writeTools: Tool[] = [
   {
     kind: "write", name: "sua_diem_danh", roles: STAFF, step: "Chuẩn bị sửa điểm danh",
     description: "Ghi có mặt, vắng, có phép hoặc chờ duyệt cho một hay nhiều sinh viên trong một buổi.",
-    fields: { lop: CLASS_FIELD, buoi: text("Buổi nào; bỏ trống = buổi đang mở hoặc gần nhất"), sinh_vien: texts("Tên hoặc mã từng sinh viên"), trang_thai: choice("Trạng thái mới", ["co_mat", "vang", "co_phep", "cho_duyet"]), ly_do: text("Lý do") }, required: ["sinh_vien", "trang_thai"],
+    fields: { lop: CLASS_FIELD, buoi: text("Buổi nào; bỏ trống = buổi đang mở hoặc gần nhất"), sinh_vien: texts("Tên hoặc mã từng sinh viên; ['tat ca'] = cả lớp, riêng buổi đang mở là những người chưa quét"), trang_thai: choice("Trạng thái mới", ["co_mat", "vang", "co_phep", "cho_duyet"]), ly_do: text("Lý do") }, required: ["sinh_vien", "trang_thai"],
     async plan(ctx, { lop, buoi, sinh_vien, trang_thai, ly_do }) {
       const c = await liveClass(ctx, lop), s = await ctx.findSession(c.id, buoi);
-      const list = await ctx.findStudents(c.id, sinh_vien);
+      const everyone = /^(t[ấa]t c[ảa]|c[ảa] l[ớo]p)$/i.test(sinh_vien[0] ?? "");
+      let list = everyone ? await ctx.roster(c.id) : await ctx.findStudents(c.id, sinh_vien);
+      if (everyone && s.status === "open") {
+        const scanned = new Set((await data(ctx.db.from("attendance").select("student_id").eq("session_id", s.id).limit(1000))).map(m => m.student_id));
+        list = list.filter(p => !scanned.has(p.id));
+        if (!list.length) return { already: "Cả lớp đã quét mã rồi." };
+      }
       if (!list.length || list.length > MAX_CALLS) throw new HttpError(400, `Mỗi lần sửa từ 1 tới ${MAX_CALLS} sinh viên.`);
       const status = { co_mat: "present", vang: "absent", co_phep: "excused", cho_duyet: "suspect" }[trang_thai as string]!;
       if (status === "absent" && !ly_do) throw new HttpError(400, "Ghi vắng thì cần lý do. Hỏi người dùng lý do.");
@@ -155,7 +161,7 @@ export const writeTools: Tool[] = [
       return { title: `${chap_nhan ? "Chấp nhận" : "Từ chối"} ${kept.length} ${what}, lớp ${c.code}`, confirm: true, danger: !chap_nhan,
         details: [...kept.slice(0, 40).map(i => personLabel(i) + (i.note ? " · " + i.note : "")), ...(kept.length > 40 ? [`… và ${kept.length - 40} người nữa`] : []), ...(kept.length < items.length ? [`Còn ${items.length - kept.length} yêu cầu, làm tiếp ở lượt sau`] : []), ...(chap_nhan ? [] : ["Lý do: " + ly_do])],
         calls: batch ? [school({ action: "acceptBatch", courseId: c.id, studentIds: items.map(i => i.id) })] : kept.map(i => ({ ...i.call, label: personLabel(i) })), done: "Đã xử lý yêu cầu.",
-        links: [{ label: "Mở lớp", href: classLink(ctx, c.id) + (loai === "vao_lop" ? "/sinh-vien" : "") }] };
+        links: [{ label: "Mở lớp", href: classLink(ctx, c.id) + ({ vao_lop: "/yeu-cau", xin_phep_vang: "/don-nghi", doi_may: "/yeu-cau" }[loai as string] ?? "") }] };
     },
   },
   {
@@ -240,13 +246,32 @@ export const writeTools: Tool[] = [
       const c = await liveClass(ctx, lop), sent = await sentNotices(ctx.admin, ctx.user.id, c.code);
       if (!sent.length) throw new HttpError(404, `Bạn chưa gửi thông báo nào cho lớp ${classLabel(c)}.`);
       const label = (n: SentNotice) => `"${n.title}" gửi ${formatDateTime(n.sentAt)}`;
-      const notice = thong_bao ? pickOne("thông báo", thong_bao, sent.filter(n => key(n.title).includes(key(thong_bao))), label) : sent[0];
-      const target = { courseId: c.id, sentAt: notice.sentAt }, links = [{ label: "Xem thông báo đã gửi", href: `/giang-vien/lop/${c.id}/lich` }];
+      const notice = thong_bao ? pickOne("thông báo", thong_bao, sent.filter(n => label(n) === thong_bao || key(n.title).includes(key(thong_bao))), label) : sent[0];
+      const target = { courseId: c.id, sentAt: notice.sentAt }, links = [{ label: "Xem thông báo đã gửi", href: `/giang-vien/lop/${c.id}/thong-bao` }];
       if (viec === "thu_hoi") return { title: `Thu hồi thông báo ${label(notice)} của lớp ${c.code}`, confirm: true, danger: true, details: [`${notice.people} sinh viên sẽ không còn thấy thông báo này`], calls: [school({ action: "classNoticeRecall", ...target })], links };
       if (!tieu_de && !noi_dung) throw new HttpError(400, "Cần tiêu đề hoặc nội dung mới.");
       const next = { title: tieu_de ?? notice.title, body: noi_dung ?? notice.body };
       return { title: `Sửa thông báo ${label(notice)} của lớp ${c.code}`, confirm: true, details: [next.title, next.body], calls: [school({ action: "classNoticeEdit", ...target, ...next })], links };
     },
+  },
+  {
+    kind: "write", name: "thong_bao_toan_truong", roles: ["admin"], step: "Tìm thông báo toàn trường", description: "Sửa hoặc xóa một thông báo đã gửi cho toàn trường.",
+    fields: { viec: choice("Việc", ["sua", "xoa"]), thong_bao: text("Vài chữ trong tiêu đề; bỏ trống = thông báo gần nhất"), tieu_de: text("Tiêu đề mới"), noi_dung: text("Nội dung mới") }, required: ["viec"],
+    async plan(ctx, { viec, thong_bao, tieu_de, noi_dung }) {
+      const sent = await data(ctx.db.from("notifications").select("id,title,body,created_at").is("user_id", null).order("created_at", { ascending: false }).limit(200));
+      if (!sent.length) throw new HttpError(404, "Chưa có thông báo toàn trường nào.");
+      const label = (n: { title: string; created_at: string }) => `"${n.title}" gửi ${formatDateTime(n.created_at)}`;
+      const notice = thong_bao ? pickOne("thông báo", thong_bao, sent.filter(n => n.id === thong_bao || key(n.title).includes(key(thong_bao))), label) : sent[0];
+      const links = [{ label: "Xem thông báo đã gửi", href: "/quan-tri/thong-bao" }];
+      if (viec === "xoa") return { title: `Xóa thông báo toàn trường ${label(notice)}`, confirm: true, danger: true, details: ["Mọi người sẽ không còn thấy thông báo này"], calls: [school({ action: "removeItem", kind: "notifications", itemId: notice.id })], done: "Đã xóa thông báo.", links };
+      if (!tieu_de && !noi_dung) throw new HttpError(400, "Cần tiêu đề hoặc nội dung mới.");
+      const next = { title: tieu_de ?? notice.title, body: noi_dung ?? notice.body };
+      return { title: `Sửa thông báo toàn trường ${label(notice)}`, confirm: true, details: [next.title, next.body], calls: [school({ action: "noticeEdit", itemId: notice.id, ...next })], done: "Đã sửa thông báo.", links };
+    },
+  },
+  {
+    kind: "write", name: "da_doc_thong_bao", roles: EVERYONE, step: "Đánh dấu đã đọc", description: "Đánh dấu đã đọc mọi thông báo của người đang đăng nhập.", fields: {},
+    async plan() { return { title: "Đánh dấu đã đọc mọi thông báo", calls: [{ method: "POST", path: "/da-doc" }], links: [{ label: "Thông báo", href: "/thong-bao" }] }; },
   },
   {
     kind: "write", name: "xoa_tai_khoan_sinh_vien", roles: ["lecturer"], step: "Kiểm tra tài khoản", description: "Xóa hẳn tài khoản sinh viên tạo nhầm trong lớp mình dạy. Chỉ được khi sinh viên chưa đăng nhập và chưa có dữ liệu; muốn đưa ra khỏi lớp thì dùng việc gỡ khỏi lớp.",
@@ -279,7 +304,7 @@ export const writeTools: Tool[] = [
     kind: "write", name: "lich_thi", roles: STAFF, step: "Chuẩn bị lịch thi", description: "Thêm, sửa hoặc xóa lịch thi của lớp.",
     fields: { viec: choice("Việc", ["them", "sua", "xoa"]), lop: CLASS_FIELD, ngay_gio: text("YYYY-MM-DDTHH:mm giờ Việt Nam"), phong: text("Phòng thi"), hinh_thuc: text("Hình thức, ví dụ Tự luận") }, required: ["viec"],
     async plan(ctx, { viec, lop, ngay_gio, phong, hinh_thuc }) {
-      const c = await liveClass(ctx, lop), links = [{ label: "Xem lịch lớp", href: `/giang-vien/lop/${c.id}/lich` }];
+      const c = await liveClass(ctx, lop), links = [{ label: "Xem lịch thi", href: `/giang-vien/lop/${c.id}/lich-thi` }];
       if (viec === "them") {
         if (!ngay_gio || !phong) throw new HttpError(400, "Cần ngày giờ và phòng thi.");
         const examAt = vietnamTime("ngay_gio", ngay_gio), form = hinh_thuc ?? "Tự luận";
@@ -294,20 +319,14 @@ export const writeTools: Tool[] = [
     },
   },
   {
-    kind: "write", name: "tao_lop", roles: STAFF, step: "Tạo lớp", description: "Tạo lớp học phần mới. Giảng viên tạo lớp cho mình; quản trị phải nêu giảng viên.",
-    fields: { ma_lop: text("Mã lớp"), ten_hoc_phan: text("Tên học phần"), hoc_ky: text("Học kỳ, viết giống các lớp đang có; bỏ trống = học kỳ mới nhất đang dùng"), tin_chi: number("Số tín chỉ, mặc định 3"), phong: text("Phòng mặc định"), giang_vien: text("Tên hoặc email giảng viên (quản trị)") }, required: ["ma_lop", "ten_hoc_phan"],
+    kind: "write", name: "tao_lop", roles: ["admin"], step: "Tạo lớp", description: "Tạo lớp học phần mới và giao cho một giảng viên.",
+    fields: { ma_lop: text("Mã lớp"), ten_hoc_phan: text("Tên học phần"), giang_vien: text("Tên hoặc email giảng viên phụ trách"), hoc_ky: text("Học kỳ, viết giống các lớp đang có; bỏ trống = học kỳ mới nhất đang dùng"), tin_chi: number("Số tín chỉ, mặc định 3") }, required: ["ma_lop", "ten_hoc_phan", "giang_vien"],
     async plan(ctx, a) {
       const semester = a.hoc_ky ?? (await ctx.classes()).find(c => !c.archived)?.semester, credits = Math.round(a.tin_chi ?? 3);
       if (!semester) throw new HttpError(400, "Cần học kỳ.");
-      const details = [`Học phần ${a.ten_hoc_phan}, ${credits} tín chỉ`, "Học kỳ " + semester];
-      if (!ctx.isAdmin) {
-        const room = a.phong ? await ctx.findRoom(a.phong) : null;
-        return { title: `Tạo lớp ${a.ma_lop}`, details: [...details, ...(room ? ["Phòng " + room.name] : [])], calls: [school({ action: "quick", code: a.ma_lop, name: a.ten_hoc_phan, semester, roomId: room?.id ?? "", credits })],
-          done: "Đã tạo lớp.", links: [{ label: "Thêm sinh viên", href: "/giang-vien/lop/{courseId}/sinh-vien" }] };
-      }
-      need(a.giang_vien, "Cần biết giảng viên phụ trách.");
       const teacher = await ctx.findPerson(a.giang_vien, ["lecturer"]);
-      return { title: `Tạo lớp ${a.ma_lop}`, details: [...details, "Giảng viên " + teacher.full_name], calls: [school({ action: "batchClass", code: a.ma_lop, semester, email: teacher.email, name: a.ten_hoc_phan, credits })], done: "Đã tạo lớp.", links: [{ label: "Danh sách lớp", href: "/giang-vien/lop" }] };
+      return { title: `Tạo lớp ${a.ma_lop}`, details: [`Học phần ${a.ten_hoc_phan}, ${credits} tín chỉ`, "Học kỳ " + semester, "Giảng viên " + teacher.full_name],
+        calls: [school({ action: "batchClass", code: a.ma_lop, semester, email: teacher.email, name: a.ten_hoc_phan, credits })], done: "Đã tạo lớp.", links: [{ label: "Danh sách lớp", href: "/giang-vien/lop" }] };
     },
   },
   {
@@ -345,7 +364,7 @@ export const writeTools: Tool[] = [
     fields: { lop: CLASS_FIELD, sinh_vien: rows("Danh sách", { ma: text("Mã ĐTC, hoặc tên nếu quản trị"), email: text("Email đăng nhập") }, ["ma"]) }, required: ["sinh_vien"],
     async plan(ctx, { lop, sinh_vien }) {
       const c = await liveClass(ctx, lop);
-      if (!sinh_vien.length || sinh_vien.length > MAX_CALLS) throw new HttpError(400, `Mỗi lần thêm từ 1 tới ${MAX_CALLS} người. Nhiều hơn thì nhập bằng Excel ở tab Sinh viên của lớp.`);
+      if (!sinh_vien.length || sinh_vien.length > MAX_CALLS) throw new HttpError(400, `Mỗi lần thêm từ 1 tới ${MAX_CALLS} người. Nhiều hơn thì nhập bằng Excel ở mục Thêm sinh viên của lớp.`);
       const calls = await Promise.all(sinh_vien.map(async ({ ma, email }: any) => {
         if (email) return school({ action: "enroll", courseId: c.id, studentCode: ma, email }, ma);
         const found = matchPeople(await ctx.searchPeople(ma, ["student"]), ma);
@@ -502,15 +521,26 @@ export const writeTools: Tool[] = [
     },
   },
   {
+    kind: "write", name: "huy_xin_vao_lop", roles: ["student"], step: "Tìm yêu cầu vào lớp", description: "Hủy yêu cầu vào lớp đang chờ duyệt.",
+    fields: { ma_lop: text("Mã lớp; bỏ trống nếu chỉ có một yêu cầu") },
+    async plan(ctx, { ma_lop }) {
+      const sent = (await data(ctx.admin.from("join_requests").select("course_id,courses!inner(code,semester)").eq("student_id", ctx.user.id)) as any[]).map(row => ({ id: row.course_id as string, code: row.courses.code as string, semester: row.courses.semester as string }));
+      if (!sent.length) throw new HttpError(404, "Bạn không có yêu cầu vào lớp nào đang chờ.");
+      const c = pickOne("yêu cầu vào lớp", ma_lop ?? "", ma_lop ? sent.filter(x => x.id === ma_lop || key(x.code) === key(ma_lop)) : sent, x => `${x.code} · ${x.semester}`);
+      return { title: `Hủy yêu cầu vào lớp ${c.code}`, calls: [school({ action: "cancelJoin", courseId: c.id })], links: [{ label: "Lớp của tôi", href: "/lop" }] };
+    },
+  },
+  {
     kind: "write", name: "xin_phep_vang", roles: ["student"], step: "Gửi đơn xin phép", description: "Gửi đơn xin phép cho một buổi đã bị ghi vắng.",
-    fields: { lop: CLASS_FIELD, buoi: text("Buổi nào; bỏ trống = buổi vắng gần nhất"), ly_do: text("Lý do, từ 3 ký tự") }, required: ["ly_do"],
+    fields: { lop: text("Mã lớp hoặc tên học phần; bỏ trống = mọi lớp đang học"), buoi: text("Buổi nào; bỏ trống = buổi vắng gần nhất"), ly_do: text("Lý do, từ 3 ký tự") }, required: ["ly_do"],
     async plan(ctx, { lop, buoi, ly_do }) {
-      const c = await ctx.findClass(lop);
-      const marks = await data(ctx.db.from("attendance").select("id,class_sessions!inner(id,title,status,opens_at,closes_at,course_id)").eq("student_id", ctx.user.id).eq("status", "absent").eq("class_sessions.course_id", c.id).eq("class_sessions.status", "closed")) as any[];
-      if (!marks.length) throw new HttpError(404, `Bạn không có buổi nào bị ghi vắng ở lớp ${classLabel(c)}.`);
+      const c = lop || ctx.pageClassId ? await ctx.findClass(lop) : null, classes = c ? [c] : (await ctx.classes()).filter(item => !item.archived);
+      const marks = classes.length ? await data(ctx.db.from("attendance").select("id,class_sessions!inner(id,title,status,opens_at,closes_at,course_id)").eq("student_id", ctx.user.id).eq("status", "absent").in("class_sessions.course_id", classes.map(item => item.id)).eq("class_sessions.status", "closed")) as any[] : [];
+      if (!marks.length) throw new HttpError(404, `Bạn không có buổi nào bị ghi vắng${c ? ` ở lớp ${classLabel(c)}` : ""}. Đơn xin phép chỉ gửi được cho buổi đã chốt mà bị ghi vắng.`);
+      const codeOf = (id: string) => classes.find(item => item.id === id)?.code ?? "";
       const sessions = marks.map(m => ({ ...m.class_sessions, mark: m.id })).sort((x, y) => y.opens_at.localeCompare(x.opens_at));
-      const s = buoi ? pickOne("buổi vắng", buoi, matchSessions(sessions, buoi, ctx.now), sessionLabel) : sessions[0];
-      return { title: `Xin phép ${theSession(s)}, lớp ${c.code}`, details: ["Lý do: " + ly_do], calls: [{ method: "POST", path: "/api/leave", body: { action: "send", attendanceId: s.mark, reason: ly_do } }] };
+      const s = buoi ? pickOne("buổi vắng", buoi, matchSessions(sessions, buoi, ctx.now), item => `${codeOf(item.course_id)} ${sessionLabel(item)}`) : sessions[0];
+      return { title: `Xin phép ${theSession(s)}, lớp ${codeOf(s.course_id)}`, details: ["Lý do: " + ly_do], calls: [{ method: "POST", path: "/api/leave", body: { action: "send", attendanceId: s.mark, reason: ly_do } }] };
     },
   },
   {

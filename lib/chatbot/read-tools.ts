@@ -3,12 +3,15 @@ import { HttpError } from "@/lib/auth/current-user";
 import { type AssistantContext, type ClassInfo, classLabel, matchPeople, personLabel, pickOne, sessionLabel } from "@/lib/chatbot/context";
 import { choice, EVERYONE, number, STAFF, text, type Tool, yes, rows } from "@/lib/chatbot/tool";
 import { isOverAbsence } from "@/lib/common/absence";
+import { sentNotices } from "@/lib/common/class-notices";
 import { pendingDeviceRequests } from "@/lib/common/device-requests";
 import { fetchAll } from "@/lib/common/fetch-all";
 import { formatDate, formatDateTime, getVietnameseWeekday, WEEKDAY_NAMES } from "@/lib/common/format-display";
 import { ATTENDANCE_STATUS_NAMES, CLASS_SESSION_STATUS_NAMES } from "@/lib/common/labels";
+import { parseLeave } from "@/lib/common/leave";
 import { pendingLeaves } from "@/lib/common/leave-list";
 import { plain } from "@/lib/common/list-search";
+import { DEVICE_REQUEST_PREFIX } from "@/lib/common/school";
 
 export const CLASS_FIELD = text("Mã lớp hoặc tên học phần như người dùng nói. Bỏ trống = lớp đang mở trên màn hình");
 
@@ -86,10 +89,17 @@ export const readTools: Tool[] = [
   {
     kind: "read", name: "danh_sach_lop", roles: EVERYONE, step: "Xem danh sách lớp",
     description: "Liệt kê lớp học phần trong phạm vi người dùng, kèm sĩ số và lịch học.",
-    fields: { tim: text("Lọc theo mã, học phần, học kỳ hoặc giảng viên"), luu_tru: yes("true = chỉ lớp đã lưu trữ") },
-    async run(ctx, { tim, luu_tru }) {
-      const found = (await ctx.classes()).filter(c => c.archived === !!luu_tru
+    fields: { tim: text("Lọc theo mã, học phần, học kỳ hoặc giảng viên"), luu_tru: yes("true = chỉ lớp đã lưu trữ"), thieu: choice("Chỉ lấy lớp chưa có mục này", ["lich", "giang_vien", "sinh_vien", "phong", "buoi"]) },
+    async run(ctx, { tim, luu_tru, thieu }) {
+      let found = (await ctx.classes()).filter(c => c.archived === !!luu_tru
         && (!tim || plain(classLabel(c) + " " + (c.profiles?.full_name ?? "")).includes(plain(tim))));
+      if (thieu === "giang_vien") found = found.filter(c => !c.lecturer_id);
+      else if (thieu === "phong") found = found.filter(c => !c.room_id);
+      else if (thieu) {
+        const table = { lich: "course_schedules", sinh_vien: "enrollments", buoi: "class_sessions" }[thieu as string]!;
+        const having = new Set(await inChunks(found.map(c => c.id), async ids => (await fetchAll((from, to) => ctx.db.from(table).select("course_id").in("course_id", ids).order("course_id").range(from, to))).map(row => row.course_id as string)));
+        found = found.filter(c => !having.has(c.id));
+      }
       const shown = found.slice(0, 60), ids = shown.map(c => c.id);
       const [slots, counts] = await Promise.all([
         ids.length ? ctx.db.from("course_schedules").select("course_id,weekday,start_period,periods,rooms(name)").in("course_id", ids).order("weekday").order("start_period") : { data: [], error: null },
@@ -228,8 +238,9 @@ export const readTools: Tool[] = [
   {
     kind: "read", name: "xem_diem", roles: EVERYONE, step: "Xem điểm",
     description: "Điểm quá trình, thi, tổng (và chuyên cần, kiểm tra nếu có). Sinh viên chỉ thấy điểm của mình.",
-    fields: { lop: text("Mã lớp hoặc tên học phần. Sinh viên bỏ trống = mọi lớp"), sinh_vien: text("Chỉ xem một sinh viên") },
-    async run(ctx, { lop, sinh_vien }) {
+    fields: { lop: text("Mã lớp hoặc tên học phần. Sinh viên bỏ trống = mọi lớp"), sinh_vien: text("Chỉ xem một sinh viên"), cot: choice("Cột dùng để lọc, mặc định tổng kết", ["tong", "thi", "qua_trinh"]),
+      duoi: number("Chỉ lấy người có điểm NHỎ HƠN số này"), tren: number("Chỉ lấy người có điểm từ số này trở lên"), chua_co: yes("true = chỉ người chưa có điểm ở cột đó") },
+    async run(ctx, { lop, sinh_vien, cot, duoi, tren, chua_co }) {
       const score = (g: any) => ({ chuyen_can: g?.attendance_score ?? undefined, kiem_tra: g?.test_scores?.length ? g.test_scores : undefined,
         qua_trinh: g?.process_score ?? null, thi: g?.exam_score ?? null, tong: g?.total_score ?? null });
       if (ctx.isStudent) {
@@ -241,8 +252,12 @@ export const readTools: Tool[] = [
       const c = await ctx.findClass(lop);
       const [roster, grades] = await Promise.all([ctx.roster(c.id), fetchAll((from, to) => ctx.db.from("grades").select("*").eq("course_id", c.id).order("student_id").range(from, to))]);
       const byStudent = new Map(grades.map(g => [g.student_id, g]));
-      const people = sinh_vien ? [pickOne("sinh viên trong lớp", sinh_vien, matchPeople(roster, sinh_vien), personLabel)] : roster;
-      return { lop: classLabel(c), link: `/giang-vien/lop/${c.id}/diem`, ...cut(people.map(p => ({ ma: p.student_code, ten: p.full_name, ...score(byStudent.get(p.id)) })), 120) };
+      let people = sinh_vien ? [pickOne("sinh viên trong lớp", sinh_vien, matchPeople(roster, sinh_vien), personLabel)] : roster;
+      const column = { tong: "total_score", thi: "exam_score", qua_trinh: "process_score" }[(cot ?? "tong") as string]!;
+      const value = (p: { id: string }) => { const saved = byStudent.get(p.id)?.[column]; return saved === null || saved === undefined ? null : Number(saved); };
+      if (chua_co) people = people.filter(p => value(p) === null);
+      if (duoi !== undefined || tren !== undefined) people = people.filter(p => value(p) !== null && (duoi === undefined || value(p)! < duoi) && (tren === undefined || value(p)! >= tren));
+      return { lop: classLabel(c), si_so: roster.length, link: `/giang-vien/lop/${c.id}/diem`, ...cut(people.map(p => ({ ma: p.student_code, ten: p.full_name, ...score(byStudent.get(p.id)) })), 120) };
     },
   },
   {
@@ -299,6 +314,82 @@ export const readTools: Tool[] = [
       return { hom_nay: `${WEEKDAY_NAMES[getVietnameseWeekday(ctx.now)]} ${formatDate(ctx.now)}`,
         lich: cut(slots.sort((a, b) => a.weekday - b.weekday || a.start_period - b.start_period).map(s => `${slotText(s)}: ${about(s)}`).filter(keep), 80),
         lich_thi_sap_toi: exams.map(e => `${formatDateTime(e.exam_at)} · ${e.room} · ${e.form}: ${about(e)}`).filter(keep).slice(0, 40) };
+    },
+  },
+  {
+    kind: "read", name: "phong_trong", roles: STAFF, step: "Tìm phòng trống", description: "Phòng nào trống hoặc đang có lớp vào một thứ và khoảng tiết, theo lịch học cố định.",
+    fields: { thu: number("2..8, 8 là Chủ nhật; bỏ trống = hôm nay"), tiet: number("Tiết bắt đầu; bỏ trống = cả ngày"), so_tiet: number("Số tiết"), phong: text("Chỉ xem một phòng") },
+    async run(ctx, { thu, tiet, so_tiet, phong }) {
+      // Tên phòng và giờ bận không phải dữ liệu riêng của lớp nào; giảng viên chỉ được biết là bận, không thấy lớp của người khác.
+      const day = thu ?? getVietnameseWeekday(ctx.now), from = tiet ?? 1, to = tiet ? tiet + (so_tiet ?? 1) - 1 : 15;
+      const [rooms, slots, mine] = await Promise.all([
+        fetchAll((a, b) => ctx.db.from("rooms").select("id,name").order("name").range(a, b)),
+        fetchAll((a, b) => ctx.admin.from("course_schedules").select("id,room_id,course_id,start_period,periods,courses!inner(code,archived)").eq("weekday", day).eq("courses.archived", false).not("room_id", "is", null).order("id").range(a, b)),
+        ctx.classes(),
+      ]);
+      const own = new Set(mine.map(c => c.id)), wanted = phong ? await ctx.findRoom(phong) : null;
+      const busy = slots.filter(s => s.start_period <= to && s.start_period + s.periods - 1 >= from);
+      const about = (s: any) => `tiết ${s.start_period}–${s.start_period + s.periods - 1}${ctx.isAdmin || own.has(s.course_id) ? " lớp " + s.courses.code : ""}`;
+      return { luc: `${WEEKDAY_NAMES[day]}${tiet ? ` tiết ${from}${to > from ? "–" + to : ""}` : ""}`, tong_so_phong: rooms.length,
+        ...(wanted ? { phong: wanted.name, ban: busy.filter(s => s.room_id === wanted.id).map(about) } : {
+          trong: rooms.filter(r => !busy.some(s => s.room_id === r.id)).map(r => r.name),
+          ban: rooms.flatMap(r => { const list = busy.filter(s => s.room_id === r.id); return list.length ? [`${r.name}: ${list.map(about).join(", ")}`] : []; }) }) };
+    },
+  },
+  {
+    kind: "read", name: "tong_quan", roles: STAFF, step: "Xem số liệu chung", description: "Số sinh viên, giảng viên, lớp, phòng, buổi đang mở, trong phạm vi của người dùng.", fields: {},
+    async run(ctx) {
+      const classes = (await ctx.classes()).filter(c => !c.archived), ids = classes.map(c => c.id), today = getVietnameseWeekday(ctx.now);
+      const total = async (query: PromiseLike<{ count: number | null; error: unknown }>) => { const { count, error } = await query; if (error) throw error; return count ?? 0; };
+      const head = { count: "exact" as const, head: true };
+      const people = (role: string) => total(ctx.db.from("profiles").select("id", head).eq("role", role).eq("archived", false));
+      const [students, lecturers, rooms, subjects, open, slots] = await Promise.all([
+        ctx.isAdmin ? people("student") : inChunks(ids, part => fetchAll((from, to) => ctx.db.from("enrollments").select("student_id").in("course_id", part).order("student_id").order("course_id").range(from, to))).then(list => new Set(list.map(row => row.student_id)).size),
+        ctx.isAdmin ? people("lecturer") : undefined, total(ctx.db.from("rooms").select("id", head)), ctx.isAdmin ? total(ctx.db.from("subjects").select("id", head)) : undefined,
+        inChunks(ids, async part => { const { data, error } = await ctx.db.from("class_sessions").select("course_id,title").in("course_id", part).eq("status", "open").gt("closes_at", ctx.now.toISOString()).limit(200); if (error) throw error; return data; }),
+        inChunks(ids, async part => { const { data, error } = await ctx.db.from("course_schedules").select("course_id").in("course_id", part).eq("weekday", today).limit(1000); if (error) throw error; return data; }),
+      ]);
+      return { sinh_vien: students, giang_vien: lecturers, lop_dang_hoat_dong: classes.length, phong: rooms, hoc_phan: subjects, lop_co_lich_hom_nay: new Set(slots.map(s => s.course_id)).size, buoi_dang_mo: open.length, lop_dang_mo: open.map(s => classes.find(c => c.id === s.course_id)?.code) };
+    },
+  },
+  {
+    kind: "read", name: "doc_thong_bao", roles: EVERYONE, step: "Xem thông báo", untrusted: true, description: "Thông báo gửi cho người đang hỏi. da_gui=true (giảng viên, quản trị): các thông báo mình đã gửi cho một lớp.",
+    fields: { da_gui: yes("true = thông báo mình đã gửi cho lớp"), lop: CLASS_FIELD },
+    async run(ctx, { da_gui, lop }) {
+      if (da_gui && !ctx.isStudent) {
+        const c = await ctx.findClass(lop), sent = await sentNotices(ctx.admin, ctx.user.id, c.code);
+        return { lop: classLabel(c), link: `/giang-vien/lop/${c.id}/thong-bao`, ...cut(sent.map(n => ({ tieu_de: n.title, noi_dung: n.body, luc: formatDateTime(n.sentAt), so_nguoi: n.people })), 10) };
+      }
+      const [list, read] = await Promise.all([
+        ctx.db.from("notifications").select("id,title,body,created_at").or(`user_id.is.null,user_id.eq.${ctx.user.id}`).order("created_at", { ascending: false }).limit(30),
+        ctx.db.from("notification_reads").select("notification_id").eq("user_id", ctx.user.id),
+      ]);
+      if (list.error || read.error) throw list.error ?? read.error;
+      const seen = new Set(read.data!.map(row => row.notification_id));
+      return { chua_doc: list.data!.filter(n => !seen.has(n.id)).length, ...cut(list.data!.map(n => ({ tieu_de: n.title, noi_dung: n.body.slice(0, 600), luc: formatDateTime(n.created_at), da_doc: seen.has(n.id) })), 10), link: "/thong-bao" };
+    },
+  },
+  {
+    kind: "read", name: "ho_so_cua_toi", roles: EVERYONE, step: "Xem hồ sơ của bạn", description: "Hồ sơ của người đang đăng nhập; sinh viên thêm tình trạng gắn máy điểm danh.", fields: {},
+    async run(ctx) {
+      const u = ctx.user;
+      const device = ctx.isStudent ? await ctx.db.from("devices").select("created_at").eq("user_id", u.id).is("revoked_at", null).maybeSingle() : null;
+      if (device?.error) throw device.error;
+      return { ho_ten: u.full_name, ma: u.student_code ?? undefined, lop_hanh_chinh: u.class_name ?? undefined, khoa: u.faculty ?? undefined, email: u.email, dien_thoai: u.phone ?? undefined, ngay_sinh: u.date_of_birth ? formatDate(u.date_of_birth) : undefined,
+        ...(device ? { may_diem_danh: device.data ? "Đã gắn lúc " + formatDateTime(device.data.created_at) : "Chưa gắn máy" } : {}) };
+    },
+  },
+  {
+    kind: "read", name: "don_cua_toi", roles: ["student"], step: "Xem đơn đã gửi", description: "Đơn xin phép, yêu cầu đổi máy và yêu cầu vào lớp của sinh viên đang hỏi, kèm kết quả duyệt.", fields: {},
+    async run(ctx) {
+      const [requests, joins] = await Promise.all([
+        ctx.db.from("service_requests").select("content,status,admin_note,created_at").eq("student_id", ctx.user.id).order("created_at", { ascending: false }).limit(20),
+        ctx.admin.from("join_requests").select("created_at,courses!inner(code,semester)").eq("student_id", ctx.user.id).order("created_at", { ascending: false }).limit(20),
+      ]);
+      if (requests.error || joins.error) throw requests.error ?? joins.error;
+      const state: Record<string, string> = { pending: "đang chờ duyệt", done: "đã chấp nhận", rejected: "bị từ chối" };
+      return { don: requests.data!.map(r => { const leave = parseLeave(r.content); return { loai: leave ? "Xin phép vắng" : r.content.startsWith(DEVICE_REQUEST_PREFIX) ? "Xin đổi máy" : "Yêu cầu", ly_do: leave?.reason ?? r.content.replace(DEVICE_REQUEST_PREFIX, ""), trang_thai: state[r.status] ?? r.status, ghi_chu: r.admin_note ?? undefined, gui_luc: formatDateTime(r.created_at) }; }),
+        xin_vao_lop: (joins.data as any[]).map(j => ({ lop: j.courses.code, hoc_ky: j.courses.semester, trang_thai: "đang chờ duyệt", gui_luc: formatDateTime(j.created_at) })) };
     },
   },
   {

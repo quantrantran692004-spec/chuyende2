@@ -27,11 +27,17 @@ export const classLabel = (c: Pick<ClassInfo, "code" | "semester" | "subjects">)
 export const personLabel = (p: Pick<Person, "full_name" | "student_code" | "email">) => `${p.full_name} (${p.student_code ?? p.email ?? "chưa có mã"})`;
 export const sessionLabel = (s: Pick<SessionInfo, "title" | "opens_at">) => `${s.title} (${formatDateTime(s.opens_at)})`;
 
+/** Nhiều mục cùng khớp: mang theo danh sách để bộ não tự chạy hiện thành nút chọn. */
+export class Ambiguous extends HttpError {
+  constructor(message: string, readonly what: string, readonly asked: string, readonly options: { label: string; value: string }[]) { super(409, message); }
+}
+
 /** Chọn đúng một mục; nhiều mục cùng khớp thì báo ra để hỏi lại người dùng, không đoán. */
 export function pickOne<T>(what: string, asked: string, found: T[], label: (item: T) => string): T {
   if (found.length === 1) return found[0];
   if (!found.length) throw new HttpError(404, `Không tìm thấy ${what} "${asked}".`);
-  throw new HttpError(409, `Có ${found.length} ${what} khớp "${asked}", cần hỏi lại người dùng: ${found.slice(0, 12).map(label).join("; ")}${found.length > 12 ? "…" : ""}`);
+  throw new Ambiguous(`Có ${found.length} ${what} khớp "${asked}", cần hỏi lại người dùng: ${found.slice(0, 12).map(label).join("; ")}${found.length > 12 ? "…" : ""}`, what, asked,
+    found.slice(0, 12).map(item => ({ label: label(item), value: (item as { id?: string }).id ?? label(item) })));
 }
 
 /** Lọc theo từng mức khớp, dừng ở mức đầu tiên có kết quả. */
