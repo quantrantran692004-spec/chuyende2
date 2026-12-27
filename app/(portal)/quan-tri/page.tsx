@@ -46,10 +46,17 @@ export default async function AdminOverviewPage() {
           <b>{(statistic.value ?? 0).toLocaleString("vi-VN")}</b><small>{statistic.label}</small>
         </Link>)}
       </div>
+      <nav className="quick-links" aria-label="Việc thường làm">
+        <Link href="/quan-tri/nhap">Nhập từ Excel</Link>
+        <Link href="/giang-vien/lop">Vào lớp học phần</Link>
+        <Link href="/thoi-khoa-bieu">Xếp lịch học</Link>
+        <Link href="/bai-tap">Bài tập mọi lớp</Link>
+        <Link href="/quan-tri/danh-muc?tab=phong">Phòng học</Link>
+        <Link href="/quan-tri/nhat-ky">Nhật ký quét mã</Link>
+      </nav>
       <DeviceRequests />
       <TodoList />
       {!courseCount.count && <p className="mb-5 text-sm">Bắt đầu học kỳ: bấm <strong>Tạo lớp học phần</strong> (thêm được giảng viên và học phần ngay trên đó), rồi thêm sinh viên vào lớp bằng Excel.</p>}
-      <Link className="text-link" href="/quan-tri/nhat-ky">Xem nhật ký quét mã</Link>
     </>
   );
 }

@@ -4,6 +4,7 @@
  */
 import Link from "next/link";
 import { RoomForm } from "../phong/RoomForm";
+import { Disclosure } from "@/components/common/Disclosure";
 import { Card, PageTitle } from "@/components/common/PageParts";
 import { AccountFields, SchoolForm } from "@/components/common/SchoolForm";
 import { SearchSelect } from "@/components/common/SearchSelect";
@@ -45,16 +46,16 @@ export default async function NewCourse() {
       </Card>
       <Card title="Chưa có trong danh sách?" className="lg:col-span-2">
         <div className="space-y-3">
-          <details open={!subjects.length}><summary className="text-link cursor-pointer">+ Học phần mới</summary>
+          <Disclosure start={!subjects.length} summary="+ Học phần mới">
             <div className="mt-3"><SchoolForm action="subject" label="Thêm học phần">
               <label>Mã học phần<input name="code" required minLength={2} className="input" /></label>
               <label>Số tín chỉ<input name="credits" type="number" min={1} max={10} defaultValue={3} required className="input" /></label>
               <label className="col-span-full">Tên học phần<input name="name" required minLength={2} className="input" /></label>
-            </SchoolForm></div></details>
-          <details open={!teachers.length}><summary className="text-link cursor-pointer">+ Giảng viên mới</summary>
-            <div className="mt-3"><SchoolForm action="lecturer" label="Tạo tài khoản giảng viên"><AccountFields later /></SchoolForm></div></details>
-          <details open={!rooms.data.length}><summary className="text-link cursor-pointer">+ Phòng học mới</summary>
-            <div className="mt-3"><RoomForm /></div></details>
+            </SchoolForm></div></Disclosure>
+          <Disclosure start={!teachers.length} summary="+ Giảng viên mới">
+            <div className="mt-3"><SchoolForm action="lecturer" label="Tạo tài khoản giảng viên"><AccountFields later /></SchoolForm></div></Disclosure>
+          <Disclosure start={!rooms.data.length} summary="+ Phòng học mới">
+            <div className="mt-3"><RoomForm /></div></Disclosure>
         </div>
         <p className="mt-4 text-sm text-slate-600">Thêm xong, mục mới xuất hiện trong danh sách chọn bên cạnh.</p>
       </Card>

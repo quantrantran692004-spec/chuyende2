@@ -1,5 +1,6 @@
 /** Trang: /lop — sinh viên xem các lớp của mình, chuyên cần từng lớp và xin vào lớp mới. */
 import Link from "next/link";
+import { Disclosure } from "@/components/common/Disclosure";
 import { Card, EmptyMessage, PageTitle } from "@/components/common/PageParts";
 import { SchoolForm } from "@/components/common/SchoolForm";
 import { requireUserForPage } from "@/lib/auth/current-user";
@@ -45,13 +46,12 @@ export default async function MyClasses() {
         </Link>;
       })}
     </div> : <Card className="mb-5"><EmptyMessage>Bạn chưa có lớp. Xin mã lớp và học kỳ từ giảng viên rồi gửi yêu cầu bên dưới.</EmptyMessage></Card>}
-    <details className="card p-5" open={!courses.length && !waiting.data.length}>
-      <summary className="cursor-pointer font-semibold text-ictu">Chưa có tên trong lớp? Xin vào lớp</summary>
+    <Disclosure className="card p-5" start={!courses.length && !waiting.data.length} summary="Chưa có tên trong lớp? Xin vào lớp" summaryClass="cursor-pointer font-semibold text-ictu">
       <p className="my-3 text-sm">Dùng mã lớp và học kỳ do giảng viên cung cấp. Sau khi được duyệt, tải lại trang để quét. Nếu buổi đã hết giờ, báo giảng viên xác minh.</p>
       <SchoolForm action="join" label="Gửi yêu cầu">
         <label>Mã lớp học phần<input required name="code" className="input" /></label>
         <label>Học kỳ<input required name="semester" placeholder="2026-2027.1" className="input" /></label>
       </SchoolForm>
-    </details>
+    </Disclosure>
   </>;
 }

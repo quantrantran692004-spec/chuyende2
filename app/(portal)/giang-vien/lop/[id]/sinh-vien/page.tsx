@@ -3,6 +3,7 @@ import Form from "next/form";
 import Link from "next/link";
 import { ClassHeader } from "@/components/common/ClassHeader";
 import { CopyButton } from "@/components/common/CopyButton";
+import { Disclosure } from "@/components/common/Disclosure";
 import { ImportList } from "@/components/common/ImportList";
 import { Card, EmptyMessage } from "@/components/common/PageParts";
 import { Remove } from "@/components/common/Remove";
@@ -10,6 +11,7 @@ import { AccountFields, SchoolForm } from "@/components/common/SchoolForm";
 import { JoinRequests } from "@/components/common/SessionActions";
 import { Pager } from "@/components/common/Pager";
 import { isOverAbsence } from "@/lib/common/absence";
+import { vietnamDate } from "@/lib/common/excel-style";
 import { pageOf, plain } from "@/lib/common/list-search";
 import { loadClass } from "@/lib/common/load-class";
 import { closedMarks } from "@/lib/common/roll-marks";
@@ -22,7 +24,7 @@ export default async function ClassStudents({ params, searchParams }: { params: 
   const { q = "", sort = "" } = asked;
   const { page: wanted, size } = pageOf(asked);
   const [enrollments, pending, marks, closed] = await Promise.all([
-    db.from("enrollments").select("profiles(id, full_name, student_code, class_name, email, must_change_password)").eq("course_id", courseId),
+    db.from("enrollments").select("profiles(id, full_name, student_code, class_name, email, must_change_password, date_of_birth)").eq("course_id", courseId),
     createAdminSupabaseClient().from("join_requests").select("student_id,profiles(full_name,student_code,class_name)").eq("course_id", courseId).order("created_at"),
     closedMarks(db, courseId),
     db.from("class_sessions").select("id", { count: "exact", head: true }).eq("course_id", courseId).eq("status", "closed"),
@@ -47,11 +49,10 @@ export default async function ClassStudents({ params, searchParams }: { params: 
     {!!pending.data?.length && <Card className="mb-5" title={"Xin vào lớp · " + pending.data.length}>
       <JoinRequests courseId={courseId} rows={pending.data as any} archived={course.archived} />
     </Card>}
-    {!course.archived && <details className="card mb-5 p-4" open={!students.length}>
-      <summary className="cursor-pointer font-semibold text-ictu-dark">+ Thêm sinh viên vào lớp</summary>
+    {!course.archived && <Disclosure className="card mb-5 p-4" start={!students.length} summary="+ Thêm sinh viên vào lớp" summaryClass="cursor-pointer font-semibold text-ictu-dark">
       <div className="mt-4 space-y-3">
-        <details open={!students.length}><summary className="text-link cursor-pointer">Cả danh sách từ Excel (nhanh nhất)</summary>
-          <div className="mt-3 max-w-2xl"><ImportList courseId={courseId} owner={user.id} /></div></details>
+        <Disclosure start={!students.length} summary="Cả danh sách từ Excel (nhanh nhất)">
+          <div className="mt-3 max-w-2xl"><ImportList courseId={courseId} owner={user.id} /></div></Disclosure>
         <details><summary className="text-link cursor-pointer">Một người đã có tài khoản</summary>
           <div className="mt-3 max-w-2xl"><SchoolForm action="enroll" label="Thêm vào lớp">{courseField}<AccountFields student existing /></SchoolForm></div></details>
         <details><summary className="text-link cursor-pointer">Một người chưa có tài khoản</summary>
@@ -59,7 +60,7 @@ export default async function ClassStudents({ params, searchParams }: { params: 
       </div>
       <p className="mt-4 text-sm text-slate-600">Sinh viên cũng tự xin vào được: mục <strong>Lớp của tôi</strong>, nhập mã <strong>{course.code}</strong> và học kỳ <strong>{course.semester}</strong>.{" "}
         <CopyButton label="Chép lời mời" value={`Vào lớp ${course.code}: đăng nhập, mở "Lớp của tôi", nhập mã lớp ${course.code} và học kỳ ${course.semester}.`} /></p>
-    </details>}
+    </Disclosure>}
     <Card title={`Danh sách lớp · ${students.length}/${course.capacity}`} headerRight={!!students.length && <div className="flex flex-wrap gap-2">
       <CopyButton label={q ? `Chép ${filtered.length} email đang lọc` : "Chép email cả lớp"} value={emails} />
       <a className="btn-outline" href={`/api/courses/${courseId}/roster`}>Xuất danh sách lớp</a>
@@ -74,13 +75,14 @@ export default async function ClassStudents({ params, searchParams }: { params: 
       </Form>
       {!students.length ? <EmptyMessage>Lớp chưa có sinh viên.</EmptyMessage> : !filtered.length ? <EmptyMessage>Không tìm thấy.</EmptyMessage> :
         <div className="table-scroll"><table className="table table-compact">
-          <thead><tr><th>Sinh viên</th><th>Mã ĐTC</th><th>Email</th><th>Lớp</th><th>Số buổi vắng</th><th></th></tr></thead>
+          <thead><tr><th>Sinh viên</th><th>Mã ĐTC</th><th>Ngày sinh</th><th>Email</th><th>Lớp</th><th>Số buổi vắng</th><th></th></tr></thead>
           <tbody>{visible.map((student: any) => {
             const absent = absences.get(student.id) ?? 0;
             return <tr key={student.id}>
               <td>{user.role === "admin" ? <Link className="text-link" prefetch={false} href={"/quan-tri/sinh-vien/" + student.id}>{student.full_name}</Link> : <strong>{student.full_name}</strong>}
                 {student.must_change_password && <small className="block text-amber-800">Chưa đổi mật khẩu</small>}</td>
               <td><span className="copy-line">{student.student_code}{student.student_code && <CopyButton value={student.student_code} what={"mã của " + student.full_name} />}</span></td>
+              <td>{vietnamDate(student.date_of_birth)}</td>
               <td>{student.email && <span className="copy-line">{student.email}<CopyButton value={student.email} what={"email của " + student.full_name} /></span>}</td>
               <td>{student.class_name}</td>
               <td className={isOverAbsence(absent, closed.count ?? 0) ? "font-semibold text-ictu-red" : ""}>{absent}</td>
