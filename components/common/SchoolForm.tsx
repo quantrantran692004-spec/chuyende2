@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { CopyButton } from "./CopyButton";
 import { TemporaryPasswordField } from "./TemporaryPasswordField";
+import { temporaryPassword } from "@/lib/common/password";
 import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
 import type { SchoolAction } from "@/lib/common/school";
@@ -28,6 +29,10 @@ export function SchoolForm({ action, label, children, compact, secondary }: {
     const data = Object.fromEntries(new FormData(form));
     if(action==="manageClass"&&!confirm(label+"?"))return;
     for (const key of ["examAt", "dueAt"]) if (data[key]) data[key] += ":00+07:00";
+    // Ô mật khẩu để trống: tự đặt, lấy sau bằng file tài khoản.
+    const later = data.temporaryPassword === "";
+    if (later) data.temporaryPassword = temporaryPassword();
+    else if (action === "newStudent" || action === "lecturer" || action === "student") data.issued = "yes";
     setFeedback(undefined);
     setHandover(undefined);
     setPending(true);
@@ -36,9 +41,9 @@ export function SchoolForm({ action, label, children, compact, secondary }: {
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...data, action }),
       });
       const { message, courseId } = await response.json();
-      setFeedback({ ok: response.ok, message });
+      setFeedback({ ok: response.ok, message: response.ok && later ? "Đã tạo. Khi cần gửi, bấm Xuất file tài khoản kèm mật khẩu ở trang danh sách." : message });
       if (response.ok) {
-        if (data.temporaryPassword) setHandover({ email: String(data.email || data.handoverEmail || ""), password: String(data.temporaryPassword) });
+        if (data.temporaryPassword && !later) setHandover({ email: String(data.email || data.handoverEmail || ""), password: String(data.temporaryPassword) });
         if(action==="manageClass"){router.push("/giang-vien/lop");router.refresh();return;}
         if(action==="removeFromClass"&&data.kind==="assignments"){router.push("/bai-tap?course="+data.courseId);router.refresh();return;}
         if (action === "course" && courseId) router.push(`/giang-vien/lop/${courseId}/sinh-vien`);
@@ -69,7 +74,7 @@ export function SchoolForm({ action, label, children, compact, secondary }: {
   </form>;
 }
 
-export function AccountFields({ student, existing }: { student?: boolean; existing?: boolean }) {
+export function AccountFields({ student, existing, later }: { student?: boolean; existing?: boolean; later?: boolean }) {
   return <>
     {student && <label>Mã ĐTC<input placeholder="DTC…" className="input" name="studentCode" minLength={2} maxLength={40} required /></label>}
     {!existing && <label>Họ và tên<input className="input" name="name" minLength={2} maxLength={120} required /></label>}
@@ -81,8 +86,10 @@ export function AccountFields({ student, existing }: { student?: boolean; existi
     </>}
     <label>Email đăng nhập<input className="input" type="email" name="email" autoComplete="off" required /></label>
     {!existing && <>
-      <TemporaryPasswordField />
-      <p className="col-span-full text-sm text-slate-600">Dùng email người nhận truy cập được. Đặt mật khẩu riêng từ 10 ký tự và bàn giao trực tiếp. Người nhận phải đổi mật khẩu khi đăng nhập lần đầu.</p>
+      <TemporaryPasswordField optional={later} />
+      <p className="col-span-full text-sm text-slate-600">Dùng email người nhận truy cập được. {later
+        ? "Để trống mật khẩu rồi xuất file lúc nào cần cũng được."
+        : "Đặt mật khẩu riêng từ 10 ký tự và bàn giao trực tiếp."} Người nhận phải đổi mật khẩu khi đăng nhập lần đầu.</p>
     </>}
   </>;
 }

@@ -2,6 +2,7 @@
 import {useRef,useState} from "react";
 import {useRouter} from "next/navigation";
 import {schoolAction} from "@/lib/common/school";
+import {temporaryPassword} from "@/lib/common/password";
 
 const fields:Record<string,string>={name:"Họ tên",studentCode:"Mã ĐTC",className:"Lớp hành chính",birthday:"Ngày sinh",email:"Email",temporaryPassword:"Mật khẩu tạm",faculty:"Khoa",phone:"Điện thoại",code:"Mã lớp học phần",semester:"Học kỳ",credits:"Số tín chỉ"};
 const student="studentCode name birthday className email temporaryPassword faculty phone";
@@ -99,7 +100,13 @@ export function ImportList({courseId,owner,initial}:{courseId?:string;owner:stri
        const issues:string[]=[];
        for(let i=offset;i<next;i++){
          const values=lines[i].split("\t");
-         const data=schoolAction.safeParse({action:mode,courseId,...Object.fromEntries(keys.map((key,j)=>[key,values[j]?.trim()??""]))});
+         const row:Record<string,string|undefined>=Object.fromEntries(keys.map((key,j)=>[key,values[j]?.trim()??""]));
+         if(keys.includes("temporaryPassword")){
+           if(row.temporaryPassword)row.issued="yes";
+           // Trang quản trị: để trống được, lấy mật khẩu sau bằng file tài khoản.
+           else if(!courseId)row.temporaryPassword=temporaryPassword();
+         }
+         const data=schoolAction.safeParse({action:mode,courseId,...row});
          if(!data.success||values.length>keys.length)issues.push("Dòng "+(i+1)+" · Kiểm tra "+(!data.success?fields[String(data.error.issues[0].path[0])]??"dữ liệu":"số cột"));
          else {rows.push(data.data);numbers.push(i+1);}
        }
@@ -127,8 +134,8 @@ export function ImportList({courseId,owner,initial}:{courseId?:string;owner:stri
    <label className="label">Hoặc dán từ Excel, bỏ tiêu đề, theo thứ tự sau
    <small className="block my-2 text-slate-600">{labels.join(" · ")}</small>
    <textarea disabled={busy} className="input min-h-28" value={draft} onChange={e=>reset(e.target.value)} placeholder="Mỗi dòng một bản ghi, các cột cách nhau bằng phím Tab"/></label>
-   {keys.includes("temporaryPassword")&&<p>Đặt mật khẩu riêng 10–72 ký tự. Giữ kín danh sách. Ngày sinh dùng dạng YYYY-MM-DD.</p>}
-   {keys.includes("temporaryPassword")&&<button className="btn-outline" disabled={busy||!draft.trim()} onClick={makePasswords}>Tạo mật khẩu cho ô trống và tải Excel</button>}
+   {keys.includes("temporaryPassword")&&<p>{courseId?"Đặt mật khẩu riêng 10–72 ký tự. Giữ kín danh sách.":"Cột mật khẩu cứ để trống. Khi nào cần gửi, vào trang Sinh viên hoặc Giảng viên, bấm Xuất file tài khoản kèm mật khẩu."} Ngày sinh dùng dạng YYYY-MM-DD.</p>}
+   {courseId&&keys.includes("temporaryPassword")&&<button className="btn-outline" disabled={busy||!draft.trim()} onClick={makePasswords}>Tạo mật khẩu cho ô trống và tải Excel</button>}
    <p>Nhập {roster?500:20} dòng mỗi lô. Nếu đóng trang, chọn lại cùng danh sách trên trình duyệt này để tiếp tục từ lô đã lưu. Dòng dữ liệu đầu tiên là dòng 1.</p>
    {busy?<button className="btn-outline" onClick={()=>stopped.current=true}>Dừng sau lô này</button>:<button className="btn-primary" disabled={!draft.trim()} onClick={run}>{start?"Tiếp tục":"Nhập danh sách"}</button>}
    <p role="status">{info}</p>

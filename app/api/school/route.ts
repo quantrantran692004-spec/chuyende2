@@ -333,7 +333,8 @@ async function handle(input:ReturnType<typeof schoolAction.parse>,actor:Awaited<
         // Lock portal access before issuing the new credential.
         check((await db.from("profiles").update({must_change_password:true}).eq("id",input.profileId)
           .eq("role",profile.data.role).select("id").single()).error);
-        const result = await db.auth.admin.updateUserById(input.profileId, {password:input.temporaryPassword});
+        const result = await db.auth.admin.updateUserById(input.profileId, {password:input.temporaryPassword,
+          app_metadata:{password_issued_at:new Date().toISOString()}});
         if (result.error) {
           if (!profile.data.must_change_password) {
             check((await db.from("profiles").update({must_change_password:false}).eq("id",input.profileId)).error);
@@ -416,6 +417,7 @@ async function handle(input:ReturnType<typeof schoolAction.parse>,actor:Awaited<
           if (existing?.data) throw new HttpError(409, "Mã sinh viên đã có. Hãy chọn thêm sinh viên đã có tài khoản.");
           const { data, error } = await db.auth.admin.createUser({
             email: input.email, password: input.temporaryPassword, email_confirm: true,
+            ...("issued" in input && input.issued ? {app_metadata:{password_issued_at:new Date().toISOString()}} : {}),
           });
           if (error || !data.user) throw new HttpError(409, "Không thể cấp tài khoản. Kiểm tra email đã dùng và độ mạnh mật khẩu.");
           studentId = data.user.id;

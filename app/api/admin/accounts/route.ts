@@ -7,7 +7,21 @@ import { createErrorResponse, HttpError, requireUserForApi } from "@/lib/auth/cu
 import { accountQuery, type AccountRole, type AccountSearch } from "@/lib/common/accounts";
 import { fetchAll } from "@/lib/common/fetch-all";
 import { xlsxResponse } from "@/lib/common/xlsx";
+import { createAdminSupabaseClient } from "@/lib/supabase/admin-client";
 import { createServerSupabaseClient } from "@/lib/supabase/server-client";
+
+/** Ai đã được phát mật khẩu (ghi ở app_metadata của tài khoản đăng nhập). null: không đọc được. */
+async function issuedAccounts() {
+  const issued = new Set<string>();
+  const auth = createAdminSupabaseClient().auth.admin;
+  for (let page = 1; page <= 100; page++) {
+    const { data, error } = await auth.listUsers({ page, perPage: 1000 });
+    if (error) return null;
+    if (!data.users.length) break;
+    for (const user of data.users) if (user.app_metadata?.password_issued_at) issued.add(user.id);
+  }
+  return issued;
+}
 
 export async function GET(request: Request) {
   try {
@@ -19,9 +33,14 @@ export async function GET(request: Request) {
     const search = Object.fromEntries(params) as AccountSearch;
     const people = await fetchAll((from, to) => accountQuery(db, role, search).range(from, to));
 
-    if (params.get("format") === "json") return Response.json({
-      people: people.map(p => ({ id: p.id, code: p.student_code, name: p.full_name, email: p.email, className: p.class_name, pending: p.must_change_password })),
-    }, { headers: { "cache-control": "private, no-store" } });
+    if (params.get("format") === "json") {
+      const issued = params.get("issued") === "1" ? await issuedAccounts() : undefined;
+      return Response.json({
+        issuedUnknown: issued === null,
+        people: people.map(p => ({ id: p.id, code: p.student_code, name: p.full_name, email: p.email, className: p.class_name,
+          pending: p.must_change_password, issued: !!issued?.has(p.id) })),
+      }, { headers: { "cache-control": "private, no-store" } });
+    }
 
     const state = (p: any) => p.archived ? "Đã khóa" : p.must_change_password ? "Chưa đổi mật khẩu" : "Đang dùng";
     return role === "student"

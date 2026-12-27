@@ -3,6 +3,7 @@ import Form from "next/form";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AccountTable, type Person } from "@/components/admin/AccountTable";
+import { PasswordFile } from "@/components/admin/PasswordFile";
 import { Pager } from "@/components/common/Pager";
 import { Card, EmptyMessage, PageTitle } from "@/components/common/PageParts";
 import { AccountFields, SchoolForm } from "@/components/common/SchoolForm";
@@ -49,12 +50,13 @@ export async function AccountList({ role, search }: { role: AccountRole; search:
       <summary className="text-link cursor-pointer">+ Thêm một {noun}</summary>
       <div className="mt-4 max-w-2xl">
         {student
-          ? <SchoolForm action="newStudent" label="Tạo tài khoản sinh viên"><AccountFields student /></SchoolForm>
-          : <SchoolForm action="lecturer" label="Tạo tài khoản giảng viên"><AccountFields /></SchoolForm>}
+          ? <SchoolForm action="newStudent" label="Tạo tài khoản sinh viên"><AccountFields student later /></SchoolForm>
+          : <SchoolForm action="lecturer" label="Tạo tài khoản giảng viên"><AccountFields later /></SchoolForm>}
       </div>
     </details>
     <Card title={`${total.toLocaleString("vi-VN")} ${noun}${filtered ? " khớp bộ lọc" : ""}`} headerRight={!!total &&
-      <a className="btn-outline" href={"/api/admin/accounts" + queryString({ role, ...filters, ...sorting })}>Xuất Excel</a>}>
+      <a className="btn-outline" href={"/api/admin/accounts" + queryString({ role, ...filters, ...sorting })}>Xuất danh sách (không mật khẩu)</a>}>
+      {!!total && filters.state !== "locked" && <div className="mb-4"><PasswordFile key={JSON.stringify(filters)} role={role} filters={filters} /></div>}
       <Form action="" className="mb-4 flex flex-wrap items-center gap-2" key={JSON.stringify(filters)}>
         <input className="input max-w-sm" type="search" name="q" defaultValue={filters.q} aria-label={"Tìm " + noun}
           placeholder={student ? "Họ tên, mã ĐTC, email, điện thoại" : "Họ tên, email, điện thoại"} />

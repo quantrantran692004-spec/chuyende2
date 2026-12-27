@@ -10,6 +10,8 @@ const studentDetails = {
 };
 const name = z.string().trim().min(2).max(120);
 const due = z.string().datetime({ offset: true });
+// "yes": người tạo đã cầm mật khẩu này, lần xuất file sau không tự cấp lại.
+const issued = z.literal("yes").optional();
 const temporaryPassword = z.string().min(10).max(72).refine(value => value.trim().length >= 10);
 export const schoolAction = z.discriminatedUnion("action", [
   z.object({action:z.literal("removeItem"),kind:z.enum(["rooms","subjects","notifications"]),itemId:id}),
@@ -32,14 +34,14 @@ export const schoolAction = z.discriminatedUnion("action", [
   z.object({action:z.literal("deviceResolve"),requestId:id,approve:z.enum(["yes","no"]),note:z.string().trim().max(500).optional()}),
   z.object({action:z.literal("batchClass"),code:name,semester:name,email,name,credits:z.coerce.number().int().min(1).max(10)}),
   z.object({action:z.literal("roster"),code:name,semester:name,studentCode,email}),
-  z.object({action:z.literal("newStudent"),...studentDetails,name,email,temporaryPassword}),
+  z.object({action:z.literal("newStudent"),...studentDetails,name,email,temporaryPassword,issued}),
   z.object({ action: z.literal("quick"), code:name, name, semester:name, roomId:z.union([id,z.literal("")]), credits:z.coerce.number().int().min(1).max(10) }),
   z.object({ action: z.literal("profile"), profileId:id, name, ...studentDetails }),
   z.object({ action: z.literal("reset"), profileId: id, temporaryPassword }),
   // Cấp cả nhóm: chỉ cho người còn dùng mật khẩu tạm.
   z.object({ action: z.literal("reissue"), profileId: id, temporaryPassword }),
-  z.object({ action: z.literal("lecturer"), email, name, temporaryPassword }),
-  z.object({ action: z.literal("student"), courseId: id, ...studentDetails, name, email, temporaryPassword }),
+  z.object({ action: z.literal("lecturer"), email, name, temporaryPassword, issued }),
+  z.object({ action: z.literal("student"), courseId: id, ...studentDetails, name, email, temporaryPassword, issued }),
   z.object({ action: z.literal("enroll"), courseId: id, studentCode, email }),
   z.object({ action: z.literal("subject"), code: name, name, credits: z.coerce.number().int().min(1).max(10) }),
   z.object({ action: z.literal("course"), code: name, semester: name, lecturerId: id, roomId: id, subjectId: id, capacity: z.coerce.number().int().min(1).max(1000) }),

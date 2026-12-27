@@ -52,7 +52,7 @@ export default async function NewCourse() {
               <label className="col-span-full">Tên học phần<input name="name" required minLength={2} className="input" /></label>
             </SchoolForm></div></details>
           <details open={!teachers.length}><summary className="text-link cursor-pointer">+ Giảng viên mới</summary>
-            <div className="mt-3"><SchoolForm action="lecturer" label="Tạo tài khoản giảng viên"><AccountFields /></SchoolForm></div></details>
+            <div className="mt-3"><SchoolForm action="lecturer" label="Tạo tài khoản giảng viên"><AccountFields later /></SchoolForm></div></details>
           <details open={!rooms.data.length}><summary className="text-link cursor-pointer">+ Phòng học mới</summary>
             <div className="mt-3"><RoomForm /></div></details>
         </div>

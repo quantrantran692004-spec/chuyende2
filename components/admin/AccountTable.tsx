@@ -2,34 +2,18 @@
 /** Bảng tài khoản: chọn nhiều người để chép email, xếp lớp, cấp mật khẩu tạm, khóa hoặc mở khóa. */
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { PasswordFile, type Target } from "@/components/admin/PasswordFile";
 import { useRef, useState } from "react";
 import { CopyButton, copyText } from "@/components/common/CopyButton";
 import { SearchSelect, type Option } from "@/components/common/SearchSelect";
 import type { AccountRole } from "@/lib/common/accounts";
 import { queryString } from "@/lib/common/list-search";
-import { temporaryPassword } from "@/lib/common/password";
 
 export type Person = {
   id: string; code: string | null; name: string; email: string | null; className: string | null; faculty: string | null;
   phone: string | null; pending: boolean; archived: boolean; classCount: number; teaching: { id: string; code: string }[]; device: boolean;
 };
-type Picked = { id: string; code: string | null; name: string; email: string | null; className: string | null; pending: boolean };
-type Sent = Picked & { password: string };
-
-async function download(rows: Sent[], student: boolean) {
-  const { Workbook } = await import("exceljs");
-  const book = new Workbook();
-  const sheet = book.addWorksheet("Tài khoản");
-  sheet.columns = ["STT", ...(student ? ["Mã ĐTC"] : []), "Họ tên", ...(student ? ["Lớp hành chính"] : []), "Email", "Mật khẩu tạm", "Đăng nhập tại"]
-    .map(header => ({ header, width: header === "STT" ? 6 : header === "Email" || header === "Đăng nhập tại" ? 38 : 22, style: { numFmt: "@" } }));
-  rows.forEach((p, i) => sheet.addRow([i + 1, ...(student ? [p.code] : []), p.name, ...(student ? [p.className] : []), p.email, p.password, location.origin + "/dang-nhap"]));
-  sheet.getRow(1).font = { bold: true };
-  const link = document.createElement("a");
-  link.href = URL.createObjectURL(new Blob([await book.xlsx.writeBuffer() as ArrayBuffer]));
-  link.download = student ? "tai-khoan-sinh-vien.xlsx" : "tai-khoan-giang-vien.xlsx";
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(link.href), 3000);
-}
+type Picked = Target;
 
 export function AccountTable({ role, people, total, filters, sorting, size, courses }: {
   role: AccountRole; people: Person[]; total: number; filters: Record<string, string>;
@@ -43,7 +27,6 @@ export function AccountTable({ role, people, total, filters, sorting, size, cour
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [problems, setProblems] = useState<string[]>([]);
-  const [sent, setSent] = useState<Sent[]>([]);
   const stop = useRef(false);
   const chosen = [...picked.values()];
   const pageAll = people.every(p => picked.has(p.id));
@@ -69,7 +52,7 @@ export function AccountTable({ role, people, total, filters, sorting, size, cour
 
   /** Gửi từng lô, gom lỗi theo từng người, trả về những người làm được. */
   async function run<T extends Picked>(list: T[], batch: number, row: (p: T) => object) {
-    setBusy(true); setProblems([]); setSent([]); stop.current = false;
+    setBusy(true); setProblems([]); stop.current = false;
     const done: T[] = [], failed: string[] = [];
     try {
       for (let i = 0; i < list.length && !stop.current; i += batch) {
@@ -96,15 +79,6 @@ export function AccountTable({ role, people, total, filters, sorting, size, cour
     await run(chosen, 500, p => ({ action: "enroll", courseId, studentCode: p.code, email: p.email }));
   }
 
-  async function issuePasswords() {
-    const waiting = chosen.filter(p => p.pending).map(p => ({ ...p, password: temporaryPassword() }));
-    if (!waiting.length) { setMessage("Những người đã chọn đều đã tự đặt mật khẩu. Cấp lại từng người trong hồ sơ nếu cần."); return; }
-    if (!confirm(`Đặt mật khẩu tạm MỚI cho ${waiting.length} người chưa đổi mật khẩu và tải file Excel?\n\nMật khẩu tạm đã đưa cho họ trước đó sẽ hết dùng được.`
-      + (waiting.length < chosen.length ? `\n${chosen.length - waiting.length} người đã tự đặt mật khẩu được giữ nguyên.` : ""))) return;
-    const done = await run(waiting, 20, p => ({ action: "reissue", profileId: p.id, temporaryPassword: p.password }));
-    if (done.length) { setSent(done); await download(done, student).catch(() => setMessage("Đã cấp mật khẩu nhưng chưa tải được file. Bấm Tải lại file.")); }
-  }
-
   async function archive() {
     if (!confirm(`${locked ? "Mở khóa" : "Khóa"} ${chosen.length} tài khoản?`)) return;
     const done = await run(chosen, 20, p => ({ action: "archive", profileId: p.id, state: locked ? "no" : "yes" }));
@@ -128,12 +102,10 @@ export function AccountTable({ role, people, total, filters, sorting, size, cour
         <button type="button" className="text-link" onClick={() => setPicked(new Map())}>Bỏ chọn</button>
         <button type="button" className="btn-outline" onClick={async () => setMessage(
           await copyText(chosen.map(p => p.email).filter(Boolean).join(", ")) ? "Đã chép email, dán vào ô Bcc khi gửi thư." : "Không chép được.")}>Chép email</button>
-        {!locked && <button type="button" className="btn-outline" onClick={issuePasswords}>Cấp mật khẩu tạm, tải file gửi</button>}
         <button type="button" className="btn-outline" onClick={archive}>{locked ? "Mở khóa" : "Khóa"}</button>
       </>}
       {busy && <button type="button" className="btn-outline" onClick={() => stop.current = true}>Dừng sau lô này</button>}
-      {sent.length > 0 && !busy && <button type="button" className="btn-primary" onClick={() => download(sent, student)}>Tải lại file mật khẩu</button>}
-      <span role="status" className="basis-full">{message}{sent.length > 0 && !busy && " Giữ kín file này, rời trang là không tải lại được."}</span>
+      <span role="status" className="basis-full">{message}</span>
       {student && !locked && chosen.length > 0 && !busy && <form onSubmit={addToClass} className="flex basis-full flex-wrap items-end gap-2">
         <div className="min-w-0 flex-1 basis-64"><SearchSelect name="courseId" options={courses} label="Lớp học phần" placeholder="Gõ mã lớp hoặc tên học phần" emptyLabel="Chọn lớp học phần để thêm vào" required /></div>
         <button type="submit" className="btn-primary">Thêm vào lớp</button>
@@ -141,6 +113,7 @@ export function AccountTable({ role, people, total, filters, sorting, size, cour
       {problems.length > 0 && <details className="basis-full"><summary className="text-link cursor-pointer">{problems.length} người không làm được</summary>
         <pre className="max-h-48 overflow-auto whitespace-pre-wrap">{problems.join("\n")}</pre></details>}
     </div>}
+    {!locked && <PasswordFile role={role} selection={chosen} />}
     <div className="table-scroll">
       <table className="table table-compact table-select">
         <thead><tr>
