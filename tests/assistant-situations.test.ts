@@ -5,9 +5,10 @@ import { understand } from "@/lib/chatbot/brain/understand";
 import { situations as fifth } from "./cau-la/5";
 import { situations as sixth } from "./cau-la/6";
 import { situations as seventh } from "./cau-la/7";
+import { situations as eighth } from "./cau-la/8";
 import { world } from "./the-gioi-thu";
 
-it.each([["5", fifth], ["6", sixth], ["7", seventh]] as const)("trả lời đúng các tình huống lạ (vì sao, sự cố, than phiền, đổi ý, ngoài phạm vi), bộ %s", async (_name, rows) => {
+it.each([["5", fifth], ["6", sixth], ["7", seventh], ["8", eighth]] as const)("trả lời đúng các tình huống lạ (vì sao, sự cố, than phiền, đổi ý, ngoài phạm vi), bộ %s", async (_name, rows) => {
   const wrong: string[] = [];
   for (const [role, text, wanted] of rows) {
     const got = await understand(text, world(role));

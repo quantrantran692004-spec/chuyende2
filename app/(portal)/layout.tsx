@@ -39,7 +39,7 @@ export default async function PortalLayout({ children }: { children: React.React
           ICTU / Cổng điểm danh QR — Bản demo đồ án sinh viên, không phải hệ thống chính thức của trường.
         </div>
       </footer>
-      <Assistant key={currentUser.id} role={currentUser.role} />
+      <Assistant key={`assistant-${currentUser.id}`} role={currentUser.role} />
     </div>
   );
 }

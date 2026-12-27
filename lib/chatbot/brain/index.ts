@@ -6,6 +6,7 @@
  */
 import { toolsFor } from "@/lib/chatbot/agent";
 import { answer, plainError } from "@/lib/chatbot/brain/answers";
+import { semanticHelp } from "@/lib/chatbot/brain/semantic";
 import { samples } from "@/lib/chatbot/brain/guide";
 import { type Memory, type Option, type Reading, READ_ONLY, understand, VAGUE, type World } from "@/lib/chatbot/brain/understand";
 import { readList } from "@/lib/chatbot/brain/list";
@@ -172,8 +173,14 @@ export async function think(ctx: AssistantContext, text: string, memory: Memory,
     const part = waiting[0], reading: Reading = index === 0 && parts.length === 1 ? first : await understand(part, world, state);
     waiting = waiting.slice(1);
     if (reading.kind === "unknown") {
+      const help = !memory.ask && parts.length === 1 && !waiting.length
+        ? await semanticHelp(part.trim(), world.role, reading.asks) : undefined;
+      if (help?.answer) {
+        const { text, links = [], choices } = help.answer;
+        return { text, links, choices, memory: { last: state.last } };
+      }
       if (!said.length && backup) return null;
-      const near = [...reading.asks, ...reading.near.map(skill => skill.say)].slice(0, 5);
+      const near = [...new Set([...(help?.asks ?? reading.asks), ...reading.near.map(skill => skill.say)])].slice(0, 5);
       said.push(near.length ? `Mình chưa chắc hiểu đúng câu "${clip(part)}". Có phải bạn cần một trong các ý này?` : `Câu "${clip(part)}" mình chưa có dữ liệu để trả lời đúng, nên không đoán bừa. Bạn thử nói rõ việc cần làm kèm tên lớp hoặc tên người, hoặc chọn một việc mình làm được ngay:`);
       return done(near.length ? near : samples(world.role));
     }

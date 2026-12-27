@@ -1,0 +1,33 @@
+/** Câu thử riêng, không nhập vào kho câu mẫu. */
+import type { UserRole } from "@/lib/auth/current-user";
+
+export const situations: [UserRole, string, RegExp][] = [
+  ["student", "dt con 0% pin tu luc ra khoi nha", /Không có điện thoại/],
+  ["student", "chỗ mạng không dây của trường cứ rớt liên tục", /wifi của trường/],
+  ["student", "em trót clear cache của trình duyệt tối qua", /trình duyệt đã gắn/],
+  ["student", "mở bằng cửa sổ incognito có ảnh hưởng gì nhỉ", /trình duyệt đã gắn/],
+  ["student", "camera cua em chi hien mot mau den thoi", /dùng camera/],
+  ["student", "bài báo cáo của em bị lố deadline mất tiêu", /khóa nộp/],
+  ["student", "em tính đính kèm bản pdf vào phần bài làm", /8.000 ký tự/],
+  ["student", "lúc xin nghỉ em có phải đưa minh chứng gì ko", /giấy khám bệnh/],
+  ["student", "định vị cứ quay tít dù em cấp quyền rồi", /Dịch vụ định vị/],
+  ["student", "lúc quét ai được coi hình chân dung của em", /Ảnh chụp lúc quét/],
+  ["student", "em định nộp tiền học kì này qua cổng", /phòng đào tạo/],
+  ["student", "em cuống quá nên gửi nhầm bản báo cáo cũ", /nộp lại được/],
+  ["lecturer", "cái projector ở giảng đường nay tịt ngóm rồi", /Không có máy chiếu/],
+  ["lecturer", "mất kết nối internet giữa tiết thì xử trí sao", /Web cần mạng/],
+  ["lecturer", "màn hình chiếu chỉ còn nền trắng chẳng thấy QR", /Mã chỉ hiện/],
+  ["lecturer", "muốn nhân đôi thời khóa biểu sang nhóm còn lại", /sao chép lịch|xem_lich/],
+  ["lecturer", "mỗi sinh viên tới chậm vài phút có bị trừ gì ko", /đi muộn/],
+  ["lecturer", "tôi có thể hẹn giờ tự bật mã vào sáng mai chứ", /buổi đang mở/],
+  ["lecturer", "làm thế nào nhắn riêng cho phụ huynh qua sms", /không gửi email/],
+  ["lecturer", "lỡ tay kết thúc phiên sớm hơn dự kiến", /không mở lại mã/],
+  ["admin", "cho hỏi chỗ backup toàn bộ dữ liệu định kỳ", /Supabase/],
+  ["admin", "trang này có lưu vết các lần login hay ko", /lịch sử đăng nhập/],
+  ["admin", "tôi muốn tùy biến logo trên đầu trang", /mã nguồn/],
+  ["admin", "muốn xem lịch sử chỉnh sửa điểm do giảng viên thực hiện", /được ghi lại/],
+  ["admin", "điền kinh độ vĩ độ giảng đường chỗ nào", /Google Maps/],
+  ["admin", "gán vai trò quản trị cho một tài khoản có sẵn", /không cấp quyền/],
+  ["admin", "mình cần gặp bên hỗ trợ kĩ thuật của phần mềm", /báo quản trị/],
+  ["admin", "có cách nào dọn toàn bộ cuộc hội thoại này ko", /thùng rác/],
+];

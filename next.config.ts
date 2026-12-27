@@ -21,7 +21,14 @@ const SECURITY_HEADERS = [
 
 const nextConfig: NextConfig = {
   devIndicators: false,
-  serverExternalPackages: ["exceljs"],
+  serverExternalPackages: ["exceljs", "onnxruntime-web", "@huggingface/tokenizers"],
+  outputFileTracingIncludes: {
+    "/api/chat": [
+      "./model-e5/*",
+      "./node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.{mjs,wasm}",
+      "./node_modules/@huggingface/tokenizers/dist/tokenizers.cjs",
+    ],
+  },
   async headers() {
     return [{ source: "/:path*", headers: SECURITY_HEADERS }];
   },

@@ -18,10 +18,13 @@ export const situations: Situation[] = [...student, ...staff, ...everyone];
 const FILLER = new Set("toi minh em ban nhe di voi a oi u cho cua la thi_ thi roi vay nhi ? . , : ! hay on nao do_ nay_ day_ o trong lai nay the ma cai gio dang se da va giup dau_ thay co".split(" "));
 /** Các cách nói cùng nghĩa, đưa về một từ trước khi so. Thứ tự có ý nghĩa: cụm dài đứng trước. */
 const SAME: [words: string, one: string][] = [
+  ["nen trang|mau trang", "trang_tron"], ["login|log in|sign in", "dang_nhap"], ["logout|log out|sign out", "dang_xuat"], ["browser", "trinh duyet"], ["incognito|private browsing", "an danh"],
+  ["giang duong", "phong"], ["mang khong day|wi fi|wi-fi", "wifi"], ["mat ket noi (?:internet|mang|wifi)", "mat mang"],
+  ["(?:den|toi|vao lop) cham", "muon_gio"], ["lo deadline|tre deadline|qua deadline", "qua han nop"], ["hinh chan dung|anh chan dung", "anh"], ["cuoc hoi thoai|hoi thoai", "chat"],
   ["lam_sao|cach nao|bang cach|cach|the_nao|kieu gi|kieu nao|huong_dan|phai lam gi|lam gi|chi_? em|chi_? toi|ra sao|xu ly sao|phai lam_sao|nhu nao|lam nhu nao", "cach"],
   ["tai_sao|sao|nguyen nhan|ly_do gi|co gi ma|the la sao|la sao", "tai_sao"], ["khong the|chang|chua the|deo|dell|dech|cha|chua|dau_ co|khong he|mai khong|hoai khong|khong thay", "khong"],
   ["khong hoat dong", "loi"], ["trang trang tinh|trang trang|trang tinh|trang boc|ra trang boc|trang phau|trang xoa|trang bech", "trang_tron"], ["trang web|website|he thong|app|ung dung_?|phan mem|trang|web nay_?|web gi", "web"], ["thiet_bi|dien_thoai|dthoai|smartphone|iphone|samsung|oppo", "may"], ["ipad|tablet|may tinh bang|laptop|may tinh|pc|macbook", "may_tinh"],
-  ["di_hoc muon|den muon|vao muon|di muon|toi muon|di tre|den tre|vao tre|toi tre|tre gio|muon gio|vao lop tre|vao lop muon|tre nua tieng|den lop muon|den lop tre|tre \\d+ (?:phut|p)", "muon_gio"],
+  ["di_hoc muon|den muon|vao muon|di muon|di tre|den tre|vao tre|toi tre|tre gio|muon gio|vao lop tre|vao lop muon|tre nua tieng|den lop muon|den lop tre|tre \\d+ (?:phut|p)", "muon_gio"],
   ["gps|vi tri|dinh vi|vitri|toa do|kinh do|vi do", "vi_tri"], ["camera|cam(?! thi|_)|may anh", "camera"], ["may chieu_?|projector|man chieu_?|tivi", "may_chieu"], ["phu huynh|bo me|cha me|ba me|gia dinh sinh_vien", "phu_huynh"],
   ["khong hoat dong|khong chay|khong an thua|khong an|quay vong vong|treo|khong chiu|khong len|khong nhan|khong noi|bi loi|loi|truc trac|hong|hu|bug|error|den si|den thui|den xi|bi den|bi sap|sap|vang_? ra(?: ngoai)?|dung hinh|treo|do_ man hinh|khong tai duoc|khong vao duoc|khong bam duoc|khong mo duoc", "loi"],
   ["lag|cham ri|cham qua|cham the|giat|load lau|quay mai|quay hoai|tai lau|chap chon|mang yeu|wifi yeu|i ach|rua bo", "cham_"], ["noi chuyen|chat|tam su|doan chat|cuoc tro chuyen|tin nhan nay_?", "chat"],

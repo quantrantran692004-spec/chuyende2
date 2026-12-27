@@ -1,0 +1,9 @@
+.e5/
+.env*
+.next/
+.hallmark/
+*.tsbuildinfo
+*.xlsx
+*.csv
+certificates/
+node_modules/
