@@ -6,7 +6,8 @@ const email = z.string().trim().email().max(254).toLowerCase();
 const studentCode = z.string().trim().min(2).max(40).toUpperCase();
 const birthday = z.string().date().refine(s => s >= "1900-01-01" && new Date(s + "T00:00:00+07:00") < new Date());
 const studentDetails = {
-  studentCode, className:z.string().trim().min(1).max(80), birthday,
+  // Lớp hành chính để trống được: sinh viên mới nằm ở mục Chưa vào lớp cho tới khi được xếp.
+  studentCode, className:z.string().trim().max(80).default(""), birthday,
   faculty:z.string().trim().max(120), phone:z.string().trim().regex(/^(?:[+]?[0-9 ]{8,16})?$/),
 };
 const name = z.string().trim().min(2).max(120);
@@ -30,6 +31,9 @@ export const schoolAction = z.discriminatedUnion("action", [
   z.object({action:z.literal("staff"),profileId:id,name,phone:z.string().max(20),faculty:z.string().max(120)}),
   z.object({action:z.literal("archive"),profileId:id,state:z.enum(["yes","no"])}),
   z.object({action:z.literal("deleteAccount"),profileId:id}),
+  // Lớp hành chính chỉ là tên ghi trong hồ sơ: chuyển một người, hoặc đổi tên cả lớp. Để trống là đưa ra khỏi lớp.
+  z.object({action:z.literal("homeClass"),profileId:id,className:z.string().trim().max(80)}),
+  z.object({action:z.literal("renameHomeClass"),from:z.string().trim().min(1).max(80),to:z.string().trim().max(80)}),
   z.object({action:z.literal("assignLecturer"),courseId:id,lecturerId:id}),
   z.object({action:z.literal("assign"),courseId:id,email,code:name,capacity:z.coerce.number().int().min(1).max(1000),semester:name.optional(),subjectId:id.optional(),roomId:z.union([id,z.literal("")]).optional()}),
   // Giảng viên sửa lớp mình dạy: không đổi được người phụ trách.

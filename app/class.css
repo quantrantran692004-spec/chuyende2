@@ -128,9 +128,8 @@ select.mark:hover { border-color:var(--blue); }
 .class-summary tbody th { min-width:12rem; }
 
 /* Thêm sinh viên: ba nút chọn cách thêm, bấm nút nào mở khung nút đó. */
-.add-choices { display:flex; flex-wrap:wrap; gap:8px; }
-.add-choices button[aria-pressed=true] { background:var(--blue); border-color:var(--blue); color:var(--surface); }
-.add-panel { max-width:46rem; margin-top:14px; padding-top:14px; border-top:1px solid var(--rule); }
+.add-choices { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:12px; }
+.add-choices button[aria-pressed=true] { background:var(--pale); border-color:var(--blue); box-shadow:inset 0 0 0 1px var(--blue); font-weight:700; }
 
 /* Khung mã QR đầu trang lớp: nền trắng, mã nằm trên ô xanh nhạt bên trái, thao tác bên phải. */
 .qr-stage { display:flex; margin-bottom:20px; overflow:hidden; }
@@ -177,7 +176,7 @@ select.mark:hover { border-color:var(--blue); }
 .approve-table .shots { width:1%; }
 .approve-table .why { min-width:12rem; font-size:.8125rem; }
 .approve-table input[type=checkbox] { width:18px; height:18px; }
-.sheet.approve-table tbody tr.picked > * { background:var(--pale); }
+.sheet tbody tr.picked > * { background:var(--pale); }
 .approve-result { margin-bottom:12px; font-size:.875rem; }
 .approve-result [role=status] { color:var(--success); font-weight:600; }
 .approve-result [role=alert] { color:var(--danger); }

@@ -1,10 +1,9 @@
-import {ImportList} from "@/components/common/ImportList";
-import {Card,PageTitle} from "@/components/common/PageParts";
-import {requireUserForPage} from "@/lib/auth/current-user";
-export default async function Page({searchParams}:{searchParams:Promise<{loai?:string}>}){
- const user=await requireUserForPage(["admin"]);
- const {loai}=await searchParams;
- return <><PageTitle title="Nhập danh sách từ Excel"/>
- <div className="grid gap-6 lg:grid-cols-3 items-start"><Card className="lg:col-span-2" title="Tải mẫu, điền, rồi chọn tệp"><ImportList key={loai} owner={user.id} initial={loai}/></Card>
- <Card title="Thứ tự khi bắt đầu học kỳ"><ol className="list-decimal pl-4 space-y-4 text-sm"><li>Tạo tài khoản giảng viên. Cột mật khẩu để trống được, xuất file tài khoản sau lúc nào cũng được.</li><li>Tạo lớp bằng email giảng viên phụ trách.</li><li>Tạo tài khoản sinh viên mới.</li><li>Xếp sinh viên vào lớp bằng mã ĐTC và email. Mỗi lần xếp lớp dùng một dòng.</li></ol></Card></div></>
+import { redirect } from "next/navigation";
+
+const PAGES: Record<string, string> = { newStudent: "/quan-tri/sinh-vien/them-nhieu", lecturer: "/quan-tri/giang-vien/them-nhieu", batchClass: "/quan-tri/lop/them-nhieu", roster: "/quan-tri/xep-lop?cach=excel" };
+
+/** Địa chỉ cũ: mỗi loại danh sách nay có trang riêng. */
+export default async function OldImport({ searchParams }: { searchParams: Promise<{ loai?: string }> }) {
+  const { loai = "" } = await searchParams;
+  redirect(PAGES[loai] ?? PAGES.newStudent);
 }

@@ -6,7 +6,7 @@ import { temporaryPassword } from "@/lib/common/password";
 export function TemporaryPasswordField({ label = "Mật khẩu tạm", optional }: { label?: string; optional?: boolean }) {
   const [visible, setVisible] = useState(false);
   const [value, setValue] = useState("");
-  return <div className="col-span-full">
+  return <div className="col-span-full pw-field">
     <label className="label">{label}
       <span className="flex flex-wrap gap-2 items-center">
         <input className="input flex-1 basis-48" name="temporaryPassword" type={visible ? "text" : "password"} value={value}

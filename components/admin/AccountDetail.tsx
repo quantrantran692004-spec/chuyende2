@@ -45,7 +45,7 @@ export async function AccountDetail({ role, id }: { role: "student" | "lecturer"
           <label>Họ tên<input className="input" name="name" defaultValue={person.full_name} required /></label>
           <label>Mã ĐTC<input className="input" name="studentCode" defaultValue={person.student_code ?? ""} required /></label>
           <label>Ngày sinh<input className="input" type="date" name="birthday" defaultValue={person.date_of_birth || ""} required /></label>
-          <label>Lớp hành chính<input className="input" name="className" defaultValue={person.class_name || ""} required /></label>
+          <label>Lớp hành chính<input className="input" name="className" defaultValue={person.class_name || ""} maxLength={80} /></label>
           <label>Khoa<input className="input" name="faculty" defaultValue={person.faculty || ""} /></label>
           <label>Điện thoại<input className="input" name="phone" type="tel" defaultValue={person.phone || ""} /></label>
         </SchoolForm> : <SchoolForm action="staff" label="Lưu hồ sơ">

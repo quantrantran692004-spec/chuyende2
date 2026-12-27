@@ -1,11 +1,13 @@
 /** Việc đang chờ quản trị xử lý, gom theo loại việc; mỗi dòng dẫn thẳng tới chỗ xử lý. */
 import Link from "next/link";
+import { PickLecturer } from "@/components/admin/Assign";
 import { Card, EmptyMessage } from "@/components/common/PageParts";
+import { fetchAll } from "@/lib/common/fetch-all";
 import { waitingByClass } from "@/lib/common/roll-pending";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin-client";
 import { createServerSupabaseClient } from "@/lib/supabase/server-client";
 
-type Todo = { key: string; code: string; name: string; detail: string; href: string };
+type Todo = { key: string; code: string; name: string; detail: string; href: string; /** Có thì chọn giảng viên ngay tại dòng. */ assign?: true };
 type Group = { title: string; action: string; rows: Todo[]; all?: string };
 
 const SHOWN = 3;
@@ -35,16 +37,20 @@ export async function TodoList() {
       const found = active.find(c => c.id === courseId);
       return found ? [{ ...course(found, "duyet"), detail: `${count} lượt trong ${sessions} buổi` }] : [];
     }) },
-    { title: "Sinh viên xin vào lớp", action: "Xem yêu cầu", rows: [...waiting].map(([id, { count, course }]) => ({
+    { title: "Sinh viên xin vào lớp", action: "Xem yêu cầu", all: "/quan-tri/sinh-vien/yeu-cau", rows: [...waiting].map(([id, { count, course }]) => ({
       key: id, code: course.code, name: course.subjects?.name ?? "", detail: `${count} sinh viên`, href: `/giang-vien/lop/${id}/yeu-cau` })) },
-    { title: "Lớp chưa có giảng viên", action: "Phân công", all: "/giang-vien/lop?archive=unassigned", rows: active.filter(c => !c.lecturer_id).map(c => course(c, "thiet-lap")) },
+    { title: "Lớp chưa có giảng viên", action: "Phân công", all: "/giang-vien/lop?archive=unassigned", rows: active.filter(c => !c.lecturer_id).map(c => ({ ...course(c, "thiet-lap"), assign: true as const })) },
     { title: "Lớp chưa có sinh viên", action: "Thêm sinh viên", rows: active.filter(c => c.lecturer_id && !c.enrollments[0]?.count).map(c => course(c, "them-sinh-vien")) },
   ].filter(group => group.rows.length);
+  // Chỉ tải danh sách giảng viên khi thật sự có lớp cần giao.
+  const teachers = active.some(c => !c.lecturer_id) ? (await fetchAll<any>((from, to) => db.from("profiles").select("id,full_name,email").eq("role", "lecturer").eq("archived", false)
+    .order("full_name").order("id").range(from, to))).map(t => ({ value: t.id, label: t.full_name, note: t.email ?? "" })) : [];
   const total = groups.reduce((sum, group) => sum + group.rows.length, 0);
 
   const row = (todo: Todo, action: string) => <tr key={todo.key}>
     <td className="font-semibold">{todo.code}</td><td>{todo.name}</td><td className="whitespace-nowrap">{todo.detail}</td>
-    <td className="text-right"><Link className="btn-outline" href={todo.href} prefetch={false} aria-label={`${action}: ${todo.code} ${todo.name}`}>{action}</Link></td>
+    <td className="text-right">{todo.assign ? <PickLecturer courseId={todo.key} code={todo.code} lecturerId={null} lecturer={null} teachers={teachers} />
+      : <Link className="btn-outline" href={todo.href} prefetch={false} aria-label={`${action}: ${todo.code} ${todo.name}`}>{action}</Link>}</td>
   </tr>;
 
   return <Card main className="mb-5" title={total ? `Việc cần xử lý (${total})` : "Việc cần xử lý"}>

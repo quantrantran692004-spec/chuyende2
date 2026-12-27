@@ -462,9 +462,9 @@ a.pager-step:hover { background:var(--pale); }
 .pager-step.off { color:var(--muted); opacity:.5; }
 .pager-group b { padding:0 8px; }
 .bulk-bar { display:flex; flex-wrap:wrap; align-items:center; gap:10px; margin-bottom:12px; padding:10px 12px; border-radius:8px; background:var(--pale); font-size:.875rem; }
-.search-select { display:grid; gap:6px; margin-top:8px; }
-.search-select .input { margin-top:0 !important; }
-.search-select select[size] { height:auto; padding:4px; }
+.search-select { position:relative; margin-top:8px; }
+.search-select .pick { width:100%; min-height:38px; font-size:.9rem; font-weight:400; }
+.filter-bar .search-select { margin-top:0; }
 .handover { grid-column:1/-1; display:grid; gap:8px; padding:12px; border:1px solid var(--control); border-radius:8px; background:var(--pale); font-size:.875rem; }
 .handover code { overflow-wrap:anywhere; font-size:.9375rem; }
 .table-compact td .text-link { white-space:nowrap; }
@@ -473,32 +473,44 @@ a.pager-step:hover { background:var(--pale); }
 .open-row { cursor:pointer; }
 .open-row:hover td { background:var(--action-soft); }
 .row-actions { display:flex; align-items:center; justify-content:flex-end; gap:14px; white-space:nowrap; }
-.row-action { margin-left:6px; color:var(--blue); font-weight:600; white-space:nowrap; }
-.row-action:hover { text-decoration:underline; }
-.row-form td { background:var(--action-soft); padding-block:14px; }
-.row-form .school-form { max-width:36rem; }
 .table tbody .group-row th { position:static; background:#d5e6f3; color:var(--navy); font-size:.875rem; font-weight:700; text-align:left; }
 .table .group-row .text-link { margin-left:14px; font-size:.8125rem; }
 
-/* Sinh viên xếp theo lớp hành chính */
-.by-class { display:grid; grid-template-columns:200px minmax(0,1fr); align-items:start; gap:16px; }
-.class-picker { position:sticky; top:16px; padding:14px 8px 8px; }
-.class-picker h2 { padding:0 8px 8px; font-size:.9375rem; font-weight:700; color:var(--ink); }
-.class-picker > select { display:none; }
-.class-list { max-height:calc(100vh - 120px); overflow-y:auto; }
-.class-list .input { margin:0 0 8px; min-height:38px; }
-.class-list a { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:8px; border-radius:4px; font-size:.875rem; color:var(--ink); }
-.class-list a span { min-width:0; overflow-wrap:anywhere; }
-.class-list a small { color:var(--muted); }
-.class-list a:hover { background:var(--action-soft); }
-.class-list a[aria-current] { background:var(--pale); font-weight:700; color:var(--deep); }
-@media (max-width:60rem) {
-  .by-class { grid-template-columns:minmax(0,1fr); }
-  .class-picker { position:static; padding:12px 16px; }
-  .class-picker h2 { padding-inline:0; }
-  .class-picker > select { display:block; }
-  .class-list { display:none; }
-}
+.row-form td { background:var(--action-soft); padding-block:14px; }
+.row-form .school-form { max-width:36rem; }
+/* Biểu mẫu phủ kín khung, ba cột. */
+.form-wide .school-form { grid-template-columns:repeat(3,minmax(0,1fr)); }
+.form-wide .school-form > .pw-field { grid-column:span 2; }
+.form-wide details .school-form > .pw-field { grid-column:1/-1; }
+.form-wide details .school-form { grid-template-columns:minmax(0,1fr); }
+@media (max-width:60rem) { .form-wide .school-form { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media (max-width:36rem) { .form-wide .school-form { grid-template-columns:minmax(0,1fr); } .form-wide .school-form > .pw-field { grid-column:1/-1; } }
+.field { display:block; min-width:0; color:var(--ink); font-size:.875rem; font-weight:500; }
+.sheet th:first-child:has(> input[type=checkbox]) { width:48px; }
+/* Ô trỏ xuống có ô tìm, dùng để chọn ngay trong bảng. */
+.pick { display:inline-flex; align-items:center; justify-content:space-between; gap:8px; min-height:34px; max-width:100%; padding:4px 10px; border:1px solid var(--control); border-radius:4px; background:var(--surface); color:var(--ink); font-size:.84rem; font-weight:500; text-align:left; cursor:pointer; }
+.pick:hover, .pick[aria-expanded=true] { border-color:var(--blue); background:var(--pale); }
+.pick svg { flex-shrink:0; color:var(--blue); }
+.pick-warn { border-color:#d9b46f; background:#fdf7ea; color:#7a4300; }
+:is(.table,.sheet) td[data-label="Giảng viên"] .pick { width:100%; min-width:11rem; }
+.pick-wide { width:100%; max-width:36rem; min-height:42px; font-size:.9rem; }
+.pick-list { position:absolute; inset:auto; margin:0; max-width:min(26rem, calc(100vw - 16px)); padding:8px; border:1px solid var(--control); border-top:3px solid var(--blue); border-radius:4px; background:var(--surface); color:var(--ink); }
+.pick-list ul { max-height:16rem; margin-top:4px; overflow-y:auto; }
+.pick-list li + li { border-top:1px solid var(--rule); }
+.pick-list li button { display:block; width:100%; padding:8px 10px; font-size:.875rem; font-weight:500; text-align:left; cursor:pointer; }
+.pick-list li button:hover, .pick-list li button:focus-visible { background:var(--pale); }
+.pick-list li button[aria-current] { background:var(--pale); font-weight:700; }
+.pick-list small { display:block; color:var(--muted); font-size:.78rem; font-weight:400; }
+.pick-none { padding:10px; color:var(--muted); font-size:.84rem; }
+.pick-error { display:block; max-width:18rem; margin-top:4px; color:var(--danger); white-space:normal; }
+.cell-flow { display:flex; flex-wrap:wrap; align-items:center; gap:6px; }
+/* Các bước thêm từ Excel. */
+.step-body { display:flex; flex-wrap:wrap; align-items:center; gap:10px 14px; margin:10px 0 18px 36px; font-size:.875rem; }
+.step-body label.btn-primary, .step-body label.btn-outline { position:relative; cursor:pointer; }
+.step-body label:has(input:focus-visible) { outline:3px solid var(--blue); outline-offset:2px; }
+.import-done { font-size:1rem; font-weight:700; color:var(--success); }
+.import-errors { margin-top:10px; padding-left:20px; list-style:disc; color:var(--danger); font-size:.875rem; }
+@media (max-width:48rem) { .step-body { margin-left:0; } }
 
 /* Việc cần xử lý: mỗi loại việc một nhóm có tiêu đề riêng */
 .todo-group + .todo-group { margin-top:22px; }

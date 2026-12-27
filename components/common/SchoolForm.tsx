@@ -43,7 +43,7 @@ export function SchoolForm({ action, label, children, compact, secondary, danger
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...data, action }),
       });
       const { message, courseId } = await response.json();
-      setFeedback({ ok: response.ok, message: response.ok && later ? "Đã tạo. Khi cần gửi, bấm Xuất file kèm mật khẩu ở trang danh sách." : message });
+      setFeedback({ ok: response.ok, message: response.ok && later ? "Đã tạo. Mật khẩu lấy sau bằng nút Xuất file kèm mật khẩu ở trang danh sách." : message });
       if (response.ok) {
         if (data.temporaryPassword && !later) setHandover({ email: String(data.email || data.handoverEmail || ""), password: String(data.temporaryPassword) });
         if(action==="deleteAccount"){router.push(pathname.slice(0,pathname.lastIndexOf("/")));router.refresh();return;}
@@ -78,22 +78,19 @@ export function SchoolForm({ action, label, children, compact, secondary, danger
   </form>;
 }
 
-export function AccountFields({ student, existing, later }: { student?: boolean; existing?: boolean; later?: boolean }) {
+/** `classes`: các lớp hành chính đang có, gõ là gợi ý. `later`: được để trống mật khẩu, lấy sau bằng file. */
+export function AccountFields({ student, later, classes = [], className = "" }: { student?: boolean; later?: boolean; classes?: string[]; className?: string }) {
   return <>
     {student && <label>Mã ĐTC<input placeholder="DTC…" className="input" name="studentCode" minLength={2} maxLength={40} required /></label>}
-    {!existing && <label>Họ và tên<input className="input" name="name" minLength={2} maxLength={120} required /></label>}
-    {student && !existing && <>
+    <label>Họ và tên<input className="input" name="name" minLength={2} maxLength={120} required /></label>
+    {student && <>
       <label>Ngày sinh<input className="input" type="date" name="birthday" required /></label>
-      <label>Lớp hành chính<input className="input" name="className" maxLength={80} required /></label>
+      <label>Lớp hành chính<input className="input" name="className" maxLength={80} list="lop-hanh-chinh" defaultValue={className} placeholder="Chưa có thì để trống" autoComplete="off" /></label>
+      <datalist id="lop-hanh-chinh">{classes.map(name => <option key={name} value={name} />)}</datalist>
       <label>Khoa<input className="input" name="faculty" maxLength={120} /></label>
       <label>Điện thoại<input className="input" name="phone" type="tel" /></label>
     </>}
     <label>Email đăng nhập<input className="input" type="email" name="email" autoComplete="off" required /></label>
-    {!existing && <>
-      <TemporaryPasswordField optional={later} />
-      <p className="col-span-full text-sm text-slate-600">Dùng email người nhận truy cập được. {later
-        ? "Để trống mật khẩu rồi xuất file lúc nào cần cũng được."
-        : "Đặt mật khẩu riêng từ 10 ký tự và bàn giao trực tiếp."} Người nhận phải đổi mật khẩu khi đăng nhập lần đầu.</p>
-    </>}
+    <TemporaryPasswordField optional={later} />
   </>;
 }

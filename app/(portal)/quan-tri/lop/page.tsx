@@ -1,8 +1,7 @@
 /**
  * Trang: /quan-tri/lop — tạo lớp học phần trong một luồng:
- * thiếu học phần, giảng viên hay phòng thì thêm ngay bên cạnh, tạo xong chuyển sang thêm sinh viên.
+ * thiếu học phần, giảng viên hay phòng thì thêm ngay bên dưới, tạo xong chuyển sang thêm sinh viên.
  */
-import Link from "next/link";
 import { RoomForm } from "../phong/RoomForm";
 import { Disclosure } from "@/components/common/Disclosure";
 import { Card, PageTitle } from "@/components/common/PageParts";
@@ -26,26 +25,25 @@ export default async function NewCourse() {
   if (rooms.error) throw new Error("Không tải được dữ liệu lớp");
   const missing = [!subjects.length && "học phần", !teachers.length && "giảng viên", !rooms.data.length && "phòng học"].filter(Boolean);
   return <>
-    <PageTitle title="Tạo lớp học phần" note="Tạo xong sẽ chuyển thẳng sang bước thêm sinh viên."
-      actions={<Link href="/quan-tri/nhap?loai=batchClass" className="btn-outline">Tạo nhiều lớp từ Excel</Link>} />
-    <div className="grid items-start gap-5 lg:grid-cols-5">
-      <Card title="Thông tin lớp" className="lg:col-span-3">
+    <PageTitle title="Tạo lớp học phần" />
+    <div className="grid gap-5">
+      <Card className="form-wide">
         {missing.length ? <p className="text-sm">Chưa có {missing.join(", ")}. Thêm ở khung <strong>Chưa có trong danh sách?</strong>, biểu mẫu sẽ hiện ra ngay tại đây.</p>
         : <SchoolForm action="course" label="Tạo lớp rồi thêm sinh viên">
           <p className="form-step"><span className="step-number">1</span>Dạy học phần nào</p>
-          <div className="col-span-full">Học phần<SearchSelect name="subjectId" label="Học phần" required placeholder="Gõ tên hoặc mã học phần" emptyLabel="Chọn học phần"
+          <div className="field">Học phần<SearchSelect name="subjectId" label="Học phần" required placeholder="Gõ tên hoặc mã học phần" emptyLabel="Chọn học phần"
             options={subjects.map(s => ({ value: s.id, label: s.name + (s.code.startsWith("QR-") ? "" : " · " + s.code) }))} /></div>
           <label>Mã lớp học phần<input name="code" required className="input" minLength={2} placeholder="VD: KTPM-K21-01" /></label>
           <SemesterField terms={terms.map(([term]) => term)} />
           <p className="form-step"><span className="step-number">2</span>Ai dạy, học ở đâu</p>
-          <div className="col-span-full">Giảng viên<SearchSelect name="lecturerId" label="Giảng viên" required placeholder="Gõ tên hoặc email giảng viên" emptyLabel="Chọn giảng viên phụ trách"
+          <div className="field">Giảng viên<SearchSelect name="lecturerId" label="Giảng viên" required placeholder="Gõ tên hoặc email giảng viên" emptyLabel="Chọn giảng viên phụ trách"
             options={teachers.map(t => ({ value: t.id, label: `${t.full_name} (${t.email})` }))} /></div>
           <label>Phòng mặc định<select name="roomId" className="input">{rooms.data.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}</select></label>
           <label>Sĩ số tối đa<input name="capacity" defaultValue={60} type="number" min={1} max={1000} className="input" required /></label>
         </SchoolForm>}
       </Card>
-      <Card title="Chưa có trong danh sách?" className="lg:col-span-2">
-        <div className="space-y-3">
+      <Card title="Chưa có trong danh sách?" className="form-wide">
+        <div className="grid items-start gap-3 lg:grid-cols-3">
           <Disclosure start={!subjects.length} summary="+ Học phần mới">
             <div className="mt-3"><SchoolForm action="subject" label="Thêm học phần">
               <label>Mã học phần<input name="code" required minLength={2} className="input" /></label>
@@ -57,7 +55,6 @@ export default async function NewCourse() {
           <Disclosure start={!rooms.data.length} summary="+ Phòng học mới">
             <div className="mt-3"><RoomForm /></div></Disclosure>
         </div>
-        <p className="mt-4 text-sm text-slate-600">Thêm xong, mục mới xuất hiện trong danh sách chọn bên cạnh.</p>
       </Card>
     </div>
   </>;

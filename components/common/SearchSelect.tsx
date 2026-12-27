@@ -1,27 +1,19 @@
 "use client";
-/** Ô chọn có ô gõ để lọc, dùng khi danh sách dài (hàng nghìn giảng viên, lớp). Gõ không dấu cũng ra. */
+/** Ô chọn trong biểu mẫu khi danh sách dài (hàng nghìn giảng viên, lớp): một ô duy nhất, bấm mở ra có chỗ tìm. */
 import { useState } from "react";
-import { plain } from "@/lib/common/list-search";
+import { PickOne, type Choice } from "@/components/common/PickOne";
 
-export type Option = { value: string; label: string };
+export type Option = Choice;
 
 export function SearchSelect({ name, options, defaultValue = "", placeholder, emptyLabel, required, label }: {
   name: string; options: Option[]; defaultValue?: string; placeholder: string; emptyLabel: string; required?: boolean; label: string;
 }) {
-  const [term, setTerm] = useState("");
   const [value, setValue] = useState(defaultValue);
-  const words = plain(term).split(/\s+/).filter(Boolean);
-  const matches = words.length ? options.filter(o => words.every(word => plain(o.label).includes(word))) : options;
   const chosen = options.find(o => o.value === value);
-  const shown = chosen && !matches.slice(0, 200).includes(chosen) ? [chosen, ...matches.slice(0, 200)] : matches.slice(0, 200);
   return <div className="search-select">
-    {options.length > 8 && <input type="search" className="input" value={term} onChange={e => setTerm(e.target.value)} placeholder={placeholder}
-      aria-label={placeholder} onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); if (matches[0]) { setValue(matches[0].value); setTerm(""); } } }} />}
-    <select name={name} className="input" aria-label={label} required={required} value={value} size={words.length ? 6 : undefined}
-      onChange={e => { setValue(e.target.value); setTerm(""); }}>
-      <option value="">{emptyLabel}</option>
-      {shown.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
-    </select>
-    {words.length > 0 && <small className="text-slate-600">{matches.length ? `${matches.length} kết quả, bấm để chọn` : "Không có ai khớp"}{matches.length > 200 && " · gõ thêm để thu hẹp"}</small>}
+    {/* Ô ẩn giữ giá trị gửi đi và để trình duyệt nhắc khi chưa chọn. */}
+    <input className="sr-only" tabIndex={-1} aria-hidden="true" name={name} required={required} value={chosen ? value : ""} onChange={() => {}} />
+    <PickOne text={chosen?.label ?? emptyLabel} label={`${label}: ${chosen?.label ?? "chưa chọn"}`} value={value} search={placeholder}
+      options={required ? options : [{ value: "", label: emptyLabel }, ...options]} onPick={choice => setValue(choice.value)} />
   </div>;
 }

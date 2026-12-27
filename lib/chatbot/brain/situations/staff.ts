@@ -1,7 +1,7 @@
 /** Tình huống của giảng viên và quản trị. */
 import { A, L, LA, type Situation, to } from "@/lib/chatbot/brain/situations/type";
 
-const LIST = to("Danh sách lớp", "/giang-vien/lop"), REVIEW = to("Duyệt điểm danh", "/giang-vien/duyet"), LOG = to("Nhật ký quét mã", "/quan-tri/nhat-ky"), WORK = to("Thao tác của giảng viên", "/quan-tri/nhat-ky?tab=giang-vien"), IMPORT = to("Nhập Excel", "/quan-tri/nhap");
+const LIST = to("Danh sách lớp", "/giang-vien/lop"), REVIEW = to("Duyệt điểm danh", "/giang-vien/duyet"), LOG = to("Nhật ký quét mã", "/quan-tri/nhat-ky"), WORK = to("Thao tác của giảng viên", "/quan-tri/nhat-ky?tab=giang-vien"), IMPORT = to("Thêm nhiều sinh viên", "/quan-tri/sinh-vien/them-nhieu");
 
 export const staff: Situation[] = [
   /* ---------- Vì sao, sự cố lúc điểm danh ---------- */

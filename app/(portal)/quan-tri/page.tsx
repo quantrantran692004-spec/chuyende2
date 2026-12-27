@@ -3,7 +3,6 @@
  * Trang: /quan-tri
  * Mục đích: tổng quan cho quản trị: con số chính và những việc đang chờ xử lý.
  */
-import Link from "next/link";
 import { Suspense } from "react";
 import { AbsenceWatch } from "@/components/admin/AbsenceWatch";
 import { DeviceRequests } from "@/components/admin/DeviceRequests";
@@ -35,16 +34,14 @@ export default async function AdminOverviewPage() {
 
   return (
     <>
-      <PageTitle title="Tổng quan" actions={
-        <Link className="btn-primary" href="/quan-tri/lop">+ Tạo lớp học phần</Link>
-      } />
+      <PageTitle title="Tổng quan" />
       <StatTiles items={[
         { label: "Sinh viên", value: number(studentCount.count), note: "Xem danh sách", href: "/quan-tri/sinh-vien", icon: "/quan-tri/sinh-vien" },
         { label: "Giảng viên", value: number(lecturerCount.count), note: "Xem danh sách", href: "/quan-tri/giang-vien", icon: "/quan-tri/giang-vien" },
         { label: "Lớp học phần", value: number(courseCount.count), note: "Xem danh sách", href: "/giang-vien/lop", icon: "/giang-vien/lop" },
         { label: "Buổi đang điểm danh", value: number(openSessionCount.count), note: openSessionCount.count ? "Xem lớp đang mở" : "Chưa có buổi nào mở", href: "/giang-vien/lop?archive=live", icon: "/diem-danh" },
       ]} />
-      {!courseCount.count && <p className="mb-5 text-sm">Bắt đầu học kỳ: bấm <strong>Tạo lớp học phần</strong> (thêm được giảng viên và học phần ngay trên đó), rồi thêm sinh viên vào lớp bằng Excel.</p>}
+      {!courseCount.count && <p className="mb-5 text-sm">Bắt đầu học kỳ: thêm giảng viên, thêm sinh viên, rồi vào <strong>Lớp học phần</strong> chọn <strong>Tạo lớp</strong>.</p>}
       <DeviceRequests />
       <TodoList />
       <Suspense fallback={<p className="text-sm">Đang tính chuyên cần…</p>}><AbsenceWatch /></Suspense>

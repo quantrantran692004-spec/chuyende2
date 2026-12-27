@@ -3,7 +3,7 @@ import { classPages } from "@/lib/common/class-menu";
 
 export type CourseContext = {id:string; code:string};
 export type Entry = [label:string, href:string];
-const allClasses:Entry = ["Lớp học phần","/giang-vien/lop"];
+const allClasses:Entry = ["Danh sách lớp","/giang-vien/lop"];
 const myClasses:Entry = ["Lớp của tôi","/lop"];
 /** Quản trị xếp lịch trong từng lớp; trang lịch chung chỉ để tra phòng và giảng viên. */
 const ROOM_TIMES="Lịch theo phòng, giảng viên";
@@ -14,14 +14,14 @@ export const menus:Record<UserRole,MenuItem[]>={
   admin:[
     {label:"Tổng quan",href:"/quan-tri"},
     {label:"Sinh viên",href:"/quan-tri/sinh-vien",items:[
-      ["Danh sách sinh viên","/quan-tri/sinh-vien"],["Thêm sinh viên","/quan-tri/sinh-vien?them=1"],
-      ["Nhập sinh viên từ Excel","/quan-tri/nhap?loai=newStudent"],["Sinh viên vắng nhiều","/quan-tri/chuyen-can"]]},
+      ["Sinh viên theo lớp","/quan-tri/sinh-vien"],["Thêm sinh viên","/quan-tri/sinh-vien/them"],["Thêm nhiều sinh viên","/quan-tri/sinh-vien/them-nhieu"],
+      ["Sinh viên chưa vào lớp","/quan-tri/sinh-vien/chua-vao-lop"],["Xin vào lớp, xin đổi máy","/quan-tri/sinh-vien/yeu-cau"],["Sinh viên vắng nhiều","/quan-tri/chuyen-can"]]},
     {label:"Giảng viên",href:"/quan-tri/giang-vien",items:[
-      ["Danh sách giảng viên","/quan-tri/giang-vien"],["Thêm giảng viên","/quan-tri/giang-vien?them=1"],
-      ["Nhập giảng viên từ Excel","/quan-tri/nhap?loai=lecturer"]]},
+      ["Danh sách giảng viên","/quan-tri/giang-vien"],["Thêm giảng viên","/quan-tri/giang-vien/them"],
+      ["Thêm nhiều giảng viên","/quan-tri/giang-vien/them-nhieu"]]},
     {label:"Lớp học phần",href:"/giang-vien/lop",items:[
-      ["Danh sách lớp","/giang-vien/lop"],["Tạo lớp","/quan-tri/lop"],["Duyệt điểm danh","/giang-vien/duyet"],["Nhập lớp từ Excel","/quan-tri/nhap?loai=batchClass"],
-      ["Xếp sinh viên vào lớp từ Excel","/quan-tri/nhap?loai=roster"],["Lớp chưa có giảng viên","/giang-vien/lop?archive=unassigned"],
+      ["Danh sách lớp","/giang-vien/lop"],["Tạo lớp","/quan-tri/lop"],["Tạo nhiều lớp","/quan-tri/lop/them-nhieu"],
+      ["Xếp sinh viên vào lớp","/quan-tri/xep-lop"],["Duyệt điểm danh","/giang-vien/duyet"],["Lớp chưa có giảng viên","/giang-vien/lop?archive=unassigned"],
       ["Lớp đã lưu trữ","/giang-vien/lop?archive=1"],[ROOM_TIMES,"/thoi-khoa-bieu"],["Lịch thi","/ca-nhan/lich-thi"]]},
     {label:"Danh mục",href:"/quan-tri/danh-muc",items:[
       ["Học phần","/quan-tri/danh-muc"],["Phòng học","/quan-tri/danh-muc?tab=phong"],["Học kỳ","/quan-tri/danh-muc?tab=hoc-ky"]]},
@@ -48,9 +48,12 @@ export const menus:Record<UserRole,MenuItem[]>={
 
 const labels:Record<string,string>={
   "/trang-chu":"Hôm nay", "/quan-tri":"Tổng quan", "/quan-tri/lop":"Tạo lớp học phần",
-  "/quan-tri/sinh-vien":"Sinh viên", "/quan-tri/giang-vien":"Giảng viên",
+  "/quan-tri/lop/them-nhieu":"Tạo nhiều lớp học phần", "/quan-tri/xep-lop":"Xếp sinh viên vào lớp",
+  "/quan-tri/sinh-vien":"Sinh viên theo lớp", "/quan-tri/sinh-vien/them":"Thêm sinh viên", "/quan-tri/sinh-vien/them-nhieu":"Thêm nhiều sinh viên",
+  "/quan-tri/sinh-vien/chua-vao-lop":"Sinh viên chưa vào lớp", "/quan-tri/sinh-vien/yeu-cau":"Xin vào lớp, xin đổi máy",
+  "/quan-tri/giang-vien":"Danh sách giảng viên", "/quan-tri/giang-vien/them":"Thêm giảng viên", "/quan-tri/giang-vien/them-nhieu":"Thêm nhiều giảng viên",
   "/quan-tri/danh-muc":"Danh mục", "/quan-tri/he-thong":"Hệ thống",
-  "/quan-tri/ai":"Cấu hình AI", "/quan-tri/nhat-ky":"Nhật ký quét mã", "/quan-tri/du-lieu-mau":"Dữ liệu mẫu", "/quan-tri/nhap":"Nhập Excel",
+  "/quan-tri/ai":"Cấu hình AI", "/quan-tri/nhat-ky":"Nhật ký quét mã", "/quan-tri/du-lieu-mau":"Dữ liệu mẫu",
   "/quan-tri/thong-bao":"Thông báo toàn trường", "/quan-tri/chuyen-can":"Sinh viên vắng nhiều", "/ca-nhan/ho-so":"Hồ sơ cá nhân", "/thong-bao":"Thông báo",
   "/ca-nhan/ket-qua":"Bảng điểm", "/ca-nhan/lich-thi":"Lịch thi", "/ca-nhan/thiet-bi":"Thiết bị điểm danh",
   "/thoi-khoa-bieu":"Lịch học", "/doi-mat-khau":"Đổi mật khẩu", "/lop":"Lớp của tôi",
@@ -77,7 +80,7 @@ export function pageLabel(path:string) {
 
 /** Trang không nằm trên menu thì sáng mục chứa nó. */
 const sections:Record<UserRole,[prefix:string,section:string][]>={
-  admin:[["/giang-vien/","/giang-vien/lop"],["/bai-tap","/giang-vien/lop"],["/quan-tri/nhap","/quan-tri"]],
+  admin:[["/giang-vien/","/giang-vien/lop"],["/bai-tap","/giang-vien/lop"],["/quan-tri/lop","/giang-vien/lop"],["/quan-tri/xep-lop","/giang-vien/lop"]],
   lecturer:[["/giang-vien/","/giang-vien/lop"],["/bai-tap","/giang-vien/lop"]],
   student:[["/bai-tap","/lop"],["/diem-danh","/diem-danh/quet"]],
 };
@@ -112,10 +115,10 @@ export function portalHome(role:UserRole) {
 export function routeTrail(role:UserRole,path:string,course?:CourseContext):Entry[] {
   const root=portalHome(role);
   if(path===root)return [[pageLabel(path),path]];
-  const trail:Entry[]=[[role==="admin"?"Quản trị":"Trang chủ",root]];
+  const trail:Entry[]=[[pageLabel(root),root]];
   const list=role==="student"?myClasses:allClasses;
   const classPath=course ? list[1]+"/"+encodeURIComponent(course.id) : "";
-  const inClass=path.startsWith("/giang-vien/") || path==="/quan-tri/lop" || path.startsWith("/lop/")
+  const inClass=path.startsWith("/giang-vien/") || path.startsWith("/quan-tri/lop") || path==="/quan-tri/xep-lop" || path.startsWith("/lop/")
     || path.startsWith("/bai-tap/") || (path==="/bai-tap" && !!course);
   if(inClass){
     if(path!==list[1])trail.push(list);
@@ -139,7 +142,7 @@ export type Visit={path:string;href:string};
 export function visit(path:string,query:string):Visit {
   const filters=new URLSearchParams();
   const params=new URLSearchParams(query);
-  for(const key of ["q","p","page","archive","by","course","semester","tab","lop","khoa","state","sort","dir","size","lecturer","room","result","loai","them","tuan"]){
+  for(const key of ["q","p","page","archive","by","course","semester","tab","lop","khoa","state","sort","dir","size","lecturer","room","result","loai","xem","vao","cach","tuan"]){
     const value=params.get(key);
     if(value) filters.set(key,value);
   }

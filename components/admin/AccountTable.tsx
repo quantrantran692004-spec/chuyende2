@@ -1,11 +1,12 @@
 "use client";
-/** Bảng tài khoản: chọn nhiều người để chép email, xếp lớp, cấp mật khẩu tạm, khóa, mở khóa hoặc xóa. */
+/** Bảng tài khoản: chọn nhiều người để xếp lớp, cấp mật khẩu tạm, khóa, mở khóa hoặc xóa; giảng viên thì giao lớp ngay tại dòng. */
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { PasswordFile, type Target } from "@/components/admin/PasswordFile";
 import { Fragment, useRef, useState } from "react";
-import { CopyButton, copyText } from "@/components/common/CopyButton";
-import { SearchSelect, type Option } from "@/components/common/SearchSelect";
+import { PickCourse, type CourseChoice } from "@/components/admin/Assign";
+import { PasswordFile, type Target } from "@/components/admin/PasswordFile";
+import { CopyButton } from "@/components/common/CopyButton";
+import { PickOne, type Choice } from "@/components/common/PickOne";
 import { NO_CLASS, type AccountRole } from "@/lib/common/accounts";
 import { openRow } from "@/lib/common/open-row";
 import { queryString } from "@/lib/common/list-search";
@@ -16,9 +17,11 @@ export type Person = {
 };
 type Picked = Target;
 
-export function AccountTable({ role, people, start, total, filters, sorting, size, courses, classSizes }: {
+export function AccountTable({ role, people, start, total, filters, sorting, size, courses, homeClasses = [], into, listPath, keep, classSizes }: {
   role: AccountRole; people: Person[]; /** Số người ở các trang trước, để đánh số thứ tự. */ start: number; total: number; filters: Record<string, string>;
-  sorting: { sort?: string; dir?: string }; size: string; courses: Option[];
+  sorting: { sort?: string; dir?: string }; size: string; courses: CourseChoice[];
+  /** Các lớp hành chính đang có, để chuyển lớp. */ homeClasses?: Choice[]; /** Lớp hành chính đang cần thêm người. */ into?: string;
+  /** Trang chứa bảng và tham số phải giữ khi sắp xếp. */ listPath: string; keep: Record<string, string>;
   /** Có thì bảng chia nhóm theo lớp hành chính: tên lớp → số người. */
   classSizes?: Record<string, number>;
 }) {
@@ -54,6 +57,9 @@ export function AccountTable({ role, people, start, total, filters, sorting, siz
     finally { setBusy(false); }
   }
 
+  /** Bỏ dấu chọn của những người đã làm xong, người lỗi vẫn được chọn để thử lại. */
+  const forget = (done: Picked[]) => setPicked(previous => new Map([...previous].filter(([id]) => !done.some(p => p.id === id))));
+
   /** Gửi từng lô, gom lỗi theo từng người, trả về những người làm được. */
   async function run<T extends Picked>(list: T[], batch: number, row: (p: T) => object) {
     setBusy(true); setProblems([]); stop.current = false;
@@ -75,18 +81,19 @@ export function AccountTable({ role, people, start, total, filters, sorting, siz
     return done;
   }
 
-  async function addToClass(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const courseId = String(new FormData(event.currentTarget).get("courseId") || "");
-    const label = courses.find(c => c.value === courseId)?.label;
-    if (!courseId || !confirm(`Thêm ${chosen.length} sinh viên vào lớp ${label}?`)) return;
-    await run(chosen, 500, p => ({ action: "enroll", courseId, studentCode: p.code, email: p.email }));
+  async function addToClass({ value: courseId, label }: Choice) {
+    if (!confirm(`Thêm ${chosen.length} sinh viên vào lớp ${label}?`)) return;
+    forget(await run(chosen, 500, p => ({ action: "enroll", courseId, studentCode: p.code, email: p.email })));
+  }
+
+  async function moveHome(className: string) {
+    if (!confirm(className ? `Chuyển ${chosen.length} sinh viên vào lớp ${className}?` : `Đưa ${chosen.length} sinh viên ra khỏi lớp hành chính? Tài khoản và điểm vẫn giữ nguyên.`)) return;
+    forget(await run(chosen, 20, p => ({ action: "homeClass", profileId: p.id, className })));
   }
 
   async function archive() {
     if (!confirm(`${locked ? "Mở khóa" : "Khóa"} ${chosen.length} tài khoản?`)) return;
-    const done = await run(chosen, 20, p => ({ action: "archive", profileId: p.id, state: locked ? "no" : "yes" }));
-    setPicked(previous => new Map([...previous].filter(([id]) => !done.some(p => p.id === id))));
+    forget(await run(chosen, 20, p => ({ action: "archive", profileId: p.id, state: locked ? "no" : "yes" })));
   }
 
   async function remove(list: Picked[]) {
@@ -105,7 +112,7 @@ export function AccountTable({ role, people, start, total, filters, sorting, siz
     const active = sorting.sort === key;
     return <th aria-sort={active ? sorting.dir === "asc" ? "ascending" : "descending" : undefined}>
       <Link prefetch={false} aria-current={active ? "true" : undefined}
-        href={path + queryString({ ...filters, size, sort: key, dir: active && sorting.dir === "asc" ? "desc" : "asc" })}>
+        href={listPath + queryString({ ...keep, size, sort: key, dir: active && sorting.dir === "asc" ? "desc" : "asc" })}>
         {label}{active ? sorting.dir === "asc" ? " ▲" : " ▼" : ""}</Link>
     </th>;
   };
@@ -116,17 +123,18 @@ export function AccountTable({ role, people, start, total, filters, sorting, siz
       {chosen.length > 0 && !busy && <>
         {chosen.length < total && <button type="button" className="text-link" onClick={pickEveryone}>Chọn cả {total.toLocaleString("vi-VN")} theo bộ lọc</button>}
         <button type="button" className="text-link" onClick={() => setPicked(new Map())}>Bỏ chọn</button>
-        <button type="button" className="btn-outline" onClick={async () => setMessage(
-          await copyText(chosen.map(p => p.email).filter(Boolean).join(", ")) ? "Đã chép email, dán vào ô Bcc khi gửi thư." : "Không chép được.")}>Chép email</button>
+        {student && !locked && <>
+          {into && <button type="button" className="btn-primary" onClick={() => moveHome(into)}>Thêm vào lớp {into}</button>}
+          <PickOne text="Thêm vào lớp học phần" label="Thêm người đã chọn vào lớp học phần" options={courses} onPick={addToClass} search="Tìm mã lớp, học phần" empty="Không có lớp nào khớp." />
+          <PickOne text="Chuyển lớp hành chính" label="Chuyển người đã chọn sang lớp hành chính" options={homeClasses} onPick={choice => moveHome(choice.value)}
+            search="Tìm hoặc gõ tên lớp mới" create={name => `Tạo lớp ${name}`} />
+          {filters.lop && filters.lop !== NO_CLASS && <button type="button" className="btn-outline" onClick={() => moveHome("")}>Đưa ra khỏi lớp</button>}
+        </>}
         <button type="button" className="btn-outline" onClick={archive}>{locked ? "Mở khóa" : "Khóa tài khoản"}</button>
         <button type="button" className="btn-danger" onClick={() => remove(chosen)}>Xóa tài khoản</button>
       </>}
       {busy && <button type="button" className="btn-outline" onClick={() => stop.current = true}>Dừng sau lô này</button>}
       <span role="status" className="basis-full">{message}</span>
-      {student && !locked && chosen.length > 0 && !busy && <form onSubmit={addToClass} className="flex basis-full flex-wrap items-end gap-2">
-        <div className="min-w-0 flex-1 basis-64"><SearchSelect name="courseId" options={courses} label="Lớp học phần" placeholder="Gõ mã lớp hoặc tên học phần" emptyLabel="Chọn lớp học phần để thêm vào" required /></div>
-        <button type="submit" className="btn-primary">Thêm vào lớp</button>
-      </form>}
       {problems.length > 0 && <details className="basis-full" open={problems.length <= 20}><summary className="text-link cursor-pointer">{problems.length} người không làm được</summary>
         <pre className="max-h-48 overflow-auto whitespace-pre-wrap">{problems.join("\n")}</pre></details>}
     </div>}
@@ -147,7 +155,7 @@ export function AccountTable({ role, people, start, total, filters, sorting, siz
         <tbody>{people.map((p, i) => <Fragment key={p.id}>
           {classSizes && (i === 0 || (people[i - 1].className || NO_CLASS) !== (p.className || NO_CLASS)) && <tr className="group-row">
             <th colSpan={9}><span>{p.className ? "Lớp " + p.className : "Chưa ghi lớp hành chính"} ({classSizes[p.className || NO_CLASS]} sinh viên)</span>
-              <Link className="text-link" prefetch={false} href={path + queryString({ ...filters, lop: p.className || NO_CLASS })}>Mở lớp này</Link></th>
+              <Link className="text-link" prefetch={false} href={path + queryString({ lop: p.className || NO_CLASS })}>Mở lớp này</Link></th>
           </tr>}
           <tr className="open-row" onClick={event => openRow(event, () => router.push(path + "/" + p.id))}>
           <td><input type="checkbox" aria-label={"Chọn " + p.name} checked={picked.has(p.id)} disabled={busy} onChange={e => toggle([p], e.target.checked)} /></td>
@@ -161,9 +169,9 @@ export function AccountTable({ role, people, start, total, filters, sorting, siz
             <td>{p.device ? <span className="chip">Đã gắn</span> : <span className="chip chip-muted">Chưa gắn</span>}</td>
           </> : <>
             <td>{p.phone || "—"}</td>
-            <td>{p.classCount ? <span className="copy-line">{p.teaching.map(c => <Link key={c.id} className="chip" prefetch={false} href={"/giang-vien/lop/" + c.id}>{c.code}</Link>)}
-              {p.classCount > p.teaching.length && <span className="chip chip-muted">+{p.classCount - p.teaching.length}</span>}</span>
-              : <span className="chip chip-warn">Chưa phân công</span>}</td>
+            <td><span className="cell-flow">{p.teaching.map(c => <Link key={c.id} className="chip" prefetch={false} href={"/giang-vien/lop/" + c.id}>{c.code}</Link>)}
+              {p.classCount > p.teaching.length && <span className="chip chip-muted">+{p.classCount - p.teaching.length}</span>}
+              {!locked && <PickCourse lecturerId={p.id} name={p.name} courses={courses} />}</span></td>
           </>}
           <td>{p.archived ? <span className="chip chip-muted">Đã khóa</span> : p.pending ? <span className="chip chip-warn">Mật khẩu tạm</span> : <span className="chip">Đang dùng</span>}</td>
           <td><span className="row-actions">

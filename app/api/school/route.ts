@@ -79,7 +79,7 @@ export async function POST(request: Request) {
       for(let i=0;i<payload.length;i+=step) {
         const chunk=await Promise.all(payload.slice(i,i+step).map(async row=>{
           try {
-            if (!["student","lecturer","enroll","batchClass","roster","newStudent","reissue","archive","deleteAccount","removeFromClass"].includes(row?.action)) throw new HttpError(400,"Sai loại dữ liệu.");
+            if (!["student","lecturer","enroll","batchClass","roster","newStudent","reissue","archive","deleteAccount","removeFromClass","homeClass"].includes(row?.action)) throw new HttpError(400,"Sai loại dữ liệu.");
             const response=await handle(schoolAction.parse(row),actor);
             return {ok:response.ok,message:(await response.json()).message};
           } catch(error) {return {ok:false,message:(await createErrorResponse(error).json()).message};}
@@ -304,6 +304,19 @@ async function handle(input:ReturnType<typeof schoolAction.parse>,actor:Actor) {
       if(removed.error) throw new HttpError(409,"Chưa xóa được: tài khoản còn dữ liệu liên quan hoặc đang ở lớp có buổi điểm danh mở. Hãy khóa tài khoản.");
       return ok("Đã xóa tài khoản.");
     }
+    if(input.action==="homeClass" || input.action==="renameHomeClass"){
+      if(actor.role!=="admin") throw new HttpError(403,"Chỉ quản trị.");
+      const name=(input.action==="homeClass"?input.className:input.to)||null;
+      const change=db.from("profiles").update({class_name:name}).eq("role","student");
+      if(input.action==="homeClass"){
+        check((await change.eq("id",input.profileId).select("id").single()).error);
+        return ok(name?`Đã chuyển vào lớp ${name}.`:"Đã đưa ra khỏi lớp.");
+      }
+      const moved=await change.eq("class_name",input.from).select("id");
+      check(moved.error);
+      if(!moved.data?.length) throw new HttpError(404,"Lớp này không còn sinh viên nào. Hãy tải lại trang.");
+      return ok(name?`Đã đổi tên lớp cho ${moved.data.length} sinh viên.`:`Đã xóa lớp ${input.from}. ${moved.data.length} sinh viên chuyển sang mục Chưa vào lớp.`);
+    }
     if(input.action==="staff" || input.action==="archive"){
       if(actor.role!=="admin") throw new HttpError(403,"Chỉ quản trị.");
       if(input.action==="archive" && input.state==="yes"){
@@ -462,9 +475,9 @@ async function handle(input:ReturnType<typeof schoolAction.parse>,actor:Actor) {
         if (mine && (mine.studentCode ?? "") !== input.studentCode && await hasSignedIn(db,input.profileId))
           throw new HttpError(403, "Sinh viên đã dùng tài khoản nên chỉ quản trị đổi được mã ĐTC.");
         return audited(db,actor,{action:"profile",courseId:mine?.courseId,studentId:input.profileId,
-          detail:`${mine?.studentCode ?? ""} ${mine?.name ?? ""} → ${input.studentCode} ${input.name} · lớp ${input.className} · sinh ${input.birthday}`},async()=>{
+          detail:`${mine?.studentCode ?? ""} ${mine?.name ?? ""} → ${input.studentCode} ${input.name} · lớp ${input.className||"(trống)"} · sinh ${input.birthday}`},async()=>{
         const changed = await db.from("profiles").update({
-          full_name:input.name,student_code:input.studentCode,class_name:input.className,
+          full_name:input.name,student_code:input.studentCode,class_name:input.className || null,
           date_of_birth:input.birthday,faculty:input.faculty || null,phone:input.phone || null,
         }).eq("id",input.profileId).eq("role","student").select("id").maybeSingle();
         check(changed.error);
@@ -580,7 +593,7 @@ async function handle(input:ReturnType<typeof schoolAction.parse>,actor:Actor) {
           studentId = data.user.id;
           const profile = await db.from("profiles").insert({
             id: studentId, role: input.action==='newStudent'?'student':input.action, full_name: input.name, email: input.email, must_change_password: true,
-            ...(input.action !== "lecturer" ? { student_code: input.studentCode, class_name: input.className, date_of_birth:input.birthday, faculty:input.faculty || null, phone:input.phone || null } : {}),
+            ...(input.action !== "lecturer" ? { student_code: input.studentCode, class_name: input.className || null, date_of_birth:input.birthday, faculty:input.faculty || null, phone:input.phone || null } : {}),
           });
           if (profile.error) {
             // Only compensate the Auth identity created by this request, never an existing account.

@@ -70,7 +70,7 @@ export default async function CourseListPage({searchParams}:{searchParams:Promis
   const openSession=new Map((live.data||[]).map(s=>[s.course_id,s.id]));
   const counts=new Map<string,number>();
   for(const r of waiting.data||[]) counts.set(r.course_id,(counts.get(r.course_id)||0)+1);
-  const people=teachers.map(t=>({value:t.id,label:`${t.full_name} (${t.email})`}));
+  const people=teachers.map(t=>({value:t.id,label:t.full_name,note:t.email??""}));
   const rows:ClassRow[]=courses.map(c=>({id:c.id,code:c.code,subject:c.subjects?.name??"",semester:c.semester,
     lecturerId:c.lecturer_id,lecturer:c.profiles?.full_name??null,students:c.enrollments[0]?.count??0,capacity:c.capacity,waiting:counts.get(c.id)??0,openSession:openSession.get(c.id),
     schedule:slotsOf(c)}));
@@ -78,12 +78,8 @@ export default async function CourseListPage({searchParams}:{searchParams:Promis
   return (
     <>
       <PageTitle
-        title={archive==="1" ? "Lớp đã lưu trữ" : "Lớp học phần"}
+        title={archive==="1" ? "Lớp đã lưu trữ" : archive==="unassigned" ? "Lớp chưa có giảng viên" : "Danh sách lớp"}
         note={administrator ? undefined : "Bấm vào một lớp để quản lý sinh viên, điểm danh, bài tập, điểm, lịch và thông báo của lớp đó."}
-        actions={administrator && <div className="flex flex-wrap gap-2">
-          <Link href="/quan-tri/nhap?loai=batchClass" className="btn-outline">Nhập từ Excel</Link>
-          <Link href="/quan-tri/lop" className="btn-primary">+ Tạo lớp</Link>
-        </div>}
       />
       <Form action="" className="filter-bar">
         <input key={q} className="input" type="search" name="q" defaultValue={q} aria-label="Tìm lớp" placeholder={administrator?"Mã lớp, học phần, giảng viên":"Mã lớp, học phần"}/>
@@ -104,7 +100,7 @@ export default async function CourseListPage({searchParams}:{searchParams:Promis
         </Card>
       ) : (
         <Card>
-          <EmptyMessage>{administrator?"Không có lớp phù hợp. Đổi bộ lọc hoặc bấm Tạo lớp.":q||semester||params.archive?"Không có lớp phù hợp. Đổi bộ lọc.":"Bạn chưa được phân công lớp nào. Quản trị tạo lớp và phân công, lớp sẽ hiện ngay tại đây."}</EmptyMessage>
+          <EmptyMessage>{administrator?"Không có lớp phù hợp. Đổi bộ lọc, hoặc vào menu Lớp học phần, chọn Tạo lớp.":q||semester||params.archive?"Không có lớp phù hợp. Đổi bộ lọc.":"Bạn chưa được phân công lớp nào. Quản trị tạo lớp và phân công, lớp sẽ hiện ngay tại đây."}</EmptyMessage>
         </Card>
       )}
       {!courses.length&&current>1 ? <p className="mt-4"><Link className="text-link" href="/giang-vien/lop">Về trang đầu</Link></p>
