@@ -8,6 +8,7 @@ import { HttpError } from "@/lib/auth/current-user";
 import { type AssistantContext, type ClassInfo, classLabel, key, matchPeople, matchSessions, type Person, personLabel, pickOne, type SessionInfo, sessionLabel } from "@/lib/chatbot/context";
 import { CLASS_FIELD, classLink } from "@/lib/chatbot/read-tools";
 import { type Call, choice, NEW_PASSWORD, number, type Plan, rows, STAFF, text, texts, type Tool, TYPED_PASSWORD, vietnamTime, yes } from "@/lib/chatbot/tool";
+import { type SentNotice, sentNotices } from "@/lib/common/class-notices";
 import { pendingDeviceRequests } from "@/lib/common/device-requests";
 import { formatDate, formatDateTime, formatTime, WEEKDAY_NAMES } from "@/lib/common/format-display";
 import { hasColumn } from "@/lib/common/has-column";
@@ -230,6 +231,29 @@ export const writeTools: Tool[] = [
       const c = await liveClass(ctx, lop), size = (await ctx.roster(c.id)).length;
       if (!size) throw new HttpError(409, "Lớp chưa có sinh viên.");
       return { title: `Gửi thông báo tới ${size} sinh viên lớp ${classLabel(c)}`, confirm: true, details: [tieu_de, noi_dung], calls: [school({ action: "classNotice", courseId: c.id, title: tieu_de, body: noi_dung })] };
+    },
+  },
+  {
+    kind: "write", name: "thong_bao_da_gui", roles: STAFF, step: "Tìm thông báo đã gửi", description: "Sửa hoặc thu hồi một thông báo người đang đăng nhập đã gửi cho lớp.",
+    fields: { lop: CLASS_FIELD, viec: choice("Việc", ["sua", "thu_hoi"]), thong_bao: text("Tiêu đề hoặc vài chữ trong tiêu đề của thông báo; bỏ trống = thông báo gửi gần nhất"), tieu_de: text("Tiêu đề mới khi sửa"), noi_dung: text("Nội dung mới khi sửa") }, required: ["viec"],
+    async plan(ctx, { lop, viec, thong_bao, tieu_de, noi_dung }) {
+      const c = await liveClass(ctx, lop), sent = await sentNotices(ctx.admin, ctx.user.id, c.code);
+      if (!sent.length) throw new HttpError(404, `Bạn chưa gửi thông báo nào cho lớp ${classLabel(c)}.`);
+      const label = (n: SentNotice) => `"${n.title}" gửi ${formatDateTime(n.sentAt)}`;
+      const notice = thong_bao ? pickOne("thông báo", thong_bao, sent.filter(n => key(n.title).includes(key(thong_bao))), label) : sent[0];
+      const target = { courseId: c.id, sentAt: notice.sentAt }, links = [{ label: "Xem thông báo đã gửi", href: `/giang-vien/lop/${c.id}/lich` }];
+      if (viec === "thu_hoi") return { title: `Thu hồi thông báo ${label(notice)} của lớp ${c.code}`, confirm: true, danger: true, details: [`${notice.people} sinh viên sẽ không còn thấy thông báo này`], calls: [school({ action: "classNoticeRecall", ...target })], links };
+      if (!tieu_de && !noi_dung) throw new HttpError(400, "Cần tiêu đề hoặc nội dung mới.");
+      const next = { title: tieu_de ?? notice.title, body: noi_dung ?? notice.body };
+      return { title: `Sửa thông báo ${label(notice)} của lớp ${c.code}`, confirm: true, details: [next.title, next.body], calls: [school({ action: "classNoticeEdit", ...target, ...next })], links };
+    },
+  },
+  {
+    kind: "write", name: "xoa_tai_khoan_sinh_vien", roles: ["lecturer"], step: "Kiểm tra tài khoản", description: "Xóa hẳn tài khoản sinh viên tạo nhầm trong lớp mình dạy. Chỉ được khi sinh viên chưa đăng nhập và chưa có dữ liệu; muốn đưa ra khỏi lớp thì dùng việc gỡ khỏi lớp.",
+    fields: { sinh_vien: text("Tên, mã hoặc email") }, required: ["sinh_vien"],
+    async plan(ctx, { sinh_vien }) {
+      const p = await ctx.findPerson(sinh_vien, ["student"]);
+      return { title: `Xóa hẳn tài khoản ${personLabel(p)}`, confirm: true, danger: true, details: ["Không khôi phục lại được. Sinh viên đã đăng nhập hoặc đã có dữ liệu thì web không cho xóa"], calls: [school({ action: "deleteAccount", profileId: p.id })] };
     },
   },
   {

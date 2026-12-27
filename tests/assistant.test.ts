@@ -75,6 +75,19 @@ it("lịch sử gửi cho mô hình bắt đầu bằng người dùng và xen k
     .toEqual([{ role: "user", content: "a" }, { role: "assistant", content: "b\n\nc" }]);
 });
 
+it("trợ lý của giảng viên sửa, thu hồi thông báo đã gửi và xóa tài khoản tạo nhầm, đều phải xác nhận", async () => {
+  const sent = [["[L1] Nghỉ học", "2026-12-27T02:00:00+00:00"], ["[L1] Đổi phòng", "2026-12-26T02:00:00+00:00"]].map(([title, created_at]) => ({ title, body: "cũ", created_at }));
+  const query: any = { select: () => query, eq: () => query, not: () => query, like: () => query, order: () => query, range: async () => ({ data: sent, error: null }) };
+  const ctx: any = { user: { id: "gv" }, admin: { from: () => query }, findClass: async () => ({ id: "c", code: "L1", semester: "1", subject: "Web", archived: false }), findPerson: async () => ({ id: "p", full_name: "An", student_code: "DTC1" }) };
+  const plan = (name: string, args: any) => (toolsFor("lecturer").find(tool => tool.name === name) as any).plan(ctx, args);
+  const recall = await plan("thong_bao_da_gui", { viec: "thu_hoi" });
+  expect(recall).toMatchObject({ confirm: true, calls: [{ body: { action: "classNoticeRecall", courseId: "c", sentAt: sent[0].created_at } }] });
+  const edit = await plan("thong_bao_da_gui", { viec: "sua", thong_bao: "doi phong", noi_dung: "mới" });
+  expect(edit.calls[0].body).toEqual({ action: "classNoticeEdit", courseId: "c", sentAt: sent[1].created_at, title: "Đổi phòng", body: "mới" });
+  expect(await plan("xoa_tai_khoan_sinh_vien", { sinh_vien: "An" })).toMatchObject({ confirm: true, danger: true, calls: [{ body: { action: "deleteAccount", profileId: "p" } }] });
+  expect(toolsFor("student").some(tool => ["thong_bao_da_gui", "xoa_tai_khoan_sinh_vien"].includes(tool.name))).toBe(false);
+});
+
 it("sinh viên không có công cụ sửa điểm, điểm danh; giảng viên không có việc của quản trị", () => {
   const names = (role: "student" | "lecturer" | "admin") => toolsFor(role).map(tool => tool.name);
   for (const name of ["nhap_diem", "sua_diem_danh", "mo_qr_diem_danh", "duyet_yeu_cau", "cap_lai_mat_khau", "gui_thong_bao"]) { expect(names("student")).not.toContain(name); expect(names("lecturer")).toContain(name); }
