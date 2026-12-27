@@ -12,7 +12,7 @@ export const menus:Record<UserRole,Entry[]>={
   admin:[["Tổng quan","/quan-tri"],["Sinh viên","/quan-tri/sinh-vien"],["Giảng viên","/quan-tri/giang-vien"],
     allClasses,["Lịch học","/thoi-khoa-bieu"],["Danh mục","/quan-tri/danh-muc"],["Hệ thống","/quan-tri/he-thong"]],
   lecturer:[home,classes,timetable,assistant],
-  student:[home,myClasses,timetable,["Kết quả","/ca-nhan/ket-qua"],assistant],
+  student:[home,myClasses,["Thời khóa biểu","/thoi-khoa-bieu"],["Bảng điểm","/ca-nhan/ket-qua"],assistant],
 };
 
 const labels:Record<string,string>={
@@ -21,7 +21,7 @@ const labels:Record<string,string>={
   "/quan-tri/danh-muc":"Danh mục", "/quan-tri/he-thong":"Hệ thống",
   "/quan-tri/ai":"Cấu hình AI", "/quan-tri/nhat-ky":"Nhật ký quét mã", "/quan-tri/du-lieu-mau":"Dữ liệu mẫu", "/quan-tri/nhap":"Nhập Excel",
   "/quan-tri/thong-bao":"Gửi thông báo", "/quan-tri/chuyen-can":"Sinh viên vắng nhiều", "/ca-nhan/ho-so":"Hồ sơ cá nhân", "/thong-bao":"Thông báo",
-  "/ca-nhan/ket-qua":"Kết quả học tập", "/ca-nhan/lich-thi":"Lịch thi", "/ca-nhan/thiet-bi":"Thiết bị điểm danh",
+  "/ca-nhan/ket-qua":"Bảng điểm", "/ca-nhan/lich-thi":"Lịch thi", "/ca-nhan/thiet-bi":"Thiết bị điểm danh",
   "/thoi-khoa-bieu":"Thời khóa biểu", "/tro-ly-ai":"Trợ lý", "/lop":"Lớp của tôi",
   "/diem-danh/lich-su":"Chuyên cần cả kỳ", "/diem-danh/quet":"Quét mã QR", "/bai-tap":"Bài tập",
   "/giang-vien/lop":"Danh sách lớp", "/giang-vien/lop/moi":"Tạo lớp nhanh", "/giang-vien/buoi/moi":"Tạo buổi QR",
