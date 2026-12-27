@@ -1,6 +1,7 @@
 import { requireUserForApi, HttpError, createErrorResponse } from "@/lib/auth/current-user";
 import { canManage, schoolAction, DEVICE_REQUEST_PREFIX } from "@/lib/common/school";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin-client";
+import { accountHistory } from "@/lib/common/account-history";
 import { cleanCode, codeKey } from "@/lib/common/codes";
 import { fetchAll } from "@/lib/common/fetch-all";
 import { findClash } from "@/lib/common/schedule-clash";
@@ -76,7 +77,7 @@ export async function POST(request: Request) {
       for(let i=0;i<payload.length;i+=step) {
         const chunk=await Promise.all(payload.slice(i,i+step).map(async row=>{
           try {
-            if (!["student","lecturer","enroll","batchClass","roster","newStudent","reissue","archive"].includes(row?.action)) throw new HttpError(400,"Sai loại dữ liệu.");
+            if (!["student","lecturer","enroll","batchClass","roster","newStudent","reissue","archive","deleteAccount"].includes(row?.action)) throw new HttpError(400,"Sai loại dữ liệu.");
             const response=await handle(schoolAction.parse(row),actor);
             return {ok:response.ok,message:(await response.json()).message};
           } catch(error) {return {ok:false,message:(await createErrorResponse(error).json()).message};}
@@ -215,6 +216,18 @@ async function handle(input:ReturnType<typeof schoolAction.parse>,actor:Awaited<
       if(enrolled.data) return ok("Bạn đã có tên trong lớp.");
       check((await db.from("join_requests").upsert({course_id:c.data.id,student_id:actor.id})).error);
       return ok("Đã gửi yêu cầu. Báo giảng viên duyệt trước khi quét.");
+    }
+    if(input.action==="deleteAccount"){
+      if(actor.role!=="admin") throw new HttpError(403,"Chỉ quản trị.");
+      const person=await db.from("profiles").select("id,role").eq("id",input.profileId).in("role",["student","lecturer"]).maybeSingle();
+      check(person.error);
+      if(!person.data) throw new HttpError(404,"Không tìm thấy tài khoản sinh viên hoặc giảng viên này.");
+      const history=await accountHistory(db,person.data.role,input.profileId);
+      if(history.length) throw new HttpError(409,`Không xóa vì đã có ${history.join(", ")}. Hãy khóa tài khoản để giữ dữ liệu.`);
+      // Xóa đăng nhập thì hồ sơ, thiết bị và tên trong lớp bị gỡ theo; cơ sở dữ liệu tự chặn nếu còn dữ liệu khác.
+      const removed=await db.auth.admin.deleteUser(input.profileId);
+      if(removed.error) throw new HttpError(409,"Chưa xóa được: tài khoản còn dữ liệu liên quan hoặc đang ở lớp có buổi điểm danh mở. Hãy khóa tài khoản.");
+      return ok("Đã xóa tài khoản.");
     }
     if(input.action==="staff" || input.action==="archive"){
       if(actor.role!=="admin") throw new HttpError(403,"Chỉ quản trị.");

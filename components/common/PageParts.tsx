@@ -5,7 +5,12 @@
  *   - Card:         khung có tiêu đề, giống các ô trên cổng sinh viên
  *   - StatusBadge:  nhãn màu cho trạng thái (Có mặt, Vắng, Đang mở...)
  *   - EmptyMessage: dòng chữ khi danh sách trống
+ *   - StatTiles:    hàng ô số liệu, có href thì bấm được
+ *   - Facts:        bảng thông tin nhãn / giá trị (hồ sơ, thông tin lớp)
+ * Bảng dữ liệu dùng class "table"; bảng điểm và bảng điểm danh kẻ ô kiểu Excel dùng class "sheet".
  */
+import Link from "next/link";
+import { Icon } from "@/components/layout/SectionIcon";
 import { PortalTrail } from "@/components/layout/PortalTrail";
 import type { CourseContext } from "@/lib/common/portal-navigation";
 
@@ -24,11 +29,13 @@ export function PageTitle({title,note,course,actions}:PageTitleProps) {
   </>;
 }
 
-type CardProps = { title?: string; headerRight?: React.ReactNode; children: React.ReactNode; className?: string };
+type CardProps = { title?: string; headerRight?: React.ReactNode; children: React.ReactNode; className?: string;
+  /** Khối quan trọng nhất của trang, mỗi trang tối đa một khối. */
+  main?: boolean };
 
-export function Card({ title, headerRight, children, className = "" }: CardProps) {
+export function Card({ title, headerRight, children, className = "", main }: CardProps) {
   return (
-    <section className={`card ${className}`}>
+    <section className={`card ${main ? "card-main " : ""}${className}`}>
       {title ? (
         <div className="card-head">
           <h2>{title}</h2>
@@ -63,4 +70,23 @@ export function StatusBadge({ status, children }: { status: string; children: Re
 
 export function EmptyMessage({ children }: { children: React.ReactNode }) {
   return <p className="py-6 text-center text-sm text-slate-500">{children}</p>;
+}
+
+export type StatTile = { label: string; value: React.ReactNode; note?: string; href?: string; /** Đường dẫn của mục trên menu để lấy biểu tượng. */ icon?: string };
+
+export function StatTiles({ items }: { items: StatTile[] }) {
+  return <div className="stat-tiles">
+    {items.map(({ label, value, note, href, icon }) => {
+      const content = <>
+        {icon && <span className="stat-icon"><Icon href={icon} size={24} /></span>}
+        <span><b>{value}</b><span>{label}</span>{note && <small>{note}</small>}</span>
+      </>;
+      return href ? <Link key={label} className="card stat-tile" href={href}>{content}</Link>
+        : <div key={label} className="card stat-tile">{content}</div>;
+    })}
+  </div>;
+}
+
+export function Facts({ items }: { items: [label: string, value: React.ReactNode][] }) {
+  return <dl className="facts">{items.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value || "Chưa có"}</dd></div>)}</dl>;
 }

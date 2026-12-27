@@ -10,7 +10,7 @@ import { openRow } from "@/lib/common/open-row";
 
 export type ClassRow = {
   id: string; code: string; subject: string; semester: string; lecturerId: string | null; lecturer: string | null;
-  students: number; capacity: number; waiting: number; schedule: string[];
+  students: number; capacity: number; waiting: number; schedule: string[]; openSession?: string;
 };
 
 export function ClassTable({ rows, teachers, archived }: { rows: ClassRow[]; teachers: Option[]; archived: boolean }) {
@@ -31,10 +31,10 @@ export function ClassTable({ rows, teachers, archived }: { rows: ClassRow[]; tea
               aria-label={`${row.lecturer ? "Đổi" : "Phân công"} giảng viên lớp ${row.code}`}>{open ? "Đóng" : row.lecturer ? "Đổi" : "Phân công"}</button>}</td>
           <td className="whitespace-nowrap">{row.students}/{row.capacity}
             {!!row.waiting && <Link className="chip chip-warn ml-2" prefetch={false} href={href + "/sinh-vien"}>{row.waiting} chờ duyệt</Link>}</td>
-          <td className="whitespace-nowrap">{row.schedule.length ? row.schedule.map(text => <span className="block" key={text}>{text}</span>) : <span className="chip chip-warn">Chưa có lịch</span>}</td>
+          <td className="whitespace-nowrap">{row.schedule.length ? row.schedule.map(text => <span className="block" key={text}>{text}</span>).concat(archived ? [] : [<Link key="sua" className="text-link" prefetch={false} href={href + "/lich"}>Sửa lịch</Link>]) : archived ? "—" : <Link className="text-link" prefetch={false} href={href + "/lich"}>+ Thêm lịch</Link>}</td>
           <td><span className="row-actions">
+            {row.openSession && <Link className="btn-primary" prefetch={false} href={"/giang-vien/buoi/" + row.openSession}>Buổi đang mở</Link>}
             <Link className="btn-outline" prefetch={false} href={href}>Vào lớp</Link>
-            {!archived && <Link className="text-link" prefetch={false} href={href + "/lich"}>Sửa lịch</Link>}
             <Link className="text-link" prefetch={false} href={href + "/thiet-lap"}>Sửa lớp</Link>
           </span></td>
         </tr>
