@@ -8,14 +8,14 @@
 import { useEffect, useState } from "react";
 
 const PROVIDER_OPTIONS = [
-  { id: "openai", label: "OpenAI", suggestedModel: "gpt-4o-mini" },
-  { id: "anthropic", label: "Anthropic Claude", suggestedModel: "claude-haiku-4-5" },
-  { id: "gemini", label: "Google Gemini", suggestedModel: "gemini-2.5-flash" },
+  { id: "openai", label: "OpenAI", suggestedModel: "gpt-6-luna" },
+  { id: "anthropic", label: "Anthropic Claude", suggestedModel: "claude-haiku-5-5" },
+  { id: "gemini", label: "Google Gemini", suggestedModel: "gemini-3.8-flash" },
 ];
 
 export function AiSettingsForm() {
   const [provider, setProvider] = useState("openai");
-  const [model, setModel] = useState("gpt-4o-mini");
+  const [model, setModel] = useState("gpt-6-luna");
   const [baseUrl, setBaseUrl] = useState("");
   const [apiKey, setApiKey] = useState("");
   const [savedKeyLast4, setSavedKeyLast4] = useState<string | null>(null);
@@ -83,7 +83,7 @@ export function AiSettingsForm() {
       <div>
         <label className="label">Model</label>
         <input className="input" value={model} onChange={(event) => setModel(event.target.value)} required />
-        <p className="mt-1 text-xs text-slate-500">Tên model theo tài liệu của nhà cung cấp; sửa được bất cứ lúc nào.</p>
+        <p className="mt-1 text-xs text-slate-500">Tên model theo tài liệu của nhà cung cấp; sửa được bất cứ lúc nào. Model bị nhà cung cấp ngừng thì trợ lý tự chuyển sang {PROVIDER_OPTIONS.find((option) => option.id === provider)?.suggestedModel}.</p>
       </div>
 
       {provider === "openai_compatible" ? (

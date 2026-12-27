@@ -1,9 +1,10 @@
 /**
  * File: app/(portal)/layout.tsx
  * Mục đích: khung chung cho MỌI trang trong cổng (sau khi đăng nhập):
- * đầu trang + menu, nội dung trang, chân trang và nút chat AI.
+ * đầu trang + menu, nội dung trang, chân trang và nút robot trợ lý.
  * Thư mục "(portal)" có ngoặc tròn nên không xuất hiện trong đường dẫn web.
  */
+import { Assistant } from "@/components/assistant/Assistant";
 import { PortalNavigation } from "@/components/layout/PortalTrail";
 import { NavigationProgress } from "@/components/layout/NavigationProgress";
 import { PortalHeader } from "@/components/layout/PortalHeader";
@@ -30,10 +31,11 @@ export default async function PortalLayout({ children }: { children: React.React
         <main className="portal-content mx-auto w-full max-w-7xl flex-1 px-4 pb-6 sm:px-8 sm:pb-8">{children}</main>
       </PortalNavigation>
       <footer className="border-t border-slate-200 bg-white">
-        <div className="mx-auto max-w-7xl px-4 py-4 text-center text-xs text-slate-500">
+        <div className="mx-auto max-w-7xl px-4 py-4 text-center text-xs max-sm:pr-20 max-sm:text-left text-slate-500">
           ICTU / Cổng điểm danh QR — Bản demo đồ án sinh viên, không phải hệ thống chính thức của trường.
         </div>
       </footer>
+      <Assistant key={currentUser.id} role={currentUser.role} />
     </div>
   );
 }

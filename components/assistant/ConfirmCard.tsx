@@ -1,0 +1,52 @@
+"use client";
+
+import { useState } from "react";
+import { AnswerLinkTo } from "./MessageText";
+import styles from "./assistant.module.css";
+import { CopyButton } from "@/components/common/CopyButton";
+import { TemporaryPasswordField } from "@/components/common/TemporaryPasswordField";
+import type { Link } from "@/lib/chatbot/tool";
+
+export type Confirmation = { token: string; title: string; details: string[]; danger: boolean; passwordFor?: string };
+type Outcome = { ok: boolean; message: string; failures: string[]; links: Link[] };
+
+/** Việc cần người dùng đồng ý. Thẻ hiện đúng những gì sẽ chạy; mật khẩu gõ ở đây không đi qua mô hình AI. */
+export function ConfirmCard({ item, onDone, onOpen }: { item: Confirmation; onDone: () => void; onOpen: () => void }) {
+  const [state, setState] = useState<"waiting" | "running" | "cancelled" | "done">("waiting");
+  const [outcome, setOutcome] = useState<Outcome>();
+  const [error, setError] = useState("");
+  const [password, setPassword] = useState("");
+
+  async function answer(accept: boolean, typed?: string) {
+    setState("running"); setError("");
+    try {
+      const response = await fetch("/api/chat/confirm", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ token: item.token, accept, password: typed }) });
+      const body = await response.json();
+      if (!response.ok) { setError(body.message ?? "Không thực hiện được."); setState("waiting"); return; }
+      setOutcome(body);
+      setState(accept ? "done" : "cancelled");
+      if (accept) { if (typed && body.ok) setPassword(typed); onDone(); }
+    } catch { setError("Mất kết nối. Tải lại trang để xem việc đã được làm chưa."); setState("waiting"); }
+  }
+
+  const open = state === "waiting" || state === "running";
+  return <form className={styles.confirm} data-danger={item.danger && open || undefined} aria-label={item.title}
+    onSubmit={event => { event.preventDefault(); void answer(true, item.passwordFor ? String(new FormData(event.currentTarget).get("temporaryPassword")) : undefined); }}>
+    <strong>{item.title}</strong>
+    {open && item.details.length > 0 && <ul tabIndex={item.details.length > 6 ? 0 : undefined}>{item.details.map((line, index) => <li key={index}>{line}</li>)}</ul>}
+    {open && item.passwordFor && <TemporaryPasswordField label="Mật khẩu tạm mới" />}
+    {error && <p className={styles.bad} role="alert">{error}</p>}
+    {open ? <div className={styles.actions}>
+      <button className={item.danger ? "btn-danger" : "btn-primary"} disabled={state === "running"}>{state === "running" ? "Đang làm…" : "Xác nhận"}</button>
+      <button type="button" className="btn-outline" disabled={state === "running"} onClick={() => answer(false)}>Hủy</button>
+    </div> : <div role="status">
+      <p className={state === "done" ? outcome!.ok ? styles.good : styles.bad : styles.muted}>{outcome!.message}</p>
+      {outcome!.failures.length > 0 && <ul>{outcome!.failures.map((line, index) => <li key={index}>{line}</li>)}</ul>}
+      {password && <div className="handover">
+        <strong>Bàn giao ngay, đóng trang là không xem lại được.</strong>
+        <span className="copy-line">{item.passwordFor}: <code>{password}</code><CopyButton value={password} what="mật khẩu tạm" /></span>
+      </div>}
+      {outcome!.links.length > 0 && <div className={styles.actions}>{outcome!.links.map(link => <AnswerLinkTo key={link.href} className="btn-outline" link={link} onOpen={onOpen} />)}</div>}
+    </div>}
+  </form>;
+}

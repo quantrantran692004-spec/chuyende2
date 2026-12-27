@@ -5,8 +5,8 @@
 ## Sắp xếp trang theo vai trò
 
 - **Quản trị:** Tổng quan (yêu cầu gỡ máy, việc cần làm, lượt quét), Sinh viên, Giảng viên, Lớp học phần, Danh mục (học phần, phòng, học kỳ), Hệ thống (thông báo chung, AI, dữ liệu mẫu).
-- **Giảng viên:** Hôm nay, Lớp của tôi, Lịch, Trợ lý. Mỗi lớp có các tab Điểm danh, Sinh viên, Bài tập, Điểm, Lịch học và thi, Thông báo. Quản trị thấy thêm tab Thiết lập.
-- **Sinh viên:** Hôm nay, Lớp của tôi (chuyên cần, bài, điểm, lịch của từng lớp và xin vào lớp), Lịch, Kết quả, Trợ lý. Thiết bị điểm danh nằm trong Hồ sơ.
+- **Giảng viên:** Hôm nay, Lớp của tôi, Lịch. Mỗi lớp có các tab Điểm danh, Sinh viên, Bài tập, Điểm, Lịch học và thi, Thông báo. Quản trị thấy thêm tab Thiết lập.
+- **Sinh viên:** Hôm nay, Lớp của tôi (chuyên cần, bài, điểm, lịch của từng lớp và xin vào lớp), Lịch, Kết quả. Thiết bị điểm danh nằm trong Hồ sơ.
 
 ## Quản lý học kỳ
 
@@ -43,7 +43,7 @@
 - **Hôm nay**, **Thời khóa biểu** và **Lịch thi** hiển thị theo vai trò. Trong tab **Lịch học và thi** của lớp, thêm hoặc gỡ lịch tuần và lịch thi. Khi xếp lịch tuần, hệ thống kiểm tra trùng theo lớp, giảng viên và phòng trong cùng học kỳ.
 - **Bài tập** cho phép giảng viên giao bài và đọc bài nộp theo lớp. Sinh viên nộp văn bản hoặc liên kết, sửa trước hạn. Cơ sở dữ liệu kiểm tra hạn nộp và phân quyền xem.
 - Trang **Sinh viên** và **Giảng viên** hỗ trợ tìm theo tên, email hoặc mã ĐTC, sửa hồ sơ, ảnh và cấp lại mật khẩu tạm. **Quên mật khẩu** dùng Supabase Auth, mở liên kết email bằng trình duyệt đã yêu cầu.
-- **Trợ lý** có tra cứu nội bộ về lịch hôm nay, hạn bài, số lượt chuyên cần và cách điểm danh. Khi quản trị cấu hình nhà cung cấp trong **Cấu hình AI**, ứng dụng gửi câu hỏi, hướng dẫn theo vai trò và dữ liệu tóm tắt cho mô hình. Trợ lý không nhận ảnh tự động và không có quyền ghi điểm danh. Không nhập thông tin riêng tư vào câu hỏi.
+- **Trợ lý** là nút robot ở góc phải dưới mọi trang. Người dùng giao việc bằng lời (mở mã QR, đếm buổi vắng, nhập điểm, duyệt đơn…), trợ lý gọi đúng các API của web bằng phiên của người đang đăng nhập nên quyền không rộng hơn người đó và vẫn có nhật ký. Xóa, mật khẩu, điểm, duyệt đơn, gửi thông báo và sửa nhiều người phải bấm xác nhận trên thẻ. Key chung đặt ở **Cấu hình AI**; ai muốn dùng key riêng thì bấm biểu tượng chìa khóa trong khung trợ lý. Dữ liệu cần cho câu hỏi (tên, mã, điểm danh, điểm) được gửi tới nhà cung cấp AI đã chọn; mật khẩu không bao giờ gửi. Mã ở `lib/chatbot` và `components/assistant`.
 - **Xin phép vắng:** sinh viên mở lớp, chọn buổi đã chốt đang ghi vắng và gửi lý do. Giảng viên duyệt ở tab **Điểm danh** của lớp; chấp nhận thì buổi đó thành có phép.
 - Tab **Điểm** hiện số buổi vắng của từng sinh viên và cho **Dán điểm từ Excel**.
 - Quản trị xem sinh viên vắng quá 20% toàn trường ở **Tổng quan → Sinh viên vắng nhiều** (có xuất Excel). Cuối học kỳ, **Danh mục → Học kỳ → Kết thúc học kỳ** lưu trữ mọi lớp của kỳ đó, khôi phục lại được.
