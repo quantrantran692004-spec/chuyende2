@@ -86,7 +86,7 @@ export function markPeople(list: Word[], people: Person[], taken: Mark[] = []): 
       if ((text === "bao" && /^(nhieu|gio|cao|lau)$/.test(next)) || (text === "minh" && before === "cua" && !/^M/.test(raw))) continue;
       // Đầu câu ai cũng viết hoa: chỉ coi là tên khi viết đúng dấu và theo sau là chuyện của người đó.
       const opens = from === 0 && raw[0] !== raw[0].toLowerCase() && !/^(mai|anh|nam|hai|ba|em|ban|ngay|thu|co|xem|tim|mo|tao)$/.test(text) && found.some(({ person }) => person.full_name.normalize("NFC").split(/\s+/).includes(raw))
-        && /^(vang|nghi|co|duoc|hoc|quen|mat|la|di|khong|chua|da|bi|hom|buoi|diem|doi|xin|nop|den|\d.*|thi|dang|sdt|email|ma|sinh|so|bao|gan|may|va|,|cung|voi)$/.test(next);
+        && (taken.some(mark => mark.from === 1) || /^(vang|nghi|co|duoc|hoc|quen|mat|la|di|khong|chua|da|bi|hom|buoi|diem|doi|xin|nop|den|\d.*|thi|dang|sdt|email|ma|sinh|so|bao|gan|may|va|,|cung|voi)$/.test(next));
       const capital = opens || (raw[0] !== raw[0].toLowerCase() && from > 0);
       const listed = (before === "," || before === "va") && marks.some(mark => mark.to === from - 1 || mark.to >= from - 3);
       const contrast = from === 1 && before === "con";

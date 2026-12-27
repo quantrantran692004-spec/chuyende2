@@ -1,27 +1,14 @@
 /**
  * File: app/api/admin/ai-settings/route.ts
- * API: GET  /api/admin/ai-settings -> xem cấu hình AI (chỉ hiện 4 ký tự cuối của key)
- *      POST /api/admin/ai-settings -> lưu cấu hình AI (key được mã hoá trước khi lưu)
+ * API: POST /api/admin/ai-settings -> gọi thử được mới lưu (key được mã hoá trước khi lưu)
+ *      DELETE /api/admin/ai-settings -> bỏ key chung, trợ lý chỉ chạy trong web
  * Chỉ quản trị được dùng.
  */
 import { createErrorResponse, HttpError, requireUserForApi } from "@/lib/auth/current-user";
-import { encryptText } from "@/lib/chatbot/encryption";
+import { decryptText, encryptText } from "@/lib/chatbot/encryption";
+import { type AiProviderName, providerOfKey, SUGGESTED_MODELS, tryKey, UNKNOWN_KEY } from "@/lib/chatbot/model";
 import { aiSettingsSchema } from "@/lib/common/validation-schemas";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin-client";
-
-export async function GET() {
-  try {
-    await requireUserForApi(["admin"]);
-    const { data: savedSettings } = await createAdminSupabaseClient()
-      .from("ai_settings")
-      .select("provider, model, base_url, api_key_last4, updated_at") // KHÔNG lấy cột key đã mã hoá
-      .eq("id", 1)
-      .maybeSingle();
-    return Response.json({ settings: savedSettings ?? null });
-  } catch (error) {
-    return createErrorResponse(error);
-  }
-}
 
 export async function POST(request: Request) {
   try {
@@ -30,15 +17,19 @@ export async function POST(request: Request) {
     const adminDatabase = createAdminSupabaseClient();
 
     const { data: currentSettings } = await adminDatabase.from("ai_settings").select("provider, api_key_enc, api_key_last4").eq("id", 1).maybeSingle();
-    if (!formData.apiKey && !currentSettings) throw new HttpError(400, "Cần nhập API key lần đầu");
-    if (!formData.apiKey && currentSettings?.provider !== formData.provider) throw new HttpError(400, "Cần nhập khóa mới khi đổi nhà cung cấp.");
+    const newApiKey = formData.apiKey;
+    if (!newApiKey && !currentSettings) throw new HttpError(400, "Hãy dán key vào ô API key.");
+    const provider = newApiKey ? providerOfKey(newApiKey) : currentSettings!.provider as AiProviderName;
+    if (!provider) throw new HttpError(400, UNKNOWN_KEY);
+    const model = formData.model ?? SUGGESTED_MODELS[provider];
+    // Key hoặc model không dùng được thì báo ngay, không ghi đè cấu hình đang chạy.
+    const sample = await tryKey({ provider, model, apiKey: newApiKey ?? decryptText(currentSettings!.api_key_enc) });
 
-    const newApiKey = formData.apiKey?.trim();
     const settingsRow = {
       id: 1,
-      provider: formData.provider,
-      model: formData.model,
-      base_url: formData.baseUrl ?? null,
+      provider,
+      model,
+      base_url: null,
       // Có key mới thì mã hoá key mới, không thì giữ key cũ
       api_key_enc: newApiKey ? encryptText(newApiKey) : currentSettings!.api_key_enc,
       api_key_last4: newApiKey ? newApiKey.slice(-4) : currentSettings!.api_key_last4,
@@ -49,7 +40,18 @@ export async function POST(request: Request) {
     const { error } = await adminDatabase.from("ai_settings").upsert(settingsRow);
     if (error) throw error;
 
-    return Response.json({ ok: true, last4: settingsRow.api_key_last4 });
+    return Response.json({ ok: true, last4: settingsRow.api_key_last4, sample });
+  } catch (error) {
+    return createErrorResponse(error);
+  }
+}
+
+export async function DELETE() {
+  try {
+    await requireUserForApi(["admin"]);
+    const { error } = await createAdminSupabaseClient().from("ai_settings").delete().eq("id", 1);
+    if (error) throw error;
+    return Response.json({ ok: true });
   } catch (error) {
     return createErrorResponse(error);
   }

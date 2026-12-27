@@ -27,9 +27,15 @@ export const classLabel = (c: Pick<ClassInfo, "code" | "semester" | "subjects">)
 export const personLabel = (p: Pick<Person, "full_name" | "student_code" | "email">) => `${p.full_name} (${p.student_code ?? p.email ?? "chưa có mã"})`;
 export const sessionLabel = (s: Pick<SessionInfo, "title" | "opens_at">) => `${s.title} (${formatDateTime(s.opens_at)})`;
 
-/** Nhiều mục cùng khớp: mang theo danh sách để bộ não tự chạy hiện thành nút chọn. */
+/** Nhiều mục cùng khớp, hoặc không mục nào khớp (`missing`) mà vẫn có mục khác để chọn: mang theo danh sách để bộ não tự chạy hiện thành nút chọn. */
 export class Ambiguous extends HttpError {
-  constructor(message: string, readonly what: string, readonly asked: string, readonly options: { label: string; value: string }[]) { super(409, message); }
+  constructor(message: string, readonly what: string, readonly asked: string, readonly options: { label: string; value: string }[], readonly missing = false) { super(409, message); }
+}
+
+/** Không có mục người dùng nói: nói rõ và đưa vài mục đang có để chọn thay. */
+function offer<T extends { id: string }>(what: string, asked: string, others: T[], label: (item: T) => string): never {
+  const shown = others.slice(0, 6), text = /^(h[ôo]m|s[áa]ng|chi[ềe]u|t[ốo]i|ng[àa]y|\d)/i.test(asked) && what === "buổi" ? `Lớp không có buổi điểm danh nào ${asked}.` : `Không có ${what} "${asked}".`;
+  throw new Ambiguous(`${text} Đang có: ${shown.map(label).join("; ")}`, what, asked, shown.map(item => ({ label: label(item), value: item.id })), true);
 }
 
 /** Chọn đúng một mục; nhiều mục cùng khớp thì báo ra để hỏi lại người dùng, không đoán. */
@@ -188,13 +194,16 @@ export class AssistantContext {
     const all = await this.sessions(courseId);
     if (!all.length) throw new HttpError(404, "Lớp chưa có buổi điểm danh nào.");
     if (!asked) return all.find(s => s.status === "open") ?? all[0];
-    return pickOne("buổi", asked, matchSessions(all, asked, this.now), sessionLabel);
+    const found = matchSessions(all, asked, this.now);
+    return found.length ? pickOne("buổi", asked, found, sessionLabel) : offer("buổi", asked, all, sessionLabel);
   }
 
   async findRoom(asked: string): Promise<Room> {
     const rooms = await fetchAll<Room>((from, to) => this.db.from("rooms").select("id,name").order("name").range(from, to));
     const wanted = key(asked.replace(/^\s*ph[òo]ng\s+/i, "")) || key(asked);
-    return pickOne("phòng", asked, bestMatches(rooms, r => r.id === asked, r => key(r.name) === wanted, r => key(r.name) === key(asked), r => key(r.name).includes(wanted)), r => r.name);
+    const found = bestMatches(rooms, r => r.id === asked, r => key(r.name) === wanted, r => key(r.name) === key(asked), r => key(r.name).includes(wanted));
+    // Phòng cùng tòa nhà đứng trước.
+    return found.length || !rooms.length ? pickOne("phòng", asked, found, r => r.name) : offer("phòng", asked, bestMatches(rooms, r => key(r.name).slice(0, 2) === wanted.slice(0, 2), () => true), r => r.name);
   }
 
   async findAssignment(asked: string, courseId?: string) {

@@ -26,7 +26,8 @@ const stateOf = (s: { status: string; closes_at: string }) => s.status === "open
 
 /** Từng buổi đã chốt của một sinh viên, mới nhất trước. */
 async function eachSession(ctx: AssistantContext, studentId: string, classOf: Map<string, ClassInfo>) {
-  let query: any = ctx.db.from("attendance").select("status,class_sessions!inner(title,opens_at,course_id,status)").eq("student_id", studentId).eq("class_sessions.status", "closed").in("class_sessions.course_id", [...classOf.keys()].slice(0, 200));
+  // Người gọi đã lọc theo lớp được xem; giảng viên không đọc được cột đánh dấu buổi đã xóa nên đọc bằng quyền máy chủ.
+  let query: any = (ctx.isStudent ? ctx.db : ctx.admin).from("attendance").select("status,class_sessions!inner(title,opens_at,course_id,status)").eq("student_id", studentId).eq("class_sessions.status", "closed").in("class_sessions.course_id", [...classOf.keys()].slice(0, 200));
   // Buổi đã xóa thì luật của cơ sở dữ liệu ẩn sẵn với sinh viên; cột này sinh viên không đọc được.
   if (!ctx.isStudent) query = query.is("class_sessions.deleted_at", null);
   const { data, error } = await query.limit(400);
@@ -455,6 +456,14 @@ export const readTools: Tool[] = [
       if (loai === "mot_buoi") { const s = await ctx.findSession(c.id, buoi); return { ten: "Điểm danh " + sessionLabel(s), link: `/api/sessions/${s.id}/report` }; }
       const path = { danh_sach_lop: "roster", bang_diem: "roster?loai=diem", chuyen_can_ca_ky: "report", bai_tap: "roster?loai=bai-tap" }[loai as string];
       return { ten: `${loai} ${c.code}`, link: `/api/courses/${c.id}/${path}` };
+    },
+  },
+  {
+    kind: "read", name: "giang_vien_chua_co_lop", roles: ["admin"], step: "Xem giảng viên chưa có lớp", description: "Giảng viên đang hoạt động mà chưa phụ trách lớp học phần nào.", fields: {},
+    async run(ctx) {
+      const busy = new Set((await ctx.classes()).filter(c => !c.archived).map(c => c.lecturer_id));
+      const all = await fetchAll<any>((from, to) => ctx.db.from("profiles").select("id,full_name,email").eq("role", "lecturer").eq("archived", false).order("full_name").order("id").range(from, to));
+      return cut(all.filter(p => !busy.has(p.id)).map(p => ({ ten: p.full_name, email: p.email })), 100);
     },
   },
   {

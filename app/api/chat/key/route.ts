@@ -5,10 +5,10 @@
  */
 import { z } from "zod";
 import { createErrorResponse, HttpError, requireUserForApi } from "@/lib/auth/current-user";
-import { clearPersonalSettings, savePersonalSettings, settingsFor } from "@/lib/chatbot/ai-settings";
-import { PROVIDER_NAMES, providerOfKey, SUGGESTED_MODELS, tryKey } from "@/lib/chatbot/model";
+import { clearPersonalSettings, personalSettings, savePersonalSettings, settingsFor } from "@/lib/chatbot/ai-settings";
+import { PROVIDER_NAMES, providerOfKey, SUGGESTED_MODELS, tryKey, UNKNOWN_KEY } from "@/lib/chatbot/model";
 
-const keySchema = z.object({ apiKey: z.string().trim().min(16).max(500), model: z.string().trim().max(100).optional() });
+const keySchema = z.object({ apiKey: z.string().trim().min(16).max(500).optional(), model: z.string().trim().max(100).optional() });
 
 async function status(userId: string) {
   const current = await settingsFor(userId);
@@ -27,9 +27,10 @@ export async function POST(request: Request) {
     const user = await requireUserForApi();
     const input = keySchema.safeParse(await request.json());
     if (!input.success) throw new HttpError(400, "Key quá ngắn hoặc không đúng dạng.");
-    const { apiKey, model } = input.data;
+    const { model } = input.data, apiKey = input.data.apiKey ?? (await personalSettings(user.id))?.apiKey; // bỏ trống key: chỉ đổi model
+    if (!apiKey) throw new HttpError(400, "Hãy dán key vào ô trên.");
     const provider = providerOfKey(apiKey);
-    if (!provider) throw new HttpError(400, "Chưa nhận ra key này. Dùng được key của OpenAI (sk-…), Claude (sk-ant-…) hoặc Gemini (AIza…).");
+    if (!provider) throw new HttpError(400, UNKNOWN_KEY);
     const settings = { provider, model: model || SUGGESTED_MODELS[provider], apiKey };
     await tryKey(settings);
     await savePersonalSettings(user.id, settings);

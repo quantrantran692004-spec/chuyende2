@@ -18,7 +18,8 @@ export function clauses(text: string, role: UserRole, classes: ClassInfo[] = [])
     const found = split(part), s = new Sentence(part, found, markClasses(found, classes)), h = (source: string) => w(source).test(s.t), q: Query = { s, head: s.t, role, now: new Date(), rooms: [] };
     return s.words.length >= 2 && h(DOING) && skills.some(skill => skill.roles.includes(role) && skill.on(h, q));
   });
-  if (!works) return [text];
+  // "Đổi máy mới rồi làm sao điểm danh": vế sau hỏi cách làm, cả câu là một câu hỏi.
+  if (!works || parts.slice(1).some(part => /^(?:thì |thi )?(?:làm sao|lam sao|làm thế nào|lam the nao|phải làm|phai lam|cách|cach)(?![\p{L}])/iu.test(part))) return [text];
   parts[parts.length - 1] += rest;
   return parts;
 }

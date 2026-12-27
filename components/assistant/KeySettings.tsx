@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { KeyFields } from "./KeyFields";
 import styles from "./assistant.module.css";
 
 export type KeyStatus = { source: "personal" | "shared" | "none"; provider?: string; model?: string; last4?: string };
@@ -17,26 +18,22 @@ export function KeySettings({ status, isAdmin, onChange, onClose }: { status: Ke
       const response = await fetch("/api/chat/key", { method, headers: { "content-type": "application/json" }, body: body && JSON.stringify(body) });
       const answer = await response.json();
       if (response.ok) onChange(answer);
-      setMessage({ ok: response.ok, text: response.ok ? method === "POST" ? "Key dùng được. Trợ lý sẽ dùng key này." : "Đã bỏ key riêng." : answer.message ?? "Không lưu được." });
+      setMessage({ ok: response.ok, text: response.ok ? method === "POST" ? "Key dùng được, đã lưu làm dự phòng." : "Đã bỏ key riêng." : answer.message ?? "Không lưu được." });
       return response.ok;
     } catch { setMessage({ ok: false, text: "Mất kết nối. Hãy thử lại." }); return false; }
     finally { setBusy(false); }
   }
 
   return <div className={styles.keys}>
-    <p>{!status ? "Đang kiểm tra key…" : status.source === "none" ? "Chưa có key AI nào, trợ lý mới chỉ tra cứu theo từ khóa." :
-      <>Đang dùng <strong>{status.source === "personal" ? `key riêng của bạn (…${status.last4})` : "key chung của trường"}</strong>: {status.provider}, {status.model}.</>}</p>
+    <p>Trợ lý chạy ngay trong web, không cần key. Có key thì câu nào trợ lý chưa hiểu mới hỏi tới AI bên ngoài.</p>
+    <p>{!status ? "Đang kiểm tra key…" : status.source === "none" ? "Hiện chưa gắn key dự phòng." :
+      <>Key dự phòng: <strong>{status.source === "personal" ? `key riêng của bạn (…${status.last4})` : "key chung của trường"}</strong>: {status.provider}, {status.model}.</>}</p>
     <form onSubmit={async event => {
       event.preventDefault();
       const form = event.currentTarget, data = new FormData(form);
-      if (await send("POST", { apiKey: data.get("apiKey"), model: data.get("model") || undefined })) form.reset();
+      if (await send("POST", { apiKey: String(data.get("apiKey")).trim() || undefined, model: data.get("model") || undefined })) form.reset();
     }}>
-      <label className="label">Key của bạn
-        <input className="input mt-2" name="apiKey" type="password" autoComplete="off" required minLength={16} maxLength={500} placeholder="Dán key OpenAI, Claude hoặc Gemini" />
-      </label>
-      <label className="label">Model (để trống để tự chọn)
-        <input className="input mt-2" name="model" maxLength={100} autoComplete="off" spellCheck={false} />
-      </label>
+      <KeyFields saved={status?.source === "personal" ? status.last4 : undefined} label="Key của bạn" />
       <div className={styles.actions}>
         <button className="btn-primary" disabled={busy}>{busy ? "Đang thử key…" : "Thử và lưu"}</button>
         {status?.source === "personal" && <button type="button" className="btn-outline" disabled={busy} onClick={() => send("DELETE")}>Bỏ key riêng</button>}

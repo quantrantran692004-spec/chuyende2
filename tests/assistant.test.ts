@@ -25,7 +25,7 @@ import { runAgent, toolsFor } from "@/lib/chatbot/agent";
 import type { AgentEvent } from "@/lib/chatbot/hands";
 import { matchClasses, matchPeople, matchSessions, pickOne } from "@/lib/chatbot/context";
 import { alternate } from "@/lib/chatbot/history";
-import { explainFailure, openSession, providerOfKey, type ToolCall } from "@/lib/chatbot/model";
+import { explainFailure, listModels, openSession, providerOfKey, type ToolCall } from "@/lib/chatbot/model";
 import { cleanArgs, NEW_PASSWORD, number, rows as rowsField, text, vietnamTime } from "@/lib/chatbot/tool";
 
 beforeEach(() => {
@@ -193,8 +193,19 @@ describe("nói chuyện với từng nhà cung cấp", () => {
     await openSession({ provider: "openai", model: "gpt-4o-mini", apiKey: "k" }, "", [], [{ role: "user", content: "x" }]).next(new AbortController().signal);
     expect(models).toEqual(["gpt-4o-mini", "gpt-6-luna"]);
   });
+  it("danh sách model: bỏ model đã ngừng và model không trò chuyện, model nên dùng đứng đầu, key không nằm trong địa chỉ", async () => {
+    const urls: string[] = [];
+    const answer = (body: object) => vi.stubGlobal("fetch", vi.fn(async (url: string) => { urls.push(url); return Response.json(body); }));
+    answer({ data: [["gpt-6.3-astra", 9, null], ["gpt-6-luna", 5, null], ["gpt-4o", 1, "2020-01-14"], ["gpt-5.1", 2, "2999-04-01"], ["gpt-realtime-3", 8, null], ["text-embedding-4", 3, null], ["gpt-6-luna-2026-09-01", 5, null]].map(([id, created, shutdown_date]) => ({ id, created, shutdown_date })) });
+    expect(await listModels("openai", "bi-mat")).toEqual([{ id: "gpt-6-luna", label: "gpt-6-luna (nên dùng)" }, { id: "gpt-6.3-astra", label: "gpt-6.3-astra" }, { id: "gpt-5.1", label: "gpt-5.1, ngừng 01/04/2999" }]);
+    answer({ data: [{ id: "claude-opus-5-6", display_name: "Claude Opus 5.6", lifecycle: "active", retires_at: null }, { id: "claude-haiku-5-5", display_name: "Claude Haiku 5.5", lifecycle: "active", retires_at: null }] });
+    expect((await listModels("anthropic", "bi-mat")).map(m => m.id)).toEqual(["claude-haiku-5-5", "claude-opus-5-6"]);
+    answer({ models: [{ name: "models/gemini-3.8-flash", displayName: "Gemini 3.8 Flash", supportedGenerationMethods: ["generateContent"] }, { name: "models/gemini-3.8-flash-image", supportedGenerationMethods: ["generateContent"] }, { name: "models/gemini-embedding-2", supportedGenerationMethods: ["embedContent"] }] });
+    expect(await listModels("gemini", "bi-mat")).toEqual([{ id: "gemini-3.8-flash", label: "Gemini 3.8 Flash (nên dùng)" }]);
+    expect(urls.join()).not.toContain("bi-mat");
+  });
   it("nhận ra nhà cung cấp từ key và không nhắc lại key trong thông báo lỗi", () => {
-    expect(["sk-ant-api03-x", "sk-proj-x", "AIzaSy", "abc"].map(providerOfKey)).toEqual(["anthropic", "openai", "gemini", null]);
+    expect(["sk-ant-api03-x", "sk-proj-x", "AIzaSy", "AQ.Ab8x", "abc"].map(providerOfKey)).toEqual(["anthropic", "openai", "gemini", "gemini", null]);
     expect(explainFailure(401, "Incorrect API key provided: sk-abcd1234").message).not.toContain("sk-abcd");
   });
 });

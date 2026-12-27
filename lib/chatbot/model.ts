@@ -25,13 +25,15 @@ export const SUGGESTED_MODELS: Record<AiProviderName, string> = {
   gemini: "gemini-3.8-flash",
 };
 
-/** Đoán nhà cung cấp từ dạng key để người dùng chỉ cần dán key. */
+/** Đoán nhà cung cấp từ dạng key để người dùng chỉ cần dán key. Key Gemini tạo từ 28/5/2026 mở đầu bằng "AQ.", key cũ bằng "AIza". */
 export function providerOfKey(key: string): AiProviderName | null {
   if (key.startsWith("sk-ant-")) return "anthropic";
   if (key.startsWith("sk-")) return "openai";
   if (/^(AIza|AQ\.)/.test(key)) return "gemini";
   return null;
 }
+
+export const UNKNOWN_KEY = "Chưa nhận ra key này. Dùng được key của OpenAI (sk-…), Claude (sk-ant-…) hoặc Gemini (AQ.… hoặc AIza…).";
 
 /** Gồm cả phần suy nghĩ của mô hình, nên không đặt sát độ dài câu trả lời. */
 const MAX_OUTPUT_TOKENS = 8000;
@@ -53,10 +55,11 @@ export function explainFailure(status: number, body: string) {
   return new ProviderError(`Nhà cung cấp AI từ chối yêu cầu (mã ${status}). Hãy kiểm tra tên model ở phần gắn key.`);
 }
 
-async function post(url: string, headers: Record<string, string>, body: unknown, signal: AbortSignal): Promise<any> {
+/** Có `body` thì gửi lên, không có thì chỉ đọc. */
+async function call(url: string, headers: Record<string, string>, signal: AbortSignal, body?: unknown): Promise<any> {
   for (let attempt = 0; ; attempt++) {
     try {
-      const response = await fetch(url, { method: "POST", redirect: "error", signal, headers: { "content-type": "application/json", ...headers }, body: JSON.stringify(body) });
+      const response = await fetch(url, { redirect: "error", signal, ...(body ? { method: "POST", headers: { "content-type": "application/json", ...headers }, body: JSON.stringify(body) } : { headers }) });
       if (response.ok) return await response.json();
       const failure = explainFailure(response.status, (await response.text().catch(() => "")).slice(0, 2000));
       if (failure.kind !== "retry" || attempt) throw failure;
@@ -67,6 +70,32 @@ async function post(url: string, headers: Record<string, string>, body: unknown,
     }
     await new Promise(resolve => setTimeout(resolve, 1500));
   }
+}
+
+const post = (url: string, headers: Record<string, string>, body: unknown, signal: AbortSignal) => call(url, headers, signal, body);
+
+export type ModelChoice = { id: string; label: string };
+type Listed = { id: string; name?: string; ends?: string | null; gone?: boolean };
+
+/** Hỏi nhà cung cấp xem key này gọi được những model nào. */
+const LISTS: Record<AiProviderName, (key: string, signal: AbortSignal) => Promise<Listed[]>> = {
+  openai: async (key, signal) => ((await call("https://api.openai.com/v1/models", { authorization: "Bearer " + key }, signal)).data as any[])
+    .sort((a, b) => b.created - a.created).map(m => ({ id: m.id, ends: m.shutdown_date })),
+  anthropic: async (key, signal) => ((await call("https://api.anthropic.com/v1/models?limit=1000", { "x-api-key": key, "anthropic-version": "2023-06-01" }, signal)).data as any[])
+    .map(m => ({ id: m.id, name: m.display_name, ends: m.lifecycle === "active" ? null : m.retires_at, gone: m.lifecycle === "retired" })),
+  gemini: async (key, signal) => ((await call("https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000", { "x-goog-api-key": key }, signal)).models as any[])
+    .filter(m => m.supportedGenerationMethods?.includes("generateContent")).map(m => ({ id: m.name.replace(/^models\//, ""), name: m.displayName })),
+};
+const CHAT_MODELS: Record<AiProviderName, RegExp> = { openai: /^(gpt-|o\d)/, anthropic: /^claude-/, gemini: /^gemini-/ };
+/** Model làm ảnh, giọng nói, tìm kiếm… và các bản đóng băng theo ngày: không dùng cho trợ lý. */
+const OTHER_MODELS = /audio|realtime|transcri|tts|image|live|search|embed|moderation|instruct|codex|research|robotics|computer|preview|-exp|-latest|chat-|-\d{4}-\d{2}-\d{2}$|-\d{4}$|-00\d$/;
+
+export async function listModels(provider: AiProviderName, apiKey: string): Promise<ModelChoice[]> {
+  const now = new Date().toISOString(), best = SUGGESTED_MODELS[provider];
+  const usable = (await LISTS[provider](apiKey, AbortSignal.timeout(15000)))
+    .filter(m => CHAT_MODELS[provider].test(m.id) && !OTHER_MODELS.test(m.id) && !m.gone && !(m.ends && m.ends < now.slice(0, 10)));
+  usable.sort((a, b) => Number(b.id === best) - Number(a.id === best) || Number(!!a.ends) - Number(!!b.ends));
+  return usable.map(m => ({ id: m.id, label: (m.name ?? m.id) + (m.id === best ? " (nên dùng)" : m.ends ? `, ngừng ${m.ends.slice(0, 10).split("-").reverse().join("/")}` : "") }));
 }
 
 export function openSession(settings: AiSettings, system: string, tools: ToolSpec[], history: ChatMessage[]): ModelSession {
@@ -80,8 +109,11 @@ export function openSession(settings: AiSettings, system: string, tools: ToolSpe
       try { return await session.next(model, signal); }
       catch (error) {
         // Nhà cung cấp hay ngừng model cũ: chuyển sang model gợi ý thay vì để trợ lý chết hẳn.
-        const spare = SUGGESTED_MODELS[settings.provider];
-        if (!(error instanceof ProviderError) || error.kind !== "model" || model === spare) throw error;
+        const best = SUGGESTED_MODELS[settings.provider];
+        if (!(error instanceof ProviderError) || error.kind !== "model") throw error;
+        // Model gợi ý cũng bị ngừng thì hỏi nhà cung cấp xem key này còn dùng được model nào.
+        const spare = model !== best ? best : (await listModels(settings.provider, settings.apiKey).catch(() => [])).find(choice => choice.id !== best)?.id;
+        if (!spare) throw error;
         model = spare;
         return await session.next(model, signal);
       }

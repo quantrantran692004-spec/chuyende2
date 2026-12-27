@@ -66,7 +66,7 @@ const ROUTES: [pattern: RegExp, handlers: Partial<Record<Call["method"], Handler
   [/^\/da-doc$/, { POST: markRead }],
 ];
 
-type Outcome = { ok: boolean; message?: string; ids: { id?: string; courseId?: string } };
+type Outcome = { ok: boolean; message?: string; /** Ghi nhiều người trong một lượt mà vài người không ghi được. */ failed?: number; ids: { id?: string; courseId?: string } };
 
 async function send(call: Call, password?: string): Promise<Outcome> {
   for (const [pattern, handlers] of ROUTES) {
@@ -75,7 +75,7 @@ async function send(call: Call, password?: string): Promise<Outcome> {
     const body = call.body && JSON.stringify(call.body, (_key, value) => value === NEW_PASSWORD ? temporaryPassword() : value === TYPED_PASSWORD ? password : value);
     const response = await handler(new Request("http://tro-ly.local" + call.path, { method: call.method, headers: { "content-type": "application/json" }, body }), { params: Promise.resolve({ id: match[1] }) });
     const answer = await response.json().catch(() => ({}));
-    return { ok: response.ok, message: answer.message, ids: { id: answer.id, courseId: answer.courseId } };
+    return { ok: response.ok, message: answer.message, failed: answer.failed, ids: { id: answer.id, courseId: answer.courseId } };
   }
   throw new HttpError(400, "Trợ lý không làm được việc này.");
 }
@@ -91,6 +91,8 @@ export async function runPlan(plan: Plan, password?: string): Promise<Result> {
 
   const failures = outcomes.flatMap((outcome, index) => outcome.ok ? [] : [(plan.calls[index].label ? plan.calls[index].label + ": " : "") + (outcome.message ?? "Không thực hiện được.")]);
   const passed = outcomes.length - failures.length, ids = outcomes.find(outcome => outcome.ok)?.ids ?? {};
+  const missed = outcomes.reduce((sum, outcome) => sum + (outcome.ok ? outcome.failed ?? 0 : 0), 0);
+  if (missed) return { ok: true, message: "Xong một phần.", failures: [...failures, `${missed} sinh viên chưa ghi được. Mở bảng điểm danh để xem ai còn thiếu.`], links: plan.links ?? [] };
   return {
     ok: passed > 0,
     message: !passed ? failures.length > 1 ? "Không thực hiện được." : failures[0] : failures.length ? `Xong ${passed}/${outcomes.length} mục.` : plan.done ?? outcomes[0].message ?? "Đã xong.",

@@ -31,6 +31,11 @@ const answers: Record<string, (out: any, q: Query, args: Record<string, any>) =>
       return say(`Số lớp đang dạy của từng giảng viên:\n${lines([...byName].sort((a, b) => b[1].length - a[1].length).map(([name, codes]) => `**${name}**: ${codes.length} lớp (${codes.slice(0, 12).join(", ")}${codes.length > 12 ? "…" : ""})`))}`, link("Giảng viên", "/quan-tri/giang-vien"));
     }
     if (!out.tong) return say(args.thieu ? `Không có lớp nào ${what}.` : args.tim ? `Không có lớp nào khớp "${clean(args.tim)}".` : q.role === "student" ? "Bạn chưa ở lớp học phần nào." : `Không có lớp nào ${what}.`);
+    if (q.role !== "student" && q.s.has("(?:dong|it|nhieu)(?: \\S+){0,2} (?:nhat|hon)")) {
+      const named = q.s.entities("lop").flatMap(word => word.entity!.found as { id: string }[]).map(c => c.id), few = q.s.has("it(?: \\S+){0,2} (?:nhat|hon)");
+      const list = out.lop.filter((c: any) => !named.length || named.some(id => c.link.endsWith(id))).sort((a: any, b: any) => (b.si_so - a.si_so) * (few ? -1 : 1));
+      return say(`Lớp ${few ? "ít" : "đông"} sinh viên nhất trước:\n${lines(list.map((c: any) => `[${clean(c.ma)}](${c.link}): ${c.si_so} sinh viên`), 10)}`);
+    }
     if (wantsCount(q, "(?:lop|mon|hoc_phan)")) return say(`Có **${out.tong} lớp** ${what}: ${out.lop.slice(0, 20).map((c: any) => clean(c.ma)).join(", ")}${out.tong > 20 ? "…" : "."}`, link("Danh sách lớp", q.role === "student" ? "/lop" : "/giang-vien/lop"));
     return say(`Có **${out.tong} lớp** ${args.tim ? `khớp "${clean(args.tim)}"` : what}:\n${lines(out.lop.map(row))}`, out.tong > SHOWN && link("Danh sách lớp", "/giang-vien/lop"));
   },
@@ -43,7 +48,7 @@ const answers: Record<string, (out: any, q: Query, args: Record<string, any>) =>
       return total ? say(`${name} có **${total} sinh viên**:\n${lines(out.sinh_vien.danh_sach.map((p: any) => dash(who(p), clean(p.lop_hanh_chinh))), 60)}`, link("Danh sách sinh viên", out.link + "/sinh-vien"), link("Tải Excel", `/api/courses/${out.link.split("/").pop()}/roster`))
         : say(`${name} chưa có sinh viên nào.`, link("Thêm sinh viên", out.link + "/them-sinh-vien"));
     }
-    if (q.s.has("ai day|giang_vien|ai phu_trach")) return say(out.giang_vien ? `${name} do **${clean(out.giang_vien)}** phụ trách.` : `${name} chưa có giảng viên.`, open);
+    if (q.s.has("ai(?: dang)? day|giang_vien|ai(?: dang)? phu_trach")) return say(out.giang_vien ? `${name} do **${clean(out.giang_vien)}** phụ trách.` : `${name} chưa có giảng viên.`, open);
     return say(`${name}, ${clean(out.hoc_ky)}${out.da_luu_tru ? ", đã lưu trữ" : ""}:\n` + lines([
       "Giảng viên: " + clean(out.giang_vien ?? "chưa có"), ...(out.si_so !== undefined ? [`Sĩ số: ${out.si_so}/${out.toi_da}`] : []), "Phòng: " + clean(out.phong_mac_dinh ?? "chưa đặt"), "Lịch học: " + (out.lich_hoc.join(", ") || "chưa có"),
       "Lịch thi: " + (out.lich_thi.map(clean).join("; ") || "chưa có"), `Bài tập: ${out.bai_tap.length}`, `Buổi điểm danh: ${out.so_buoi}${out.buoi_gan_day[0] ? ", gần nhất " + clean(out.buoi_gan_day[0]) : ""}`,
@@ -100,12 +105,23 @@ const answers: Record<string, (out: any, q: Query, args: Record<string, any>) =>
     const lop = clean(String(out.lop).split(" · ")[0]);
     if (out.danh_sach) {
       if (!out.tong) return say(`Lớp ${lop} chưa có buổi điểm danh nào.`);
-      return say(`Lớp ${lop} đã có **${out.tong} buổi** điểm danh:\n${lines(out.danh_sach.map((s: any) => `[${clean(s.buoi)}](${s.link}) ${s.mo_luc}: có mặt ${s.co_mat}, vắng ${s.vang}${s.co_phep ? ", có phép " + s.co_phep : ""}${s.cho_duyet ? ", chờ duyệt " + s.cho_duyet : ""}${s.trang_thai === "Đã đóng" ? "" : " · " + s.trang_thai}`), 20)}`);
+      if (q.s.has("thang nay_?|trong thang")) {
+        const month = formatDate(q.now).slice(3), list = out.danh_sach.filter((s: any) => String(s.mo_luc).endsWith(month));
+        out = { tong: list.length, danh_sach: list };
+        if (!list.length) return say(`Tháng này lớp ${lop} chưa có buổi điểm danh nào.`);
+      }
+      return say(`Lớp ${lop} đã có **${out.tong} buổi** điểm danh${q.s.has("thang nay_?|trong thang") ? " trong tháng này" : ""}:\n${lines(out.danh_sach.map((s: any) => `[${clean(s.buoi)}](${s.link}) ${s.mo_luc}: có mặt ${s.co_mat}, vắng ${s.vang}${s.co_phep ? ", có phép " + s.co_phep : ""}${s.cho_duyet ? ", chờ duyệt " + s.cho_duyet : ""}${s.trang_thai === "Đã đóng" ? "" : " · " + s.trang_thai}`), 20)}`);
     }
     const open = link("Bảng điểm danh", out.link), head = `**${clean(out.buoi)}** lớp ${lop}`, closed = out.trang_thai === "Đã đóng";
     const names = (group: string): string[] => (out[group] ?? []).map((item: any) => typeof item === "string" ? clean(item) : clean(item.ten) + (item.ly_do?.length ? ": " + clean([item.ly_do].flat().join(", ")) : ""));
     const size = (group: string) => group === "Chưa quét" ? out.so_chua_quet ?? 0 : out.so_luong[group] ?? 0;
     const group = (name: string, label: string) => size(name) ? `${head}: **${size(name)} bạn** ${label}:\n${lines(names(name))}` : `${head}: không có bạn nào ${label}.`;
+    // Hỏi đích danh ("Minh buổi 5 có đi không") thì chỉ trả lời về người đó.
+    const about = q.s.words.flatMap(word => word.entity?.kind === "nguoi" ? word.entity.found as { full_name: string }[] : []).map(p => clean(p.full_name));
+    if (about.length) {
+      const seen = ["Có mặt", "Vắng", "Có phép", "Chờ duyệt", "Chưa quét"].flatMap(group => names(group).filter(line => about.some(name => line.startsWith(name))).map(line => `${line}: **${group.toLowerCase()}**`));
+      if (seen.length) return say(`${head}:\n${lines(seen)}`, open);
+    }
     if (q.s.has("chot chua|da chot|dong chua|da dong|chua chot")) return say(closed ? `${head} đã chốt lúc ${out.dong_luc}.` : `${head} chưa chốt, trạng thái: ${out.trang_thai.toLowerCase()}.`, open);
     if (q.s.has("chua (?:quet|diem_danh|den|co_mat)")) return say(closed ? group("Vắng", "vắng") + "\nBuổi đã chốt nên người chưa quét đã được ghi vắng." : group("Chưa quét", "chưa quét"), open);
     if (q.s.has("co_phep|phep")) return say(group("Có phép", "nghỉ có phép"), open);
@@ -149,10 +165,17 @@ const answers: Record<string, (out: any, q: Query, args: Record<string, any>) =>
     }
     if (!rows.length) return say(`Lớp ${lop} chưa có sinh viên.`);
     if (!rows.some(r => r.qua_trinh !== null || r.thi !== null)) return say(`Lớp ${lop} chưa nhập điểm.`, open);
-    if (q.s.has("cao nhat|gioi nhat|thap nhat|kem nhat|trung_binh")) {
+    if (q.s.has("pho diem|phan bo|xep loai|bao_nhieu (?:ban |em |sinh_vien |nguoi )?(?:duoc |loai )?(?:a|b|c|d|f)|ty le (?:qua|dat|truot|rot)")) {
+      if (!having.length) return say(`Lớp ${lop} chưa có điểm ${name}.`, open);
+      const steps: [string, number, number][] = [["A (từ 8,5)", 8.5, 11], ["B (7 tới 8,4)", 7, 8.5], ["C (5,5 tới 6,9)", 5.5, 7], ["D (4 tới 5,4)", 4, 5.5], ["Dưới 4, không đạt", -1, 4]];
+      return say(`Phổ điểm ${name} lớp ${lop}, ${having.length}/${out.si_so} bạn đã có điểm:\n${lines(steps.map(([label, from, to]) => `${label}: ${having.filter(r => r[column] >= from && r[column] < to).length} bạn`))}`, open);
+    }
+    if (q.s.has("cao nhat|gioi nhat|top|thap nhat|kem nhat|trung_binh")) {
       if (!having.length) return say(`Lớp ${lop} chưa có điểm ${name}.`, open);
       const low = q.s.has("thap nhat|kem nhat"), best = low ? having.at(-1)![column] : having[0][column], average = having.reduce((sum, r) => sum + Number(r[column]), 0) / having.length;
       if (q.s.has("trung_binh")) return say(`Điểm ${name} trung bình lớp ${lop}: **${point(average)}** (${having.length}/${out.si_so} bạn đã có điểm). Cao nhất ${point(having[0][column])}, thấp nhất ${point(having.at(-1)![column])}.`, open);
+      const top = Number(/(?:^| )(?:top|hang) (\d{1,2})(?= |$)|(?:^| )(\d{1,2}) (?:ban|em|sinh_vien|nguoi)(?: \S+){0,4} (?:cao|thap|gioi|kem) nhat/.exec(q.s.t)?.slice(1).find(Boolean) ?? 0);
+      if (top > 1) return say(`${top} bạn điểm ${name} ${low ? "thấp" : "cao"} nhất lớp ${lop}:\n${lines((low ? [...having].reverse() : having).slice(0, top).map(r => `${who(r)}: ${point(r[column])}`))}`, open);
       return say(`Điểm ${name} ${low ? "thấp" : "cao"} nhất lớp ${lop} là **${point(best)}**: ${having.filter(r => r[column] === best).slice(0, 8).map(who).join(", ")}.`, open);
     }
     return say(`Điểm lớp ${lop}, ${rows.filter(r => r.tong !== null).length}/${out.si_so} bạn đã có tổng kết:\n${lines(rows.map(r => `${who(r)}: ${full(r)}`))}`, open);
@@ -202,7 +225,7 @@ const answers: Record<string, (out: any, q: Query, args: Record<string, any>) =>
   tong_quan(out, q) {
     const items: [string, string, unknown][] = [["sinh_vien", "sinh viên", out.sinh_vien], ["giang_vien", "giảng viên", out.giang_vien], ["phong", "phòng học", out.phong], ["hoc_phan|mon", "học phần", out.hoc_phan]];
     const open = `Đang mở điểm danh: ${out.buoi_dang_mo ? `**${out.buoi_dang_mo} buổi** (lớp ${out.lop_dang_mo.map(clean).join(", ")})` : "không có buổi nào"}`;
-    if (q.s.has("dang mo|mo diem_danh|dang diem_danh")) return say(open + ".");
+    if (q.s.has("dang mo|mo diem_danh|dang diem_danh|dang co(?: \\S+){1,3} mo|co (?:buoi|lop) nao(?: \\S+)? mo")) return say(open + ".");
     const one = !q.s.has("tong quan|tinh hinh|thong ke chung|tom tat|bao cao nhanh") && (items.find(([words, , value]) => q.s.has(words) && value !== undefined) ?? (q.s.has("lop") ? ["", "lớp đang hoạt động", out.lop_dang_hoat_dong] as const : undefined));
     if (one) return say(`${q.role === "admin" ? "Toàn trường có" : "Bạn có"} **${Number(one[2]).toLocaleString("vi-VN")} ${one[1]}**.`);
     return say(`${q.role === "admin" ? "Toàn trường" : "Các lớp của bạn"} hiện có:\n${lines([`${out.lop_dang_hoat_dong} lớp đang hoạt động, ${out.lop_co_lich_hom_nay} lớp có lịch hôm nay`, ...items.filter(([, , value]) => value !== undefined).map(([, label, value]) => `${value} ${label}`), open])}`);
@@ -242,9 +265,12 @@ const answers: Record<string, (out: any, q: Query, args: Record<string, any>) =>
     const asked = groups.filter(([words]) => q.s.has(words)), shown = (asked.length ? asked : groups).filter(([, , page]) => page.tong > 0), expired: string[] = asked.length ? [] : out.buoi_het_gio_chua_chot;
     if (!shown.length && !expired.length) return say(asked.length ? `Không có ${asked.map(([, label]) => label).join(" hay ")} nào đang chờ.` : "Không có việc nào đang chờ bạn xử lý.");
     const codes = (page: Page<string>) => [...new Set(page.danh_sach.map(line => line.split(":")[0]))];
-    return { text: [...shown.map(([, label, page]) => `**${page.tong} ${label}**\n${lines(page.danh_sach, 12)}`), ...(expired.length ? [`**${expired.length} buổi hết giờ chưa chốt**\n${lines(expired.map(clean), 12)}`] : [])].join("\n"),
+    const scans = shown.some(([, , , approve]) => /quét|ngoài/.test(approve));
+    return { links: scans ? [{ label: "Xem ảnh và duyệt", href: "/giang-vien/duyet" }] : undefined, text: [...shown.map(([, label, page]) => `**${page.tong} ${label}**\n${lines(page.danh_sach, 12)}`), ...(expired.length ? [`**${expired.length} buổi hết giờ chưa chốt**\n${lines(expired.map(clean), 12)}`] : [])].join("\n"),
       choices: [...shown.flatMap(([, , page, approve]) => codes(page).slice(0, 2).map(code => `Duyệt hết ${approve} lớp ${code}`)), ...expired.slice(0, 2).map(line => `Chốt điểm danh lớp ${line.split(":")[0]}`)].slice(0, 5) };
   },
+
+  giang_vien_chua_co_lop(out) { return say(out.tong ? `**${out.tong} giảng viên** chưa phụ trách lớp nào:\n${lines(out.danh_sach.map((p: any) => dash(clean(p.ten), clean(p.email))))}` : "Giảng viên nào cũng đang có lớp.", link("Giảng viên", "/quan-tri/giang-vien")); },
 
   chua_gan_may(out) {
     const where = out.lop ? `Lớp ${clean(out.lop)}` : "Các lớp đang hoạt động";
@@ -252,7 +278,7 @@ const answers: Record<string, (out: any, q: Query, args: Record<string, any>) =>
     return say(out.tong ? `${where} có **${out.tong}/${out.so_sinh_vien} sinh viên** chưa gắn máy điểm danh:\n${lines(out.danh_sach.map((p: any) => dash(who(p), clean(p.lop_hanh_chinh))), 40)}` : `${where}: cả ${out.so_sinh_vien} sinh viên đã gắn máy điểm danh.`);
   },
 
-  tai_file(out) { return say(`File Excel **${clean(out.ten).replace(/^danh_sach_lop/, "Danh sách lớp").replace(/^bang_diem/, "Bảng điểm lớp").replace(/^chuyen_can_ca_ky/, "Chuyên cần cả kỳ lớp")}** đã sẵn sàng, bấm để tải:`, link("Tải Excel", out.link)); },
+  tai_file(out) { return say(`File Excel **${clean(out.ten).replace(/^danh_sach_lop/, "Danh sách lớp").replace(/^bang_diem/, "Bảng điểm lớp").replace(/^chuyen_can_ca_ky/, "Chuyên cần cả kỳ lớp").replace(/^bai_tap/, "Tình hình nộp bài lớp")}** đã sẵn sàng, bấm để tải:`, link("Tải Excel", out.link)); },
 
   tra_du_lieu(out, q, args) {
     const rows: any[] = out.danh_sach ?? [], total = out.tong ?? rows.length, more = total > rows.length ? `, đang hiện ${Math.min(rows.length, SHOWN)}` : "";

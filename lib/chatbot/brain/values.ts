@@ -106,10 +106,12 @@ export function periodsIn(s: Sentence): { start?: number; length?: number } {
 export const partOfDay = (s: Sentence) => s.has("sang|sang nay_?|sang mai") && !s.has("(?:chuyen|doi|dich) .* sang") ? 1 : s.has("chieu|chieu nay_?|chieu mai") ? 6 : s.has("toi_|toi nay_?|toi mai") ? 11 : undefined;
 
 const REASON = /(?<![^ ])(?:ly_do(?: la| :)?|vi ly_do|vi|do|tai|boi vi|boi|bi|nhan_xet)(?: vi| la| :)? (?<v>.+)$/;
+/** "ốm", "sốt" là lý do thật nhưng quá ngắn để gửi: viết thành "bị ốm". */
+export const fullReason = (text: string) => /^(?:ốm|om|sốt|sot|mệt|met|đau|dau|bệnh|benh)$/i.test(text.trim()) ? "bị " + text.trim().toLowerCase() : text.trim().length >= 3 ? text : undefined;
 export function reasonIn(s: Sentence): string | undefined {
   const labelled = /(?<![^ ])ly_do(?: la| :| vi)* (?<v>.+)$/;
   const found = s.find(labelled) ?? s.find(REASON) ?? s.find(/^[^:]+ : (?<v>.+)$/);
-  return found && found.raw.length >= 3 ? found.raw : undefined;
+  return found ? fullReason(found.raw) : undefined;
 }
 
 const QUOTE = (s: Sentence) => s.words.map((word, index) => ({ word, index })).filter(({ word }) => word.entity?.kind === "chu");

@@ -98,3 +98,33 @@ it("câu hỏi, câu phủ định và tên người lạ không thành lệnh s
   expect(reading).toMatchObject({ args: { nguoi: "Trần Thị Mai" } });
   expect(lan).toBeTruthy();
 });
+
+it("xem ảnh quét, duyệt điểm danh thì trỏ tới trang duyệt của lớp", async () => {
+  for (const text of ["xem ảnh quét lớp cs101", "xem ảnh lúc quét của lớp cs101", "duyệt điểm danh lớp cs101 ở đâu", "mở trang duyệt điểm danh lớp cs101"])
+    expect(await understand(text, world("lecturer")), text).toMatchObject({ kind: "say", said: { links: [{ href: `/giang-vien/lop/${CS101}/duyet` }] } });
+  for (const text of ["duyệt điểm danh ở đâu", "cho tôi xem hình các bạn quét mã"])
+    expect(await understand(text, world("lecturer")), text).toMatchObject({ kind: "say", said: { links: [{ href: "/giang-vien/duyet" }] } });
+  expect(nameOf(await understand("bao nhiêu bạn trượt cs101", world("lecturer")))).toBe("xem_diem");
+  expect(await understand("Minh cs101 được mấy điểm", world("lecturer"))).toMatchObject({ args: { sinh_vien: minh, lop: CS101 } });
+});
+
+it("ghi cả lớp trong một câu; sinh viên hỏi điểm người khác thì từ chối", async () => {
+  for (const text of ["ghi cả lớp cs101 có mặt", "điểm danh cả lớp cs101 có mặt hết", "cả lớp cs101 có mặt, ghi giúp tôi"])
+    expect(await understand(text, world("lecturer")), text).toMatchObject({ kind: "run", skill: { id: "sua_diem_danh" }, args: { sinh_vien: ["tat ca"], trang_thai: "co_mat", lop: CS101 } });
+  expect(nameOf(await understand("tạo mã điểm danh cho cả lớp cs101", world("lecturer")))).toBe("mo_qr");
+  expect(nameOf(await understand("tải tình hình nộp bài lớp cs101", world("lecturer")))).toBe("tai_file");
+  expect(await understand("điểm của Lan bao nhiêu", world("student"))).toMatchObject({ kind: "say" });
+  expect(nameOf(await understand("điểm của tôi bao nhiêu", world("student")))).toBe("xem_diem");
+});
+
+it("lý do ngắn, hỏi chen ngang và việc nối tiếp", async () => {
+  expect(await understand("xin phép buổi 3 cs101 vì ốm", world("student"))).toMatchObject({ kind: "run", args: { ly_do: "bị ốm" } });
+  const [, extend, close] = await chat("lecturer", "tạo mã qr cs101", "nới thêm 15 phút", "chốt luôn đi");
+  expect(extend).toMatchObject({ skill: { id: "gia_han_buoi" }, args: { lop: CS101 } });
+  expect(close).toMatchObject({ skill: { id: "chot_buoi" }, args: { lop: CS101 } });
+  const [asked, aside] = await chat("student", "xin đổi máy", "điểm của tôi bao nhiêu");
+  expect(asked).toMatchObject({ kind: "ask", field: "ly_do" });
+  expect(nameOf(aside)).toBe("xem_diem");
+  expect(await understand("cho lớp cs101 nghỉ tuần sau", world("lecturer"))).toMatchObject({ kind: "ask", field: "noi_dung", args: { lop: CS101 } });
+  expect(nameOf(await understand("giảng viên nào chưa có lớp", world("admin")))).toBe("giang_vien_chua_lop");
+});

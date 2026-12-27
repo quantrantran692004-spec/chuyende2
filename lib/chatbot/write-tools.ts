@@ -92,7 +92,7 @@ export const writeTools: Tool[] = [
       if (s.status === "closed") throw new HttpError(409, "Buổi này đã chốt nên không mở lại được. Hãy tạo buổi mới.");
       if (viec === "mo_buoi_nhap" && s.status !== "draft") throw new HttpError(409, "Buổi này đang mở rồi.");
       if (viec === "gia_han_15_phut" && s.status !== "open") throw new HttpError(409, "Buổi này chưa mở. Dùng viec=mo_buoi_nhap.");
-      return { title: `${viec === "mo_buoi_nhap" ? "Mở" : "Gia hạn 15 phút"} ${name}`, calls: [{ method: "POST", path: `/api/sessions/${s.id}/open` }], done: viec === "mo_buoi_nhap" ? "Đã mở buổi." : "Đã gia hạn 15 phút.",
+      return { title: `${viec === "mo_buoi_nhap" ? "Mở" : "Gia hạn 15 phút"} ${name}`, calls: [{ method: "POST", path: `/api/sessions/${s.id}/open` }], done: viec === "mo_buoi_nhap" ? "Đã mở buổi." : "Đã gia hạn 15 phút, mỗi lần gia hạn cố định 15 phút.",
         links: [{ label: "Chiếu mã QR", href: "/chieu/" + s.id }, ...links] };
     },
   },
@@ -109,18 +109,22 @@ export const writeTools: Tool[] = [
         list = list.filter(p => !scanned.has(p.id));
         if (!list.length) return { already: "Cả lớp đã quét mã rồi." };
       }
-      if (!list.length || list.length > MAX_CALLS) throw new HttpError(400, `Mỗi lần sửa từ 1 tới ${MAX_CALLS} sinh viên.`);
       const status = { co_mat: "present", vang: "absent", co_phep: "excused", cho_duyet: "suspect" }[trang_thai as string]!;
       if (status === "absent" && !ly_do) throw new HttpError(400, "Ghi vắng thì cần lý do. Hỏi người dùng lý do.");
       const marks = new Map((await data(ctx.db.from("attendance").select("id,student_id,status").eq("session_id", s.id).in("student_id", list.map(p => p.id)))).map(m => [m.student_id, m]));
       if (list.every(p => marks.get(p.id)?.status === status) && !ly_do) return { already: `${list.map(personLabel).join(", ")} đang là "${ATTENDANCE_STATUS_NAMES[status]}" ở ${theSession(s)} rồi, không cần sửa.` };
-      const calls = list.map((p): Call => {
+      // Chưa quét khi buổi đang mở: ghi cả nhóm trong một lượt như nút ghi nhiều người ở bảng điểm danh.
+      const fresh = list.filter(p => !marks.has(p.id)), together = s.status === "open" && status === "present" && fresh.length > 1;
+      if (!list.length || list.length - (together ? fresh.length : 0) > MAX_CALLS) throw new HttpError(400, `Mỗi lần sửa từ 1 tới ${MAX_CALLS} sinh viên.`);
+      const note = ly_do && ly_do.length >= 3 ? { note: ly_do } : {}, groups: Call[] = [];
+      if (together) for (let start = 0; start < fresh.length; start += 100) groups.push({ method: "POST", path: "/api/attendance/manual", body: { session: s.id, students: fresh.slice(start, start + 100).map(p => p.id), ...note }, label: `${Math.min(100, fresh.length - start)} sinh viên` });
+      const calls = [...groups, ...list.filter(p => !together || marks.has(p.id)).map((p): Call => {
         const mark = marks.get(p.id);
         if (mark) return { method: "PATCH", path: "/api/attendance/" + mark.id, body: { status, note: ly_do ?? "" }, label: personLabel(p) };
         if (s.status !== "open") throw new HttpError(409, `${personLabel(p)} không có tên trong buổi này (vào lớp sau hoặc buổi chưa chốt).`);
         if (status !== "present") throw new HttpError(409, `${personLabel(p)} chưa quét. Buổi đang mở chỉ ghi được có mặt; chốt buổi rồi mới ghi vắng hoặc có phép.`);
-        return { method: "POST", path: "/api/attendance/manual", body: { session: s.id, student: p.id, ...(ly_do && ly_do.length >= 3 ? { note: ly_do } : {}) }, label: personLabel(p) };
-      });
+        return { method: "POST", path: "/api/attendance/manual", body: { session: s.id, student: p.id, ...note }, label: personLabel(p) };
+      })];
       return { title: `Ghi "${ATTENDANCE_STATUS_NAMES[status]}" cho ${list.length} sinh viên, ${theSession(s)}, lớp ${c.code}`, confirm: true,
         details: [...list.map(p => `${personLabel(p)}: ${marks.has(p.id) ? ATTENDANCE_STATUS_NAMES[marks.get(p.id)!.status] : "Chưa quét"} → ${ATTENDANCE_STATUS_NAMES[status]}`), ...(ly_do ? ["Lý do: " + ly_do] : [])],
         calls, done: `Đã ghi "${ATTENDANCE_STATUS_NAMES[status]}".`, links: [{ label: "Bảng điểm danh", href: "/giang-vien/buoi/" + s.id }] };
@@ -164,7 +168,7 @@ export const writeTools: Tool[] = [
       return { title: `${chap_nhan ? "Chấp nhận" : "Từ chối"} ${kept.length} ${what}, lớp ${c.code}`, confirm: true, danger: !chap_nhan,
         details: [...kept.slice(0, 40).map(i => personLabel(i) + (i.note ? " · " + i.note : "")), ...(kept.length > 40 ? [`… và ${kept.length - 40} người nữa`] : []), ...(kept.length < items.length ? [`Còn ${items.length - kept.length} yêu cầu, làm tiếp ở lượt sau`] : []), ...(chap_nhan ? [] : ["Lý do: " + ly_do])],
         calls: batch ? [school({ action: "acceptBatch", courseId: c.id, studentIds: items.map(i => i.id) })] : kept.map(i => ({ ...i.call, label: personLabel(i) })), done: "Đã xử lý yêu cầu.",
-        links: [{ label: "Mở lớp", href: classLink(ctx, c.id) + ({ vao_lop: "/yeu-cau", xin_phep_vang: "/don-nghi", doi_may: "/yeu-cau" }[loai as string] ?? "") }] };
+        links: [{ label: "Mở lớp", href: classLink(ctx, c.id) + { vao_lop: "/yeu-cau", xin_phep_vang: "/don-nghi", doi_may: "/yeu-cau", quet_nghi_ngo: "/duyet", ngoai_danh_sach: "/duyet" }[loai as string] }] };
     },
   },
   {
@@ -351,7 +355,7 @@ export const writeTools: Tool[] = [
       if ([a.ma_moi, a.hoc_ky_moi, a.si_so_toi_da, a.phong, a.ten_hoc_phan, a.tin_chi].some(value => value !== undefined))
         calls.push(school({ action: "classEdit", courseId: c.id, code: a.ma_moi ?? c.code, semester: a.hoc_ky_moi ?? c.semester, capacity: a.si_so_toi_da ?? c.capacity, roomId: a.phong ? room?.id ?? "" : c.room_id ?? "",
           ...(a.ten_hoc_phan ? { name: a.ten_hoc_phan } : {}), ...(a.tin_chi ? { credits: a.tin_chi } : {}) }, "Thông tin lớp"));
-      if (!calls.length || !details.length) throw new HttpError(400, "Chưa có gì để đổi.");
+      if (!calls.length || !details.length) throw new HttpError(400, "Đang đúng như vậy rồi, không có gì để đổi.");
       return { title: `Sửa lớp ${classLabel(c)}`, details, calls, done: "Đã sửa lớp.", links: [{ label: "Mở lớp", href: classLink(ctx, c.id) }] };
     },
   },
@@ -411,11 +415,11 @@ export const writeTools: Tool[] = [
       let changed = false;
       for (const [name, [field, column, label]] of Object.entries(FIELDS)) {
         body[field] = a[name] ?? p[column] ?? "";
-        if (a[name] !== undefined && a[name] !== p[column]) { changed = true; details.push(`${label}: ${p[column] ?? "chưa có"} → ${a[name]}`); }
+        if (a[name] !== undefined && a[name] !== p[column]) { changed = true; const show = (value: string) => name === "ngay_sinh" ? formatDate(value) : value; details.push(`${label}: ${p[column] ? show(p[column]) : "chưa có"} → ${show(a[name])}`); }
       }
       if (changed) calls.push(school(body, "Hồ sơ"));
       if (a.email && a.email.toLowerCase() !== p.email) { calls.push(school({ action: "accountEmail", profileId: p.id, email: a.email }, "Email")); details.push(`Email đăng nhập: ${p.email ?? "chưa có"} → ${a.email}`); }
-      if (!calls.length) throw new HttpError(400, "Chưa có gì để đổi.");
+      if (!calls.length) throw new HttpError(400, "Đang đúng như vậy rồi, không có gì để đổi.");
       return { title: `Sửa hồ sơ ${personLabel(p)}`, confirm: true, details, calls, done: "Đã cập nhật hồ sơ." };
     },
   },
@@ -468,7 +472,7 @@ export const writeTools: Tool[] = [
       const p = await ctx.findPerson(a.giang_vien, ["lecturer"]) as any, calls: Call[] = [];
       if (a.ho_ten || a.khoa || a.dien_thoai) calls.push(school({ action: "staff", profileId: p.id, name: a.ho_ten ?? p.full_name, faculty: a.khoa ?? p.faculty ?? "", phone: a.dien_thoai ?? p.phone ?? "" }, "Hồ sơ"));
       if (a.email) calls.push(school({ action: "accountEmail", profileId: p.id, email: a.email }, "Email"));
-      if (!calls.length) throw new HttpError(400, "Chưa có gì để đổi.");
+      if (!calls.length) throw new HttpError(400, "Đang đúng như vậy rồi, không có gì để đổi.");
       return { title: `Sửa hồ sơ giảng viên ${personLabel(p)}`, confirm: true, details: [a.ho_ten && "Họ tên: " + a.ho_ten, a.khoa && "Khoa: " + a.khoa, a.dien_thoai && "Điện thoại: " + a.dien_thoai, a.email && "Email đăng nhập: " + a.email].filter(Boolean), calls, done: "Đã cập nhật hồ sơ." };
     },
   },

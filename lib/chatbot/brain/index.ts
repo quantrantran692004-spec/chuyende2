@@ -80,7 +80,7 @@ async function toolArgs(skill: Skill, given: Record<string, any>, ctx: Assistant
     if (args.loc === undefined) delete args.loc;
   }
   // Tin ngắn thì tiêu đề trùng hẳn nội dung: đặt tiêu đề chung để người nhận khỏi đọc hai lần.
-  if (skill.tool === "gui_thong_bao" && args.tieu_de && args.tieu_de === args.noi_dung) args.tieu_de = args.toan_truong ? "Thông báo chung" : `Thông báo lớp ${world.classes.find(c => c.id === args.lop)?.code ?? ""}`.trim();
+  if (skill.tool === "gui_thong_bao" && args.noi_dung && (!args.tieu_de || args.tieu_de === args.noi_dung)) args.tieu_de = args.toan_truong ? "Thông báo chung" : `Thông báo lớp ${world.classes.find(c => c.id === args.lop)?.code ?? ""}`.trim();
   if (skill.id === "ds_lop" && args.giang_vien) args.tim = await nameOf(args.giang_vien);
   const term = args.hoc_ky && (skill.tool === "hoc_ky" || skill.tool === "tao_lop" || skill.tool === "tai_file") ? [...new Set(world.classes.map(c => c.semester))].filter(name => termKey(name).startsWith(termKey(args.hoc_ky))) : [];
   if (term.length) args.hoc_ky = term.find(name => termKey(name) === termKey(args.hoc_ky)) ?? (term.length === 1 || skill.tool !== "hoc_ky" ? term[0] : args.hoc_ky);
@@ -93,7 +93,7 @@ function askWhich(skill: Skill, args: Record<string, any>, error: Ambiguous): Ou
   const { what, asked } = error, holds = Object.entries(args).find(([, value]) => value === asked || (Array.isArray(value) && value.some(item => item === asked || (item && typeof item === "object" && Object.values(item).includes(asked)))))?.[0];
   const slot = what === "lịch học" || what === "lịch thi" ? "chon" : holds ?? (what === "lớp" ? byKind("lop") : /buổi/.test(what) ? "buoi" : what === "phòng" ? "phong" : what === "bài tập" ? "bai" : what === "thông báo" ? "thong_bao" : /người|viên|yêu cầu$/.test(what) ? byKind("nguoi", "nhieu_nguoi", "giang_vien") : undefined);
   const known = slot && (slot === "chon" || fields.some(([name]) => name === slot)), field = slot === "chon" ? fields.find(([name]) => name === "thu" || name === "ngay_gio")?.[0] : slot;
-  const text = asked && !UUID.test(asked) && slot !== "chon" ? `Có ${error.options.length} ${what} khớp "${asked}". Bạn chọn giúp:` : `Có ${error.options.length} ${what}. Bạn chọn giúp:`;
+  const text = error.missing ? error.message.replace(/ Đang có: .*$/s, " Bạn chọn mục khác:") : asked && !UUID.test(asked) && slot !== "chon" ? `Có ${error.options.length} ${what} khớp "${asked}". Bạn chọn giúp:` : `Có ${error.options.length} ${what}. Bạn chọn giúp:`;
   const options: Option[] = error.options.map(({ label, value }) => {
     const [code, term] = label.split(" · ");
     return { label, value: slot === "chon" ? { dat: { chon: value } } : skill.id === "xin_vao_lop" ? { dat: { ma_lop: code, hoc_ky: term } } : value };

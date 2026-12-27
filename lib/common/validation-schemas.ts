@@ -70,10 +70,8 @@ export const saveGradesSchema = z.object({
 export const demoDataSchema = z.object({ demoPassword: z.string().min(8).max(72) });
 
 export const aiSettingsSchema = z.object({
-  provider: z.enum(["openai", "anthropic", "gemini"]),
-  model: z.string().trim().min(1).max(100),
-  baseUrl: z.null().optional(),
-  apiKey: z.string().trim().min(10).max(500).optional(),
+  model: z.string().trim().min(1).max(100).optional(),
+  apiKey: z.string().trim().min(16).max(500).optional(),
 });
 export const chatQuestionSchema = z.object({message:z.string().trim().min(1).max(8000), page:z.string().max(500).optional()});
 export const chatConfirmSchema = z.object({token:z.string().min(1).max(200000), accept:z.boolean(), password:z.string().max(72).optional()});

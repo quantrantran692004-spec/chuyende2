@@ -1,12 +1,12 @@
 /** Từ một câu gõ tự nhiên ra: việc cần làm và đủ thông tin cho việc đó, hoặc một câu hỏi lại ngắn. Không thay đổi dữ liệu. */
 import type { UserRole } from "@/lib/auth/current-user";
 import type { ClassInfo, Person } from "@/lib/chatbot/context";
-import { asksHow, guide, type Said } from "@/lib/chatbot/brain/guide";
+import { asksHow, guide, ONLY_OWN, type Said } from "@/lib/chatbot/brain/guide";
 import { markClasses, markPeople, nearNames } from "@/lib/chatbot/brain/names";
 import { type Mark, Sentence, split, w, type Word } from "@/lib/chatbot/brain/sentence";
 import { nearest } from "@/lib/chatbot/brain/similar";
 import { type Field, type Query, type Skill, scores, skills } from "@/lib/chatbot/brain/skills";
-import { codesIn, emailsIn } from "@/lib/chatbot/brain/values";
+import { codesIn, emailsIn, fullReason } from "@/lib/chatbot/brain/values";
 import { plain } from "@/lib/common/list-search";
 
 /** Dữ liệu cần để hiểu câu; bản thật lấy từ AssistantContext, bản thử là dữ liệu cố định. */
@@ -27,8 +27,10 @@ const byId = new Map(skills.map(skill => [skill.id, skill]));
 export const skillOf = (id: string) => byId.get(id);
 /** Việc khớp chỉ vì có tên lớp hoặc tên người, chưa chắc là ý chính. */
 export const VAGUE = new Set(["xem_lop", "tim_nguoi", "ds_lop", "sinh_vien_lop"]);
-export const READ_ONLY = new Set(["tai_file", "tra_du_lieu", "danh_sach_lop", "xem_lop", "thong_ke_vang", "xem_buoi_diem_danh", "tim_nguoi", "xem_diem", "xem_bai_tap", "xem_lich", "viec_cho_xu_ly", "phong_trong", "tong_quan", "doc_thong_bao", "ho_so_cua_toi", "don_cua_toi", "chua_gan_may", ""]);
+export const READ_ONLY = new Set(["tai_file", "tra_du_lieu", "danh_sach_lop", "xem_lop", "thong_ke_vang", "xem_buoi_diem_danh", "tim_nguoi", "xem_diem", "xem_bai_tap", "xem_lich", "viec_cho_xu_ly", "phong_trong", "tong_quan", "doc_thong_bao", "ho_so_cua_toi", "don_cua_toi", "chua_gan_may", "giang_vien_chua_co_lop", ""]);
 
+/** Việc nối tiếp buổi vừa nói tới ("tạo mã QR…" rồi "thêm 5 phút", "chốt đi"): không nêu lớp thì hiểu là lớp đó. */
+const ON_LAST_CLASS = new Set(["gia_han_buoi", "chot_buoi", "sua_diem_danh", "sua_thong_bao", "thu_hoi_thong_bao", "sua_bai", "xoa_bai"]);
 const CANCEL = /^(?:thoi_?|huy|huy bo|bo qua|khong|khong can|khong lam|dung|dung lai|khong nua|thoi_? khong|thoi_? bo|quen di|cancel|huy di|bo di|khoan)(?: (?:nua|di|nhe|dau_?|vay|cam on|lam))*$/;
 
 type Read = { words: Word[]; marks: Mark[]; s: Sentence; q: Query };
@@ -133,7 +135,7 @@ const firstClass = (now: Read, world: World) => {
 
 const LAST_VERB = /^(.{3,}?)[\s,.;]+((?:xóa|xoá|xoa|hủy|huỷ|huy|gỡ|go|chốt|chot|duyệt|duyet|khóa|khoá|mở khóa|mo khoa|thu hồi|thu hoi|khôi phục|khoi phuc|lưu trữ|luu tru|giao|tạo|tao|thêm|them|bỏ|bo)(?: hẳn| han| bỏ| bo)?)(?:\s+(?:đi|di|giúp|giup|giùm|gium|hộ|ho|nhé|nhe|nha|với|voi|luôn|luon|lại|lai|mình|minh|tôi|toi|ạ|a))*\s*[.!]*$/iu;
 /** Mở đầu bằng một động từ giao việc: là việc mới, không phải câu trả lời. */
-const ORDER = /^(?:(?:hay|giup|cho|toi|minh|em|muon|thoi_?|khong|,) )*(?:xoa|them|tao|mo|khoa|mo_khoa|doi|sua|gui|xem|tim|liet ke|chot|gia_han|luu_tru|khoi_phuc|xuat|tai|go|duyet|tu_choi|giao|thu_hoi|nhap|ghi|cap|cap_lai|danh dau|phan_cong|nop|xin|xin_phep)(?= )/;
+const ORDER = /^(?:(?:hay|giup|cho|toi|minh|em|muon|thoi_?|khong|,) )*(?:xoa|dong|keo dai|them|tao|mo|khoa|mo_khoa|doi|sua|gui|xem|tim|liet ke|chot|gia_han|luu_tru|khoi_phuc|xuat|tai|go|duyet|tu_choi|giao|thu_hoi|nhap|ghi|cap|cap_lai|danh dau|phan_cong|nop|xin|xin_phep)(?= )/;
 
 async function resume(now: Read, world: World, memory: Memory): Promise<Reading | null> {
   const { skill: id, args, field: name, options, again } = memory.ask!, skill = skillOf(id), field = skill?.fields?.[name], t = now.s.t.replace(/ [!?.]+$/, "");
@@ -149,6 +151,9 @@ async function resume(now: Read, world: World, memory: Memory): Promise<Reading 
   // Đang hỏi mà người dùng giao hẳn việc khác thì theo việc mới. Lý do và nội dung thì cả câu là câu trả lời.
   const other = pick(now.q);
   const free = /^(?:noi_dung|ly_do|tieu_de|nhan_xet)$/.test(name), ordered = ORDER.test(t) && now.s.words.length >= 3;
+  // Đang hỏi lý do, buổi hay phòng mà người dùng quay sang hỏi chuyện khác thì trả lời câu đó.
+  const asksElse = other && other.id !== id && READ_ONLY.has(other.tool) && now.s.words.length >= 4 && /\?|(?<![^ ])(?:bao_nhieu|khi_nao|may|nao|ai|khong)(?![^ ])/.test(t) && (/^(?:buoi|phong)$/.test(name) || free && !/^(?:vi|do|tai|em|toi) /.test(t));
+  if (asksElse) return null;
   if (other && !VAGUE.has(other.id) && (ordered && !free || other.id !== id && now.s.words.length >= 4 && (field.kind !== "chu" || /^(?:thoi_?|khong|bo qua) ,? ?/.test(t)))) return null;
   if (field.kind === "lop") {
     const mark = now.marks.find(item => item.entity.kind === "lop");
@@ -165,7 +170,7 @@ async function resume(now: Read, world: World, memory: Memory): Promise<Reading 
     const rows = newMembers(now);
     if (rows.length) return await set(rows);
   } else {
-    const taken = name === "can_doi" ? undefined : field.kind === "chu" && !field.reply ? plainAnswer(now.s) : (field.reply ?? (q => field.take?.(q, args)))(now.q);
+    const taken = name === "can_doi" ? undefined : field.kind === "chu" && !field.reply ? name === "ly_do" ? fullReason(plainAnswer(now.s)) : plainAnswer(now.s) : (field.reply ?? (q => field.take?.(q, args)))(now.q);
     const extra = name === "can_doi" ? takeAll(skill, now.q, args) : {};
     if (field.kind === "chon" && taken === undefined) { const guess = field.options?.find(([label]) => plain(now.s.raw).includes(plain(label))); if (guess) return await set(guess[1]); }
     if (taken !== undefined && !Number.isNaN(taken)) return await set(taken);
@@ -240,7 +245,7 @@ async function fill(skill: Skill, given: Record<string, any>, now: Read, world: 
       const owned = person ? (await world.classesOf(person.sinh_vien ?? person)).filter(id => running.some(c => c.id === id)) : [];
       if (owned.length === 1) args[name] = owned[0];
       else if (running.length === 1) args[name] = running[0].id;
-      else if (memory.last?.lop && READ_ONLY.has(skill.tool)) args[name] = memory.last.lop;
+      else if (memory.last?.lop && running.some(c => c.id === memory.last!.lop) && (READ_ONLY.has(skill.tool) || ON_LAST_CLASS.has(skill.id))) args[name] = memory.last.lop;
       else if (!running.length) return { kind: "say", said: { text: archived ? "Không có lớp nào đang lưu trữ." : world.role === "student" ? "Bạn chưa ở trong lớp học phần nào. Nhắn “Gửi yêu cầu vào lớp …” kèm mã lớp để xin vào." : "Bạn chưa có lớp nào đang hoạt động." } };
     }
   }
@@ -253,6 +258,7 @@ async function fill(skill: Skill, given: Record<string, any>, now: Read, world: 
     return { kind: "ask", skill, args, field: name, text: field.ask ?? "Bạn nói rõ hơn được không?", options };
   }
   if (skill.id === "nhap_diem") { args.diem = args.diem.map(({ "?": value, ...row }: any) => value === undefined ? row : { ...row, [args.cot]: value }); }
+  if (world.role === "student" && /^(?:xem_diem|thong_ke_vang)$/.test(skill.id) && typeof args.sinh_vien === "string" && !/^[0-9a-f-]{36}$/.test(args.sinh_vien)) return { kind: "say", said: ONLY_OWN };
   // Gõ sai tên thì gợi ý tên gần giống thay vì báo không có.
   const asked = [args.sinh_vien].flat().find(value => typeof value === "string" && !/^[0-9a-f-]{36}$|\d|tat ca/.test(value));
   if (asked && typeof args.lop === "string" && /^[0-9a-f-]{36}$/.test(args.lop)) {
@@ -265,7 +271,7 @@ async function fill(skill: Skill, given: Record<string, any>, now: Read, world: 
 }
 
 /** Tên gõ mà không khớp ai: lấy các chữ sau "bạn", "sinh viên"… tới từ đầu tiên không thể là tên. */
-const NOT_A_NAME = "lop|buoi|hom_nay|hom_qua|co_mat|vang|nghi|co_phep|di_hoc|khoi|ra|vao|vi|do|bi|duoc|diem|thanh|sang|email|la|voi|nhe|di|da|may|bao_nhieu|o|trong|nao|hoc|mat_khau|thiet_bi|tai_khoan|ai|gi|khong|chua|toi|nay_|do_|moi|cua|cho|minh|theo|co|ca|va|thi|day|dien_thoai|ngay_sinh|dang|phep|nhung|cac|giup|roi|khoa|nhe|nhi|so|ten|ma|qua_trinh|chuyen_can|kiem_tra|xin_phep|doi|quen|can|muon|thong tin|ho_so|sinh_vien|giang_vien|ban|em|nguoi|muon|muon|di hoc|nop|bai|hien|dung|buon";
+const NOT_A_NAME = "lop|buoi|hom_nay|hom_qua|co_mat|vang|nghi|co_phep|di_hoc|khoi|ra|vao|vi|do|bi|duoc|diem|thanh|sang|email|la|voi|nhe|di|da|may|bao_nhieu|o|trong|nao|hoc|mat_khau|thiet_bi|tai_khoan|ai|gi|khong|chua|toi|nay_|do_|moi|cua|cho|minh|theo|co|ca|va|thi|day|dien_thoai|ngay_sinh|dang|phep|nhung|cac|giup|roi|khoa|nhe|nhi|so|ten|ma|qua_trinh|chuyen_can|kiem_tra|xin_phep|doi|quen|can|muon|thong tin|ho_so|sinh_vien|giang_vien|ban|em|nguoi|muon|muon|di hoc|nop|bai|hien|dung|buon|truot|rot|qua mon|qua|gioi|kem|kha|yeu|cao|thap|dat|quet|tre|xep|hang|dau|dung_|con|het|vua|thieu|du|sao|the_nao|ra sao|nhu";
 function nameAfter(s: Sentence, lead: string) {
   const found = s.find(new RegExp(`(?<![^ ])(?:${lead})(?: ten| la| co ten)* (?<v>(?:(?!(?:${NOT_A_NAME})(?: |$))[a-z0-9]+ ?){1,5})`));
   if (!found?.raw || !/[a-z0-9]{2,}/i.test(plain(found.raw))) return undefined;
@@ -286,7 +292,7 @@ async function personIn(field: Field, now: Read, world: World, memory: Memory, a
   if (!named.length && alone) named = markPeople([{ text: "ban", raw: "bạn", start: 0, end: 0 }, ...words], await world.people(memory.ask?.args.lop && /^[0-9a-f-]{36}$/.test(memory.ask.args.lop) ? memory.ask.args.lop : undefined)).map(mark => ({ ...mark, from: mark.from - 1, to: mark.to - 1 }));
   const values = named.map(mark => mark.entity.found.length === 1 ? mark.entity.found[0].id as string : raw(mark));
   if (!values.length && s.has("ban do_") && memory.last?.nguoi) values.push(memory.last.nguoi);
-  if (!values.length && field.kind === "nhieu_nguoi" && s.has("ca lop|tat_ca(?: (?:cac )?(?:ban|sinh_vien|moi nguoi|lop))?|moi nguoi") && !alone) { if (/ghi|danh dau|cho|sua/.test(s.t) && s.has("co_mat|vang|co_phep")) return ["tat ca"]; return undefined; }
+  if (!values.length && field.kind === "nhieu_nguoi" && s.has("ca lop|tat_ca(?: (?:cac )?(?:ban|sinh_vien|moi nguoi|lop))?|moi nguoi") && !alone) { if (/ghi|danh dau|cho|sua|chuyen|diem_danh/.test(s.t) && s.has("co_mat|vang|co_phep")) return ["tat ca"]; return undefined; }
   if (!values.length) values.push(...[codesIn(s)[0] ?? emailsIn(s)[0] ?? nameAfter(s, "ban|sinh_vien|em|cua|cho|tim(?: kiem)?|tai_khoan|giang_vien|nguoi") ?? (alone ? s.raw.trim() : "")].filter(Boolean));
   if (!values.length) return undefined;
   return field.kind === "nhieu_nguoi" ? [...new Set(values)] : values[0];
