@@ -118,7 +118,7 @@ export default async function CourseListPage({searchParams}:{searchParams:Promis
               {counts.has(course.id)&&<p className="mt-2"><span className="chip chip-warn">{counts.get(course.id)} yêu cầu vào lớp</span></p>}
             </>;
             const href = `/giang-vien/lop/${course.id}`;
-            return <div key={course.id} className="card accent-card flex h-full flex-col p-4">
+            return <div key={course.id} className="card flex h-full flex-col p-4">
               {info}
               {archive!=="1" && <div className="mt-auto flex flex-wrap gap-2 pt-4">
                 <Link className="btn-primary" prefetch={false} href={open ? `/giang-vien/buoi/${open}` : students ? `/giang-vien/buoi/moi?course=${course.id}` : href+"/sinh-vien"}>

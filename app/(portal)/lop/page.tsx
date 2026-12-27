@@ -36,7 +36,7 @@ export default async function MyClasses() {
         const mine = (marks.data as any[]).filter(m => m.class_sessions.course_id === course.id);
         const absent = mine.filter(m => m.status === "absent").length;
         const due = (tasks.data as any[]).filter(t => t.course_id === course.id && !t.submissions.length).length;
-        return <Link key={course.id} href={"/lop/" + course.id} className="card accent-card block p-4">
+        return <Link key={course.id} href={"/lop/" + course.id} className="card block p-4">
           <div className="flex flex-wrap items-center gap-2"><span className="chip">{course.code}</span><span className="text-xs text-slate-500">{course.semester}</span></div>
           <div className="mt-2 font-semibold">{course.subjects?.name}</div>
           <p className={"mt-3 text-sm " + (isOverAbsence(absent, mine.length) ? "font-semibold text-ictu-red" : "text-slate-600")}>

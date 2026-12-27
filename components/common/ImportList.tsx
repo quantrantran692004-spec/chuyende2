@@ -3,6 +3,7 @@ import {useRef,useState} from "react";
 import {useRouter} from "next/navigation";
 import {schoolAction} from "@/lib/common/school";
 import {temporaryPassword} from "@/lib/common/password";
+import {styleTable} from "@/lib/common/excel-style";
 
 const fields:Record<string,string>={name:"Họ tên",studentCode:"Mã ĐTC",className:"Lớp hành chính",birthday:"Ngày sinh",email:"Email",temporaryPassword:"Mật khẩu tạm",faculty:"Khoa",phone:"Điện thoại",code:"Mã lớp học phần",semester:"Học kỳ",credits:"Số tín chỉ"};
 const student="studentCode name birthday className email temporaryPassword faculty phone";
@@ -35,7 +36,7 @@ export function ImportList({courseId,owner,initial}:{courseId?:string;owner:stri
      if(!file){
        const sheet=book.addWorksheet("Danh sách");
        sheet.columns=labels.map(header=>({header,width:25,style:{numFmt:"@"}}));
-       sheet.getRow(1).font={bold:true};
+       styleTable(sheet,{headerRow:1,widths:labels.map(()=>25)});
        const a=document.createElement("a");
        a.href=URL.createObjectURL(new Blob([await book.xlsx.writeBuffer() as ArrayBuffer]));
        a.download=mode+".xlsx";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000);return;
@@ -72,6 +73,7 @@ export function ImportList({courseId,owner,initial}:{courseId?:string;owner:stri
       sheet.addRow(cells);
       return cells.join("\t");
     });
+    styleTable(sheet,{headerRow:1,widths:labels.map(()=>30)});
     const a=document.createElement("a");
     a.href=URL.createObjectURL(new Blob([await book.xlsx.writeBuffer() as ArrayBuffer]));
     a.download="tai-khoan-"+mode+".xlsx";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000);

@@ -6,7 +6,7 @@
  *   - StatusBadge:  nhãn màu cho trạng thái (Có mặt, Vắng, Đang mở...)
  *   - EmptyMessage: dòng chữ khi danh sách trống
  */
-import { PageBadge, PortalTrail } from "@/components/layout/PortalTrail";
+import { PortalTrail } from "@/components/layout/PortalTrail";
 import type { CourseContext } from "@/lib/common/portal-navigation";
 
 type PageTitleProps = { title:string; note?:string; course?:CourseContext; actions?:React.ReactNode };
@@ -15,12 +15,9 @@ export function PageTitle({title,note,course,actions}:PageTitleProps) {
   return <>
     <PortalTrail course={course}/>
     <div className="page-heading mb-6 flex flex-wrap items-center justify-between gap-3">
-      <div className="flex min-w-0 items-center gap-3">
-        <PageBadge />
-        <div className="min-w-0">
-          <h1 className="text-2xl font-bold text-ictu-dark">{title}</h1>
-          {note && <p className="mt-1 text-sm text-slate-600">{note}</p>}
-        </div>
+      <div className="min-w-0">
+        <h1 className="text-2xl font-bold text-ictu-dark">{title}</h1>
+        {note && <p className="mt-1 text-sm text-slate-600">{note}</p>}
       </div>
       {actions}
     </div>

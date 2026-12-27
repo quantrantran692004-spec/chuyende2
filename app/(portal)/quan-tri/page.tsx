@@ -7,9 +7,7 @@ import Link from "next/link";
 import { DeviceRequests } from "@/components/admin/DeviceRequests";
 import { TodoList } from "@/components/admin/TodoList";
 import { PageTitle } from "@/components/common/PageParts";
-import { Icon } from "@/components/layout/SectionIcon";
 import { requireUserForPage } from "@/lib/auth/current-user";
-import { sectionKey } from "@/lib/common/sections";
 import { createServerSupabaseClient } from "@/lib/supabase/server-client";
 
 export default async function AdminOverviewPage() {
@@ -35,7 +33,7 @@ export default async function AdminOverviewPage() {
     { label: "Sinh viên", value: studentCount.count, href: "/quan-tri/sinh-vien" },
     { label: "Giảng viên", value: lecturerCount.count, href: "/quan-tri/giang-vien" },
     { label: "Lớp học phần", value: courseCount.count, href: "/giang-vien/lop" },
-    { label: "Buổi đang mở", value: openSessionCount.count, href: "/thoi-khoa-bieu", icon: "/thoi-khoa-bieu" },
+    { label: "Buổi đang mở", value: openSessionCount.count, href: "/thoi-khoa-bieu" },
   ];
 
   return (
@@ -43,11 +41,9 @@ export default async function AdminOverviewPage() {
       <PageTitle title="Tổng quan" note="Số liệu chính và những việc đang chờ bạn." actions={
         <Link className="btn-primary" href="/quan-tri/lop">+ Tạo lớp học phần</Link>
       } />
-      <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {statistics.map((statistic) => <Link key={statistic.label} href={statistic.href} className="card stat accent-card"
-          data-section={sectionKey(statistic.icon ?? statistic.href)}>
-          <span className="section-badge"><Icon href={statistic.icon ?? statistic.href} size={22} /></span>
-          <span><b>{statistic.value ?? 0}</b><small>{statistic.label}</small></span>
+      <div className="card stats">
+        {statistics.map((statistic) => <Link key={statistic.label} href={statistic.href}>
+          <b>{(statistic.value ?? 0).toLocaleString("vi-VN")}</b><small>{statistic.label}</small>
         </Link>)}
       </div>
       <DeviceRequests />

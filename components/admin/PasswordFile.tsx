@@ -8,6 +8,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import type { AccountRole } from "@/lib/common/accounts";
+import { styleTable } from "@/lib/common/excel-style";
 import { queryString } from "@/lib/common/list-search";
 import { temporaryPassword } from "@/lib/common/password";
 
@@ -23,11 +24,12 @@ async function download(rows: Row[], role: AccountRole, suffix = "") {
   const { Workbook } = await import("exceljs");
   const book = new Workbook();
   const sheet = book.addWorksheet("Tài khoản");
-  sheet.columns = ["STT", ...(student ? ["Mã ĐTC"] : []), "Họ tên", ...(student ? ["Lớp hành chính"] : []), "Email", "Mật khẩu tạm", "Đăng nhập tại", ...(notes ? ["Ghi chú"] : [])]
-    .map(header => ({ header, width: header === "STT" ? 6 : header === "Email" || header === "Đăng nhập tại" ? 38 : header === "Ghi chú" ? 60 : 22, style: { numFmt: "@" } }));
-  rows.forEach((p, i) => sheet.addRow([i + 1, ...(student ? [p.code] : []), p.name, ...(student ? [p.className] : []), p.email, p.password,
-    location.origin + "/dang-nhap", ...(notes ? [p.note ?? ""] : [])]));
-  sheet.getRow(1).font = { bold: true };
+  const headers = ["STT", ...(student ? ["Mã ĐTC"] : []), "Họ tên", ...(student ? ["Lớp hành chính"] : []), "Email", "Mật khẩu tạm", ...(notes ? ["Ghi chú"] : [])];
+  sheet.addRow([student ? "Tài khoản đăng nhập của sinh viên" : "Tài khoản đăng nhập của giảng viên"]);
+  sheet.addRow([`Đăng nhập tại ${location.origin}/dang-nhap · Đổi mật khẩu khi đăng nhập lần đầu · Xuất ngày ${new Date().toLocaleDateString("vi-VN")}`]);
+  sheet.addRow(headers);
+  rows.forEach((p, i) => sheet.addRow([i + 1, ...(student ? [p.code] : []), p.name, ...(student ? [p.className] : []), p.email, p.password, ...(notes ? [p.note ?? ""] : [])]));
+  styleTable(sheet, { headerRow: 3, center: student ? [1, 2] : [1], mono: [headers.indexOf("Mật khẩu tạm") + 1] });
   const link = document.createElement("a");
   link.href = URL.createObjectURL(new Blob([await book.xlsx.writeBuffer() as ArrayBuffer]));
   const day = new Date().toLocaleDateString("sv-SE");
