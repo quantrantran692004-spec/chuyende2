@@ -4,6 +4,7 @@ import Form from "next/form";
 import Link from "next/link";
 import { Card, EmptyMessage, PageTitle } from "@/components/common/PageParts";
 import { TimeTabs } from "@/components/common/TimeTabs";
+import { WeekGrid } from "@/components/student/WeekGrid";
 import { requireUserForPage } from "@/lib/auth/current-user";
 import { myCourses } from "@/lib/common/courses";
 import { getVietnameseWeekday, WEEKDAY_NAMES } from "@/lib/common/format-display";
@@ -45,6 +46,18 @@ export default async function Timetable({searchParams}:{searchParams:Promise<{se
     <div className="flex flex-wrap gap-2 mb-5">
       {terms.map(t => <Link key={t} className={t === selected ? "btn-primary" : "btn-outline"} href={"/thoi-khoa-bieu?" + new URLSearchParams({semester:t,lecturer,room})}>Học kỳ {t}</Link>)}
     </div>
+    {!admin ? (data.length ? <WeekGrid today={today} slots={data.map((slot:any) => {
+      const c = courses.find(c => c.id === slot.course_id);
+      return {
+        id: slot.id, weekday: slot.weekday, start: slot.start_period, periods: slot.periods,
+        title: c?.subjects?.name ?? "", code: c?.code ?? "", room: slot.rooms?.name || "Chưa xếp phòng",
+        ...(user.role === "student" ? { href: "/lop/" + slot.course_id } : { actions: [
+          { label: "Vào lớp", href: "/giang-vien/lop/" + slot.course_id },
+          { label: "Tạo buổi QR", href: `/giang-vien/buoi/moi?course=${slot.course_id}` },
+          { label: "Sửa lịch", href: `/giang-vien/lop/${slot.course_id}/lich` },
+        ] }),
+      };
+    })}/> : <Card><EmptyMessage>Chưa có lịch học trong học kỳ này.</EmptyMessage></Card>) :
     <Card title="Lịch học hằng tuần">
       {data.length ? <div className="timetable">
         {WEEKDAY_NAMES.slice(2).map((day,index) => {
@@ -57,14 +70,14 @@ export default async function Timetable({searchParams}:{searchParams:Promise<{se
               return <div className="time-slot" key={slot.id}>
                 <span>Tiết {slot.start_period}–{slot.start_period+slot.periods-1}</span>
                 <strong>{c?.subjects?.name}</strong>
-                {admin ? <small><Link className="text-link" prefetch={false} href={"/giang-vien/lop/" + slot.course_id}>{c?.code}</Link></small> : <small>{c?.code}</small>}<small>{slot.rooms?.name || "Chưa xếp phòng"}</small>
-                {user.role !== "student" && <Link className="text-link" href={`/giang-vien/buoi/moi?course=${slot.course_id}`}>Tạo buổi QR</Link>}
-                {user.role !== "student" && <Link className="text-link block" prefetch={false} href={`/giang-vien/lop/${slot.course_id}/lich`}>Sửa lịch</Link>}
+                <small><Link className="text-link" prefetch={false} href={"/giang-vien/lop/" + slot.course_id}>{c?.code}</Link></small><small>{slot.rooms?.name || "Chưa xếp phòng"}</small>
+                <Link className="text-link" href={`/giang-vien/buoi/moi?course=${slot.course_id}`}>Tạo buổi QR</Link>
+                <Link className="text-link block" prefetch={false} href={`/giang-vien/lop/${slot.course_id}/lich`}>Sửa lịch</Link>
               </div>;
             })}
           </section>;
         })}
       </div> : <EmptyMessage>Chưa có lịch học trong học kỳ này.</EmptyMessage>}
-    </Card>
+    </Card>}
   </>;
 }
