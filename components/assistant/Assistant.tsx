@@ -11,6 +11,7 @@ import { AnswerLinkTo, MessageText } from "./MessageText";
 import { Robot } from "./Robot";
 import styles from "./assistant.module.css";
 import type { UserRole } from "@/lib/auth/current-user";
+import { offlineHelp } from "@/lib/chatbot/brain/offline";
 import { splitList } from "@/lib/chatbot/brain/people";
 import type { AgentEvent } from "@/lib/chatbot/hands";
 import type { Link } from "@/lib/chatbot/tool";
@@ -128,9 +129,15 @@ export function Assistant({ role }: { role: UserRole }) {
       else if (event.type === "done") { memory.current = event.memory; replaces = !!event.replaces; heldList.current = event.keepList ? list : undefined; final = { id: nextId.current++, kind: "answer", text: event.text, links: event.links.filter(link => !event.text.includes(`](${link.href})`)), choices: event.choices, upload: event.upload, fresh: true }; }
       else final = failed(event.message);
     };
+    let received = false;
     try {
       const response = await fetch("/api/chat", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ message, list, page: (location.pathname + location.search).slice(0, 500), memory: memory.current }) });
-      if (!response.ok || !response.body) throw new Error((await response.json().catch(() => ({}))).message ?? "Trợ lý chưa trả lời được. Hãy thử lại.");
+      received = true;
+      if (!response.ok || !response.body) {
+        const detail = await response.json().catch(() => null);
+        if (response.status >= 500 || response.status === 402 || response.status === 429 && !detail?.message) throw new Error(offlineHelp(message, role));
+        throw new Error(detail?.message ?? "Trợ lý chưa trả lời được. Hãy thử lại.");
+      }
       const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
       let rest = "";
       for (;;) {
@@ -142,7 +149,8 @@ export function Assistant({ role }: { role: UserRole }) {
       }
       final ??= failed("Kết nối bị ngắt giữa chừng. Kiểm tra lại dữ liệu trước khi giao lại việc.");
     } catch (error) {
-      final = failed(error instanceof TypeError ? "Mất kết nối. Hãy kiểm tra mạng rồi thử lại." : (error as Error).message);
+      final = failed(!received ? offlineHelp(message, role) : error instanceof TypeError || error instanceof SyntaxError
+        ? "Kết nối bị ngắt giữa chừng. Kiểm tra lại dữ liệu trước khi giao lại việc." : (error as Error).message);
     }
     // Sửa thông tin rồi có thẻ mới cho cùng một người thì thẻ cũ hết dùng, tránh bấm nhầm.
     const lastAsk = items.findLastIndex(item => item.kind === "user");

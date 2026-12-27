@@ -401,7 +401,7 @@ export const skills: Skill[] = [
     fields: { lop, sinh_vien: people("Gỡ bạn nào khỏi lớp?") },
   },
   {
-    id: "tao_giang_vien", tool: "tao_giang_vien", roles: ["admin"], say: "Tạo tài khoản giảng viên …, email …", page: pageOf("/quan-tri/giang-vien", "Giảng viên"), on: h => h("(?:tao|them|lap|mo|cap|dang_ky)(?: \\S+){0,3} giang_vien") && !h("lop|\\{lop\\}"),
+    id: "tao_giang_vien", tool: "tao_giang_vien", roles: ["admin"], say: "Tạo tài khoản giảng viên …, email …", page: pageOf("/quan-tri/giang-vien", "Giảng viên"), on: h => h("(?:tao|them|lap|mo|cap|dang_ky)(?:(?: \\S+){0,3}|(?: (?:cho|giup|toi|minh|em|mot|\\d+)){1,5} tai_khoan(?: cho)?) giang_vien") && !h("lop|\\{lop\\}"),
    fields: { ho_so: profile },
   },
   {

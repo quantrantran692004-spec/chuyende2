@@ -66,6 +66,49 @@ async function chat(role: Role, ...lines: string[]) {
   return readings;
 }
 
+it.each(["tạo 1 tk giảng viên", "tạo 01 tài khoản giảng viên", "tạo cho tôi 1 tk gv", "tạo giùm mình một tk gv", "tạo tk gv không cần file"])("nhập trực tiếp sau câu %s", async question => {
+  const [ask, done] = await chat("admin", question, "Nguyễn Văn An\tan@example.com");
+  expect(ask).toMatchObject({ kind: "ask", skill: { id: "tao_giang_vien" }, field: "ho_so", text: expect.stringContaining("dán") });
+  expect(done).toMatchObject({ kind: "run", skill: { id: "tao_giang_vien" }, args: { ho_ten: "Nguyễn Văn An", email: "an@example.com" } });
+});
+
+it.each([
+  "tạo 1 tk giảng viên Nguyễn Văn An an@example.com",
+  "tao 1 tk gv Nguyễn Văn An <an@example.com>",
+  "tạo giúp mình 1 tk gv Nguyễn Văn An khoa CNTT có email là an@example.com",
+  "tạo 1 tk cho giảng viên nguyễn văn an - an@example.com",
+  "tạo 1 tk gv\nEmail đăng nhập: AN@example.com\nHọ tên: Nguyễn Văn An\nSĐT: 0987654321",
+])("lọc đúng hai trường tạo giảng viên từ %s", async question => {
+  const [done] = await chat("admin", question);
+  expect(done).toMatchObject({ kind: "run", skill: { id: "tao_giang_vien" } });
+  if (done.kind === "run") expect(done.args).toEqual({ ho_ten: "Nguyễn Văn An", email: "an@example.com" });
+});
+
+it("nhớ tên, chỉ hỏi email và giữ nguyên địa chỉ bắt đầu bằng mail", async () => {
+  const [ask, done] = await chat("admin", "tạo cho t 1 tk giảng viên Nguyễn Văn An", "mailan@example.com");
+  expect(ask).toMatchObject({ kind: "ask", args: { ho_so: { ho_ten: "Nguyễn Văn An" } }, text: expect.stringContaining("Còn thiếu: email") });
+  expect(done).toMatchObject({ kind: "run", args: { ho_ten: "Nguyễn Văn An", email: "mailan@example.com" } });
+});
+
+it("không tự chọn email đầu nếu có hai địa chỉ trên cùng dòng", async () => {
+  const [, reply] = await chat("admin", "tạo 1 tk gv", "Nguyễn Văn An an@example.com và Trần Thị Mai mai@example.com");
+  expect(reply).toMatchObject({ kind: "ask", field: "ho_so", text: expect.stringContaining("mỗi dòng") });
+});
+
+it("phân biệt một sinh viên với danh sách giảng viên", async () => {
+  const [single, many] = await chat("admin", "tạo 1 tài khoản sinh viên", "tạo 2 tk gv");
+  expect(single).toMatchObject({ kind: "ask", skill: { id: "tao_sinh_vien" } });
+  expect(many).toMatchObject({ kind: "say", said: { upload: "lecturer" } });
+});
+
+it("tạo thêm chỉ nhớ vai trò, hỏi lại email của người mới", async () => {
+  const [, second, done] = await chat("admin", "tạo 1 tk gv Nguyễn Văn An an@example.com", "tạo thêm 1 tk nữa Nguyễn Ngọc Đan", "dan@example.com");
+  expect(second).toMatchObject({ kind: "ask", skill: { id: "tao_giang_vien" }, args: { ho_so: { ho_ten: "Nguyễn Ngọc Đan" } } });
+  expect(done).toMatchObject({ kind: "run", skill: { id: "tao_giang_vien" }, args: { ho_ten: "Nguyễn Ngọc Đan", email: "dan@example.com" } });
+  const [, , name] = await chat("admin", "tạo 1 tk gv", "dan@example.com", "Nguyễn Ngọc Đan");
+  expect(name).toMatchObject({ kind: "run", args: { ho_ten: "Nguyễn Ngọc Đan" } });
+});
+
 it("thiếu thông tin thì hỏi đúng một câu rồi làm tiếp", async () => {
   const [asked, done] = await chat("lecturer", "tạo mã qr 20 phút", "cs101");
   expect(asked).toMatchObject({ kind: "ask", field: "lop" });

@@ -164,10 +164,13 @@ export async function think(ctx: AssistantContext, text: string, memory: Memory,
   const first = await understand(text, world, memory);
   const parts = memory.ask && first.kind !== "unknown" ? [text] : clauses(text, world.role, world.classes);
   let state: Memory = memory.ask && parts.length === 1 ? memory : { last: memory.last };
-  let waiting = [...parts, ...(memory.ask ? memory.next ?? [] : [])];
+  // Hỏi xen khi đang điền thông tin thì trả lời riêng. Chỉ nối hàng đợi khi tiếp tục đúng việc cũ.
+  const same = first.resumed && (first.kind === "ask" || first.kind === "run");
+  const aside = memory.ask && parts.length === 1 && !same && (first.kind === "say" && !first.cancelled && !first.said.upload || first.kind === "run" && READ_ONLY.has(first.skill.tool));
+  let waiting = [...parts, ...(same ? memory.next ?? [] : [])];
   let replaces = false;
   const said: string[] = [], links = new Map<string, Link>(), done = (choices?: string[], extra: Partial<Memory> = {}): Turn =>
-    ({ text: said.filter(Boolean).join("\n\n"), links: [...hands.allLinks, ...links.values()].filter((item, index, all) => all.findIndex(other => other.href === item.href) === index).slice(0, 6), choices, memory: { ...state, ...extra }, ...(replaces ? { replaces } : {}) });
+    ({ text: said.filter(Boolean).join("\n\n"), links: [...hands.allLinks, ...links.values()].filter((item, index, all) => all.findIndex(other => other.href === item.href) === index).slice(0, 6), choices, memory: aside && !extra.ask ? memory : { ...state, ...extra }, ...(replaces ? { replaces } : {}) });
 
   for (let index = 0; waiting.length && index < 6; index++) {
     const part = waiting[0], reading: Reading = index === 0 && parts.length === 1 ? first : await understand(part, world, state);

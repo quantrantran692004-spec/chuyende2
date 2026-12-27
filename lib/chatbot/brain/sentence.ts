@@ -134,7 +134,8 @@ function canonical(plainWords: Word[], marks: Mark[], fixTypos: boolean): Word[]
     let text = TONED[lower] ?? word.text;
     if (text === word.text && !word.entity) {
       const before = words.at(-1)?.text ?? "", after = plainWords[index + 1]?.text ?? "";
-      if (lower === "tao" && (accented || /^(cho|cua|bao|giup|voi|la|gium)$/.test(before))) text = "toi";
+      const createAccount = !before && /^(?:\d+|mot|tk|tai|acc|gv|sv|giang|sinh|giup|gium)$/.test(after);
+      if (lower === "tao" && !createAccount && (accented || /^(cho|cua|bao|giup|voi|la|gium)$/.test(before))) text = "toi";
       else if (word.text === "sao" && !words.length) text = "tai_sao";
       else if (lower === "khoa" && accented) text = "khoa_";
       else if (lower === "bn") text = /^(co|la|duoc|tong|het|mat|vang|nghi|trong)$/.test(before) ? "bao nhieu" : "ban";

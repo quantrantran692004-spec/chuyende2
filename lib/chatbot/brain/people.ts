@@ -12,6 +12,7 @@ export const REQUIRED = { student: ["ho_ten", "ma", "ngay_sinh", "lop_hanh_chinh
 export type AccountKind = keyof typeof REQUIRED;
 
 const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+/;
+export const hasMultipleEmails = (text: string) => (text.match(new RegExp(EMAIL.source, "g"))?.length ?? 0) > 1;
 const CODE = /(?<![\p{L}\d@.])[A-Za-z]{2,5}\d{4,}(?![\p{L}\d@])/u;
 const IS = "\\s*(?:là|la|:|=)?\\s*";
 const END = "(?=\\s*(?:[,;|\\t\\n]|$))";
@@ -99,7 +100,7 @@ export function check(raw: Profile, kind: AccountKind, known: string[] = [], acc
 
 /* ---------- Đọc một câu hoặc một dòng ---------- */
 
-const LEAD = /^(?:(?:tạo|tao|thêm|them|cấp|cap|mở|mo|lập|lap|đăng ký|dang ky|nhập|nhap|hãy|hay|giúp|giup|giùm|gium|hộ|làm ơn|lam on|nhờ|nho|muốn|muon|cho|tài khoản|tai khoan|tk|account|acc|sinh viên|sinh vien|sv|học sinh|hoc sinh|giảng viên|giang vien|gv|giáo viên|giao vien|thầy|cô|người|nguoi|bạn|ban|em|mình|toi|tôi|một|mot|mới|moi|nữa|nua|họ và tên|ho va ten|họ tên|ho ten|tên|ten|là|la|có|với|voi|và|va|vào|sinh|ngày sinh|ngay sinh|email|mail|mã sinh viên|ma sinh vien|mã sv|ma sv|mã đtc|ma dtc|mã|ma|sđt|sdt|điện thoại|dien thoai|số|lớp|lop|đi|nhé|nhe|ok|oke|ừ|uh|dạ|vâng|thì|sửa|đổi|thành|lại|phải|đúng|không|khong|à|ạ)(?![\p{L}\d])[\s:=]*)+/iu;
+const LEAD = /^(?:(?:tạo|tao|thêm|them|cấp|cap|mở|mo|lập|lap|đăng ký|dang ky|nhập|nhap|hãy|hay|giúp|giup|giùm|gium|hộ|làm ơn|lam on|nhờ|nho|cần tạo|can tao|muốn|muon|cho|tài khoản|tai khoan|tk|account|acc|sinh viên|sinh vien|sv|học sinh|hoc sinh|giảng viên|giang vien|gv|giáo viên|giao vien|thầy|cô|người|nguoi|bạn|ban|em|mình|toi|tôi|t|0*1|một|mot|mới|moi|nữa|nua|họ và tên|ho va ten|họ tên|ho ten|tên|ten|là|la|có|với|voi|và|va|vào|sinh|ngày sinh|ngay sinh|email|mail|mã sinh viên|ma sinh vien|mã sv|ma sv|mã đtc|ma dtc|mã|ma|sđt|sdt|điện thoại|dien thoai|số|lớp|lop|đi|nhé|nhe|ok|oke|ừ|uh|dạ|vâng|thì|sửa|đổi|thành|lại|phải|đúng|không|khong|à|ạ)(?![\p{L}\d])[\s:=]*)+/iu;
 const TAIL = /(?:\s+(?:nhé|nhe|đi|với|voi|giúp|giup|ạ|nha|luôn|luon|sinh|sn|ns|mã|ma|mã sinh viên|mã sv|email|mail|có|có mã|với mã|lớp|lop|vào|vao|và|va|là|la|sđt|sdt|điện thoại|số|học|hoc|cho tôi|cho mình|cho toi|cho minh))+$/u;
 /** Họ hay gặp: chữ gõ thường không có nhãn "tên" chỉ được coi là họ tên khi mở đầu bằng một họ, để "để sau nhé" không thành tên người. */
 const SURNAMES = new Set("nguyen tran le pham hoang huynh phan vu vo dang bui do ho ngo duong ly mai dao dinh lam ha cao trinh ta luong chu to thai luu quach nong trieu ma be hua lo lu giang vang sung quang ban dam nghiem phung kieu tang van la mac doan vuong ton truong tong khuc khong bach au nghe thach son lai dong than cu tieu kim phi vi hau chau dau phuong hoa bien an quan thieu tu trang lan cam danh che ninh ung vien nhan mua thao lau tho hang sam coong tuong sai uong".split(" "));
@@ -110,7 +111,7 @@ const nameLike = (text: string) => /^[\p{L}\p{M}'’.\-]+(?: [\p{L}\p{M}'’.\-]
  * Nhặt mọi thông tin có trong câu, theo thứ tự nào cũng được. `courses` là mã các lớp học phần, để không nhầm với lớp hành chính hay mã sinh viên.
  */
 export function readProfile(input: string, courses: string[] = []): Profile {
-  let rest = ` ${input.normalize("NFC").replace(BLANK, " ; ")} `;
+  let rest = ` ${input.normalize("NFC").replace(new RegExp(`<(${EMAIL.source})>`, "g"), "$1").replace(BLANK, " ; ")} `;
   const found: Profile = {};
   const take = (pattern: RegExp, field?: ProfileField, clean: (match: RegExpExecArray) => string = match => match[1] ?? match[0]) => {
     const match = pattern.exec(rest);
@@ -119,7 +120,7 @@ export function readProfile(input: string, courses: string[] = []): Profile {
     rest = rest.slice(0, match.index) + " ; " + rest.slice(match.index + match[0].length);
   };
   take(/(?:mật khẩu|mat khau|mk|pass(?:word)?)(?: tạm| tam)?\s*(?:là|la|:|=)?\s*\S+/iu);
-  take(new RegExp(`(?:(?:địa chỉ |dia chi )?(?:e-?mail|gmail|mail)${IS})?(${EMAIL.source})`, "iu"), "email");
+  take(new RegExp(`(?:(?:địa chỉ |dia chi )?(?:e-?mail|gmail|mail)(?: đăng nhập| dang nhap)?(?=[\\s:=])${IS})?(${EMAIL.source})`, "iu"), "email");
   take(/(?:(?:ngày sinh|ngay sinh|sinh ngày|sinh ngay|năm sinh|sinh|ns|sn)\s*(?:là|la|:|=)?\s*)?((?<!\d)(?:\d{4}[-/.]\d{1,2}[-/.]\d{1,2}|\d{1,2}\s?[-/.]\s?\d{1,2}\s?[-/.]\s?(?:\d{4}|\d{2}))(?!\d)|\d{1,2} (?:tháng|thang) \d{1,2}(?: (?:năm|nam)|,)? \d{4})/iu, "ngay_sinh");
   for (const course of courses) take(new RegExp(`(?:(?:vào|vao|thêm|them|trong)\\s+)?(?:(?:lớp|lop|môn|mon)\\s+)?(?:(?:học phần|hoc phan|hp)\\s+)?(?<![\\p{L}\\d])${course.replace(/[^\p{L}\d]+/gu, "[\\s-]*").replace(/(?<=\p{L})(?=\d)/gu, "[\\s-]?")}(?![\\p{L}\\d])`, "iu"));
   take(new RegExp(`(?:mã|ma|mssv|msv)(?:\\s+(?:số|so))?(?:\\s+(?:sinh viên|sinh vien|sv|đtc|dtc)(?![\\p{L}\\d]))?${IS}((?=[A-Za-z]*\\d)[A-Za-z0-9]{4,20})(?![\\p{L}\\d])`, "iu"), "ma");
@@ -131,6 +132,8 @@ export function readProfile(input: string, courses: string[] = []): Profile {
   if (!found.lop_hanh_chinh) take(new RegExp(`(?:lớp|lop)\\s+(?:hành chính|hanh chinh|hc|sinh hoạt|sinh hoat|niên chế|nien che)${IS}([^,;|\\t\\n]{2,40}?)${END}`, "iu"), "lop_hanh_chinh");
   if (!found.lop_hanh_chinh) take(new RegExp(`(?:lớp|lop)${IS}((?=[^,;|\\t\\n]*[\\dA-Z])[^,;|\\t\\n]{2,30}?)${END}`, "u"), "lop_hanh_chinh");
   take(new RegExp(`(?:^\\s*|[,;|\\t\\n]\\s*)(?:khoa|Khoa)${IS}([\\p{L} &-]{2,60}?)${END}`, "u"), "khoa");
+  // Tách đơn vị viết liền sau tên, giữ được tên như "Nguyễn Đăng Khoa".
+  rest = rest.replace(/\s+(?:thuộc |thuoc )?khoa[ ]+[\p{L}][\p{L} &-]*(?=\s*[,;|\t\n]|$)/giu, " ; ");
   // Tên: phần chữ còn lại, bỏ lời dẫn ở đầu và chữ thừa ở cuối.
   const labelled = new RegExp(`(?<![\\p{L}])(?:họ (?:và )?tên|ho (?:va )?ten|tên|ten)${IS}([^,;|\\t\\n:]{2,80}?)${END}`, "iu").exec(rest)?.[1];
   const parts = [labelled ?? "", ...rest.split(/[,;|\t\n:()]/)].map(part => part.replace(/\s+/g, " ").trim().replace(LEAD, "").replace(TAIL, "").replace(/^[\s\-–.*+]+|[\s\-–.!?]+$/g, "")).filter(Boolean);
