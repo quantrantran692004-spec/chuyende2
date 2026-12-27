@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { Card, EmptyMessage, PageTitle } from "@/components/common/PageParts";
 import { SessionRefresh } from "@/components/common/SessionRefresh";
+import { ClassOverview } from "@/components/lecturer/ClassOverview";
 import type { UserProfile } from "@/lib/auth/current-user";
 import { myCourses } from "@/lib/common/courses";
 import { formatDate, formatDateTime, getVietnameseWeekday, WEEKDAY_NAMES } from "@/lib/common/format-display";
@@ -68,7 +69,7 @@ export async function LecturerToday({ user }: { user: UserProfile }) {
     <PageTitle title={`${WEEKDAY_NAMES[weekday]}, ${formatDate(now)}`} note="Lớp dạy hôm nay và việc còn dang dở."
       actions={<Link className="btn-outline" href="/giang-vien/lop">Tất cả lớp của tôi</Link>} />
     <div className="grid items-start gap-5 lg:grid-cols-5">
-      <Card className="lg:col-span-3" title="Dạy hôm nay">
+      <Card main className="lg:col-span-3" title="Dạy hôm nay">
         {!lessons.length && <EmptyMessage>Hôm nay không có lịch dạy. Cần điểm danh bù thì chọn lớp ở nút phía trên.</EmptyMessage>}
         {lessons.map(lesson => {
           const c = course(lesson.courseId);
@@ -89,7 +90,7 @@ export async function LecturerToday({ user }: { user: UserProfile }) {
           </div>;
         })}
       </Card>
-      <Card className="lg:col-span-2" title={`Cần xử lý · ${todos.length}`}>
+      <Card className="lg:col-span-2" title={`Cần xử lý (${todos.length})`}>
         {!todos.length && <EmptyMessage>Không còn việc nào đang chờ.</EmptyMessage>}
         <div className="max-h-[28rem] overflow-auto">
           {todos.map(todo => <div className="list-row" key={todo.key}>
@@ -99,5 +100,6 @@ export async function LecturerToday({ user }: { user: UserProfile }) {
         </div>
       </Card>
     </div>
+    <ClassOverview courses={courses} />
   </>;
 }

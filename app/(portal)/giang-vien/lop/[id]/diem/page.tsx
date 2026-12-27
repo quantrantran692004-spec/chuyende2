@@ -53,7 +53,7 @@ export default async function GradeEntryPage({ params }: { params: Promise<{ id:
         Chưa nhập được điểm chuyên cần và bài kiểm tra vì cơ sở dữ liệu chưa được cập nhật.{" "}
         {user.role === "admin" ? "Chạy file supabase/migrations/20261227040000_gradebook.sql trong Supabase." : "Nhờ quản trị cập nhật."} Điểm quá trình và điểm thi vẫn lưu được.
       </p>}
-      <Card title={`Sổ điểm · ${course.subjects?.name}`} headerRight={!!gradeRows.length && <a className="btn-outline" href={`/api/courses/${courseId}/roster?loai=diem`}>Xuất điểm đã lưu</a>}>
+      <Card main title={`Sổ điểm (${gradeRows.length} sinh viên)`} headerRight={!!gradeRows.length && <a className="btn-outline" href={`/api/courses/${courseId}/roster?loai=diem`}>Xuất danh sách điểm</a>}>
         <GradeEditor courseId={courseId} initialRows={gradeRows} full={full} archived={course.archived} />
       </Card>
     </>

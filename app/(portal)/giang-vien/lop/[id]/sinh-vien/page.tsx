@@ -49,7 +49,7 @@ export default async function ClassStudents({ params, searchParams }: { params: 
 
   return <>
     <ClassHeader id={courseId} tab="sinh-vien" />
-    {!!pending.data?.length && <Card className="mb-5" title={"Xin vào lớp · " + pending.data.length}>
+    {!!pending.data?.length && <Card className="mb-5" title={`Xin vào lớp (${pending.data.length})`}>
       <JoinRequests courseId={courseId} rows={pending.data as any} archived={course.archived} />
     </Card>}
     {!course.archived && <Disclosure className="card mb-5 p-4" start={!students.length} summary="+ Thêm sinh viên vào lớp" summaryClass="cursor-pointer font-semibold text-ictu-dark">
@@ -64,7 +64,7 @@ export default async function ClassStudents({ params, searchParams }: { params: 
       <p className="mt-4 text-sm text-slate-600">Sinh viên cũng tự xin vào được: mục <strong>Lớp của tôi</strong>, nhập mã <strong>{course.code}</strong> và học kỳ <strong>{course.semester}</strong>.{" "}
         <CopyButton label="Chép lời mời" value={`Vào lớp ${course.code}: đăng nhập, mở "Lớp của tôi", nhập mã lớp ${course.code} và học kỳ ${course.semester}.`} /></p>
     </Disclosure>}
-    <Card title={`Sổ lớp · ${students.length}/${course.capacity} sinh viên · ${closed.size} buổi đã chốt`} headerRight={!!students.length && <div className="flex flex-wrap gap-2">
+    <Card main title={`Sổ lớp (${students.length}/${course.capacity} sinh viên, ${closed.size} buổi đã chốt)`} headerRight={!!students.length && <div className="flex flex-wrap gap-2">
       <a className="btn-outline" href={`/api/courses/${courseId}/report`}>Excel chuyên cần cả kỳ</a>
       <a className="btn-outline" href={`/api/courses/${courseId}/roster`}>Xuất danh sách lớp</a>
     </div>}>

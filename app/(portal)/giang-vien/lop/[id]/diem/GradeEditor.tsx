@@ -145,16 +145,16 @@ export function GradeEditor({ courseId, initialRows, full, archived }: { courseI
               const over = isOverAbsence(row.absent, row.total);
               return <tr key={row.studentId}>
                 <th scope="row" className="pin">{row.fullName}<small>{row.studentCode}</small></th>
-                <td className={over ? "over" : ""} title={over ? "Vắng quá 20%" : undefined}>{row.total ? `${row.absent}/${row.total}` : "—"}</td>
+                <td className={over ? "num over" : "num"} title={over ? "Vắng quá 20%" : undefined}>{row.total ? `${row.absent}/${row.total}` : "—"}</td>
                 {full && <>
-                  <td>{input(cells.attendance, "Điểm chuyên cần của " + row.fullName, next => update(rowIndex, { attendance: next }), text(auto) || "—")}</td>
-                  {cells.tests.map((test, i) => <td key={i}>{input(test, `Điểm kiểm tra ${i + 1} của ${row.fullName}`,
+                  <td className="num">{input(cells.attendance, "Điểm chuyên cần của " + row.fullName, next => update(rowIndex, { attendance: next }), text(auto) || "—")}</td>
+                  {cells.tests.map((test, i) => <td className="num" key={i}>{input(test, `Điểm kiểm tra ${i + 1} của ${row.fullName}`,
                     next => update(rowIndex, { tests: cells.tests.map((old, j) => (j === i ? next : old)) }))}</td>)}
                 </>}
-                <td>{fromTests === null ? input(cells.process, "Điểm quá trình của " + row.fullName, next => update(rowIndex, { process: next }))
+                <td className="num">{fromTests === null ? input(cells.process, "Điểm quá trình của " + row.fullName, next => update(rowIndex, { process: next }))
                   : <b title="Tính từ chuyên cần và bài kiểm tra">{fromTests}</b>}</td>
-                <td>{input(cells.exam, "Điểm thi của " + row.fullName, next => update(rowIndex, { exam: next }))}</td>
-                <td className="total">{total ?? "—"}</td>
+                <td className="num">{input(cells.exam, "Điểm thi của " + row.fullName, next => update(rowIndex, { exam: next }))}</td>
+                <td className="num sum">{total ?? "—"}</td>
               </tr>;
             })}
           </tbody>

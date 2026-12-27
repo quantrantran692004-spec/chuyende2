@@ -66,7 +66,7 @@ export function RollRegister({ courseId, archived, sessions, students, marks, st
     <div className="sheet-scroll">
       <table className="sheet register">
         <thead><tr>
-          <th className="stt">STT</th><th className="pin">Sinh viên</th><th>Vắng</th><th>Phép</th>
+          <th>STT</th><th className="pin">Sinh viên</th><th>Vắng</th><th>Phép</th>
           {sessions.map((session, i) => <th key={session.id} className={session.open ? "day live" : "day"}>
             <Link href={"/giang-vien/buoi/" + session.id} prefetch={false} title={session.title}>Buổi {i + 1}<small>{session.open ? "đang mở" : session.date}</small></Link>
           </th>)}
@@ -89,8 +89,8 @@ export function RollRegister({ courseId, archived, sessions, students, marks, st
               <small>{student.code}{student.code && <CopyButton value={student.code} what={"mã của " + student.name} />}</small>
               {student.newAccount && <small className="text-amber-800">Chưa đổi mật khẩu</small>}
             </th>
-            <td className={over ? "over count" : "count"} title={over ? "Vắng quá 20%" : undefined}>{total ? absent : "—"}</td>
-            <td className="count">{total ? excused : "—"}</td>
+            <td className={over ? "num sum over" : "num sum"} title={over ? "Vắng quá 20%" : undefined}>{total ? absent : "—"}</td>
+            <td className="num sum">{total ? excused : "—"}</td>
             {sessions.map((session, i) => {
               const key = session.id + student.id;
               const status = statusOf(key);

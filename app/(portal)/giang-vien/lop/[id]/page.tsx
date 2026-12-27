@@ -43,7 +43,7 @@ export default async function ClassRollPage({ params, searchParams }: { params: 
   return <>
     <ClassHeader id={courseId} tab="diem-danh" />
     {!course.archived && <LeaveRequests courseId={courseId} />}
-    <Card className="mb-5" title={`Các buổi điểm danh · ${list.length}`}
+    <Card main className="mb-5" title={`Các buổi điểm danh (${list.length})`}
       headerRight={<Link className="btn-outline" href={`/giang-vien/lop/${courseId}/sinh-vien`}>Xem sổ cả lớp</Link>}>
       {!list.length ? <EmptyMessage>Chưa có buổi nào. Bấm “Mở QR điểm danh” ở trên để bắt đầu.</EmptyMessage> :
         <table className="table session-table">

@@ -34,7 +34,7 @@ export async function ClassHeader({ id, tab }: { id: string; tab: ClassTab }) {
         <Link className="btn-primary" href={open ? "/giang-vien/buoi/" + open : students ? "/giang-vien/buoi/moi?course=" + id : base + "/sinh-vien"}>
           {open ? "Tiếp tục buổi đang mở" : students ? "Mở QR điểm danh" : "Thêm sinh viên đầu tiên"}
         </Link>} />
-    <nav className="class-tabs" aria-label="Chức năng của lớp">
+    <nav className="tabs class-tabs" aria-label="Chức năng của lớp">
       {tabs.map(([key, label, href]) => <Link key={key} href={href} prefetch={false} aria-current={tab === key ? "page" : undefined}>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d={ICONS[key]} /></svg>
         <span>{label}</span>{key === "sinh-vien" && !!pending && <b title="Yêu cầu vào lớp">{pending}</b>}

@@ -60,7 +60,7 @@ export default async function TaskDetail({params}:{params:Promise<{id:string}>})
             </label>
             <p className="col-span-full text-sm text-slate-600">Có thể thay bài trước hạn. Lớp chỉ lưu bản mới nhất.</p>
           </SchoolForm>}
-      </Card> : <Card title={`Đã nộp ${answers.data.length}/${roster.data.length}${waiting ? ` · ${waiting} bài chờ chấm` : ""}`}>
+      </Card> : <Card title={`Đã nộp ${answers.data.length}/${roster.data.length}${waiting ? `, ${waiting} chờ chấm` : ""}`}>
         {!roster.data.length && <EmptyMessage>Lớp chưa có sinh viên.</EmptyMessage>}
         {roster.data.map((row:any) => {
           const answer = answersByStudent.get(row.student_id);

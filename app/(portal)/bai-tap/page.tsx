@@ -61,7 +61,7 @@ export default async function Assignments({searchParams}:{searchParams:Promise<{
             <div><strong>{t.title}</strong><small>{c?.code} / {c?.subjects?.name}</small><small>Hạn nộp {formatDateTime(t.due_at)}</small></div>
             <StatusBadge status={student && sent ? "present" : closed ? "closed" : "pending"}>
               {student ? score !== null ? `${score} điểm` : sent ? "Đã nộp" : closed ? "Quá hạn" : "Chưa nộp"
-                : t.submissions.length + " bài nộp" + (waiting ? ` · ${waiting} chờ chấm` : "")}
+                : t.submissions.length + " bài nộp" + (waiting ? `, ${waiting} chờ chấm` : "")}
             </StatusBadge>
           </Link>;
         })}
