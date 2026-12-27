@@ -427,7 +427,7 @@ export const readTools: Tool[] = [
   {
     kind: "read", name: "tai_file", roles: STAFF, step: "Chuẩn bị file Excel",
     description: "Lấy đường dẫn tải file Excel có sẵn của web. Đưa đường dẫn cho người dùng bấm, không chép nội dung.",
-    fields: { loai: choice("Loại file", ["danh_sach_lop", "bang_diem", "chuyen_can_ca_ky", "mot_buoi", "vang_qua_20"]), lop: CLASS_FIELD, buoi: text("Buổi cần xuất (loại mot_buoi)"), hoc_ky: text("Học kỳ (loại vang_qua_20)") }, required: ["loai"],
+    fields: { loai: choice("Loại file", ["danh_sach_lop", "bang_diem", "chuyen_can_ca_ky", "mot_buoi", "vang_qua_20", "bai_tap"]), lop: CLASS_FIELD, buoi: text("Buổi cần xuất (loại mot_buoi)"), hoc_ky: text("Học kỳ (loại vang_qua_20)") }, required: ["loai"],
     async run(ctx, { loai, lop, buoi, hoc_ky }) {
       if (loai === "vang_qua_20") {
         if (!ctx.isAdmin) throw new HttpError(403, "File này chỉ quản trị tải được. Hãy dùng thong_ke_vang với qua_20_phan_tram.");
@@ -438,7 +438,7 @@ export const readTools: Tool[] = [
       }
       const c = await ctx.findClass(lop);
       if (loai === "mot_buoi") { const s = await ctx.findSession(c.id, buoi); return { ten: "Điểm danh " + sessionLabel(s), link: `/api/sessions/${s.id}/report` }; }
-      const path = { danh_sach_lop: "roster", bang_diem: "roster?loai=diem", chuyen_can_ca_ky: "report" }[loai as string];
+      const path = { danh_sach_lop: "roster", bang_diem: "roster?loai=diem", chuyen_can_ca_ky: "report", bai_tap: "roster?loai=bai-tap" }[loai as string];
       return { ten: `${loai} ${c.code}`, link: `/api/courses/${c.id}/${path}` };
     },
   },

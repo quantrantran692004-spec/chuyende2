@@ -1,0 +1,182 @@
+/**
+ * Bộ não tự chạy của trợ lý: hiểu câu tiếng Việt bằng luật và dữ liệu thật, rồi làm việc bằng đúng bộ công cụ mà mô hình AI dùng.
+ * Chạy trọn trong máy chủ web, không cần key, không gửi dữ liệu ra ngoài. Trả về null khi chưa hiểu để nơi gọi dùng key dự phòng.
+ *
+ * understand.ts hiểu câu → index.ts (file này) làm việc → answers.ts viết câu trả lời.
+ */
+import { toolsFor } from "@/lib/chatbot/agent";
+import { answer, plainError } from "@/lib/chatbot/brain/answers";
+import { samples } from "@/lib/chatbot/brain/guide";
+import { type Memory, type Option, type Reading, READ_ONLY, understand, VAGUE, type World } from "@/lib/chatbot/brain/understand";
+import { clauses } from "@/lib/chatbot/brain/clauses";
+import type { Query, Skill } from "@/lib/chatbot/brain/skills";
+import { Ambiguous, type AssistantContext, key, type Person } from "@/lib/chatbot/context";
+import { type AgentEvent, Hands, type Used } from "@/lib/chatbot/hands";
+import type { Link } from "@/lib/chatbot/tool";
+import { fetchAll } from "@/lib/common/fetch-all";
+
+export type { Memory } from "@/lib/chatbot/brain/understand";
+export type Turn = { text: string; links: Link[]; choices?: string[]; memory: Memory };
+
+const PERSON = "id,full_name,student_code,email,class_name", UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+const MAX_CHOICES = 12;
+
+/* ---------- Dữ liệu để đối chiếu tên lớp, tên người ---------- */
+
+/** Danh sách người toàn trường của quản trị, nhớ một phút để hỏi liên tiếp không phải tải lại. */
+let school: { at: number; list: Promise<Person[]> } | undefined;
+
+async function worldOf(ctx: AssistantContext): Promise<World> {
+  const [classes, rooms] = await Promise.all([ctx.classes(), ctx.isStudent ? [] : fetchAll<{ name: string }>((from, to) => ctx.db.from("rooms").select("name").order("name").range(from, to))]);
+  const mine = classes.map(c => c.id), rosters = new Map<string, Promise<Person[]>>();
+  const profiles = (roles: string[]) => fetchAll<Person>((from, to) => ctx.db.from("profiles").select(PERSON).in("role", roles).order("full_name").order("id").range(from, to));
+  let everyone: Promise<Person[]> | undefined, teachers: Promise<Person[]> | undefined;
+  const all = () => {
+    if (ctx.isStudent) return Promise.resolve([]);
+    if (ctx.isAdmin) {
+      if (!school || +ctx.now - school.at > 60_000) { school = { at: +ctx.now, list: profiles(["student", "lecturer"]) }; school.list.catch(() => { school = undefined; }); }
+      return school.list;
+    }
+    return everyone ??= (async () => {
+      const found = new Map<string, Person>();
+      for (let start = 0; start < mine.length; start += 100) for (const row of await fetchAll((from, to) => ctx.db.from("enrollments").select(`student_id,profiles!inner(${PERSON})`).in("course_id", mine.slice(start, start + 100)).order("student_id").order("course_id").range(from, to))) found.set(row.student_id, row.profiles as Person);
+      return [...found.values()];
+    })();
+  };
+  return {
+    role: ctx.user.role, now: ctx.now, pageClassId: ctx.pageClassId, classes, rooms: rooms.map(room => room.name),
+    people(classId) {
+      if (!classId) return all();
+      if (!rosters.has(classId)) rosters.set(classId, ctx.roster(classId));
+      return rosters.get(classId)!;
+    },
+    lecturers: () => ctx.isAdmin ? teachers ??= profiles(["lecturer"]) : Promise.resolve([]),
+    async classesOf(personId) {
+      const { data, error } = await ctx.db.from("enrollments").select("course_id").eq("student_id", personId).limit(200);
+      if (error) throw error;
+      return data.map(row => row.course_id as string).filter(id => mine.includes(id));
+    },
+  };
+}
+
+/* ---------- Làm việc ---------- */
+
+/** Một việc sau khi chạy: câu trả lời, hoặc cần hỏi lại vì nhiều mục cùng khớp. */
+type Outcome = { text: string; links?: Link[]; choices?: string[]; ask?: Memory["ask"]; quiet?: boolean };
+
+const REQUEST_KINDS = ["vao_lop", "xin_phep_vang", "doi_may", "quet_nghi_ngo", "ngoai_danh_sach"];
+/** "học kỳ 1 2026-2027", "HK1 (2026-2027)" và "ky 1" đều đưa về cùng một dạng. */
+const termKey = (text: string) => key(text).replace(/^(hocky|ky|hk)/, "hk").replace("namhoc", "");
+
+/** Đổi thông tin đã nhặt được sang đúng tham số của công cụ. */
+async function toolArgs(skill: Skill, given: Record<string, any>, ctx: AssistantContext, world: World) {
+  const args = { ...given }, nameOf = async (id: string) => (await world.lecturers()).find(p => p.id === id)?.full_name ?? id;
+  if (skill.id === "xem_lich") {
+    const chosen = world.classes.find(c => c.id === args.lop);
+    args.loc = chosen?.code ?? args.lop ?? args.phong ?? (args.giang_vien && await nameOf(args.giang_vien));
+    if (args.loc === undefined) delete args.loc;
+  }
+  if (skill.id === "ds_lop" && args.giang_vien) args.tim = await nameOf(args.giang_vien);
+  const term = args.hoc_ky && (skill.tool === "hoc_ky" || skill.tool === "tao_lop" || skill.tool === "tai_file") ? [...new Set(world.classes.map(c => c.semester))].filter(name => termKey(name).startsWith(termKey(args.hoc_ky))) : [];
+  if (term.length) args.hoc_ky = term.find(name => termKey(name) === termKey(args.hoc_ky)) ?? (term.length === 1 || skill.tool !== "hoc_ky" ? term[0] : args.hoc_ky);
+  return args;
+}
+
+/** Nhiều mục cùng khớp thì hỏi lại bằng nút chọn, đúng vào ô thông tin đang mơ hồ. */
+function askWhich(skill: Skill, args: Record<string, any>, error: Ambiguous): Outcome {
+  const fields = Object.entries(skill.fields ?? {}), byKind = (...kinds: string[]) => fields.find(([, field]) => kinds.includes(field.kind))?.[0];
+  const { what, asked } = error, holds = Object.entries(args).find(([, value]) => value === asked || (Array.isArray(value) && value.some(item => item === asked || (item && typeof item === "object" && Object.values(item).includes(asked)))))?.[0];
+  const slot = what === "lịch học" || what === "lịch thi" ? "chon" : holds ?? (what === "lớp" ? byKind("lop") : /buổi/.test(what) ? "buoi" : what === "phòng" ? "phong" : what === "bài tập" ? "bai" : what === "thông báo" ? "thong_bao" : /người|viên|yêu cầu$/.test(what) ? byKind("nguoi", "nhieu_nguoi", "giang_vien") : undefined);
+  const known = slot && (slot === "chon" || fields.some(([name]) => name === slot)), field = slot === "chon" ? fields.find(([name]) => name === "thu" || name === "ngay_gio")?.[0] : slot;
+  const text = asked && !UUID.test(asked) && slot !== "chon" ? `Có ${error.options.length} ${what} khớp "${asked}". Bạn chọn giúp:` : `Có ${error.options.length} ${what}. Bạn chọn giúp:`;
+  const options: Option[] = error.options.map(({ label, value }) => {
+    const [code, term] = label.split(" · ");
+    return { label, value: slot === "chon" ? { dat: { chon: value } } : skill.id === "xin_vao_lop" ? { dat: { ma_lop: code, hoc_ky: term } } : value };
+  });
+  return known && field ? { text, choices: options.map(option => option.label), ask: { skill: skill.id, args: { ...args, "?": asked }, field, options } } : { text: text + "\n" + options.map(option => "- " + option.label).join("\n") };
+}
+
+function wrote({ output, failed }: Used, skill: Skill): Outcome {
+  if (failed) return { text: plainError(output.loi) + (output.chi_tiet ? "\n" + output.chi_tiet.map((line: string) => "- " + line).join("\n") : "") || "Không làm được việc này." };
+  if (typeof output === "string") return { text: output, quiet: / không có yêu cầu nào loại này đang chờ\.$/.test(output) };
+  if (output.cho_xac_nhan) return { text: skill.id === "cap_mat_khau" ? "Đặt mật khẩu tạm trên thẻ bên dưới rồi bấm **Xác nhận**." : "Xem lại thẻ bên dưới, đúng thì bấm **Xác nhận**." };
+  if (output.da_lam) return { text: [`${output.ket_qua}`, ...(output.chi_tiet ?? []).map((line: string) => "- " + line), ...(output.khong_lam_duoc ? ["Không làm được:", ...output.khong_lam_duoc.map((line: string) => "- " + line)] : [])].join("\n") };
+  return { text: "Đã xử lý." };
+}
+
+async function perform(skill: Skill, given: Record<string, any>, q: Query, hands: Hands, ctx: AssistantContext, world: World): Promise<Outcome> {
+  if (!skill.tool) return { text: "Bạn quét mã trên màn hình của giảng viên bằng chính điện thoại đã gắn với tài khoản. Bấm để mở camera:", links: [{ label: "Quét mã QR", href: "/diem-danh/quet" }] };
+  const reads = READ_ONLY.has(skill.tool);
+  if (skill.id === "duyet_yeu_cau" && given.loai === "tat_ca") {
+    const parts: Outcome[] = [];
+    for (const loai of REQUEST_KINDS) {
+      const used = await hands.use({ name: skill.tool, args: { ...given, loai } }, true);
+      if (used.error?.statusCode === 404) continue;
+      const part = used.error instanceof Ambiguous ? askWhich(skill, { ...given, loai }, used.error) : wrote(used, skill);
+      if (part.ask) return part;
+      if (!part.quiet) parts.push(part);
+    }
+    return parts.length ? { text: [...new Set(parts.map(part => part.text))].join("\n") } : { text: "Không có yêu cầu nào đang chờ duyệt." };
+  }
+  const args = await toolArgs(skill, given, ctx, world), used = await hands.use({ name: skill.tool, args }, !reads && !skill.direct);
+  if (used.error instanceof Ambiguous) return askWhich(skill, given, used.error);
+  if (used.failed || !reads) return wrote(used, skill);
+  return answer(skill.tool, used.output, q, args);
+}
+
+const idIn = (value: unknown) => { const list = [value].flat(); return list.length === 1 && typeof list[0] === "string" && UUID.test(list[0]) ? list[0] : undefined; };
+
+/** Nhớ lớp và người vừa nhắc tới để câu sau nói "lớp đó", "bạn ấy", "còn lớp kia". */
+function remember(memory: Memory, skill: Skill, args: Record<string, any>): Memory {
+  return { last: { lop: idIn(args.lop) ?? memory.last?.lop, nguoi: idIn(args.sinh_vien) ?? idIn(args.nguoi) ?? idIn(args.tim) ?? memory.last?.nguoi, skill: skill.id, args: READ_ONLY.has(skill.tool) ? args : undefined } };
+}
+
+export async function think(ctx: AssistantContext, text: string, memory: Memory, emit: (event: AgentEvent) => void, backup = false): Promise<Turn | null> {
+  const world = await worldOf(ctx), hands = new Hands(ctx, toolsFor(ctx.user.role), emit, true);
+  const first = await understand(text, world, memory);
+  const parts = memory.ask && first.kind !== "unknown" ? [text] : clauses(text, world.role, world.classes);
+  let state: Memory = memory.ask && parts.length === 1 ? memory : { last: memory.last };
+  let waiting = [...parts, ...(memory.ask ? memory.next ?? [] : [])];
+  const said: string[] = [], links = new Map<string, Link>(), done = (choices?: string[], extra: Partial<Memory> = {}): Turn =>
+    ({ text: said.filter(Boolean).join("\n\n"), links: [...hands.allLinks, ...links.values()].filter((item, index, all) => all.findIndex(other => other.href === item.href) === index).slice(0, 6), choices, memory: { ...state, ...extra } });
+
+  for (let index = 0; waiting.length && index < 6; index++) {
+    const part = waiting[0], reading: Reading = index === 0 && parts.length === 1 ? first : await understand(part, world, state);
+    waiting = waiting.slice(1);
+    if (reading.kind === "unknown") {
+      if (!said.length && backup) return null;
+      const near = reading.near.map(skill => skill.say);
+      said.push(near.length ? `Mình chưa chắc hiểu đúng câu "${clip(part)}". Bạn muốn làm việc nào dưới đây?` : `Mình chưa hiểu câu "${clip(part)}". Mình chỉ làm các việc trong web này, ví dụ:`);
+      return done(near.length ? near : samples(world.role));
+    }
+    if (reading.kind === "say") {
+      said.push(reading.said.text);
+      for (const item of reading.said.links ?? []) links.set(item.href, item);
+      state = { last: state.last };
+      if (!waiting.length) return done(reading.said.choices);
+      continue;
+    }
+    if (reading.kind === "ask") {
+      said.push(reading.text);
+      state = { last: { ...state.last, lop: idIn(reading.args.lop) ?? state.last?.lop } };
+      return done(reading.options?.slice(0, MAX_CHOICES).map(option => option.label), { ask: { skill: reading.skill.id, args: reading.args, field: reading.field, options: reading.options, again: reading.again }, next: waiting });
+    }
+    // Câu dài mà chỉ khớp ở tên lớp hoặc tên người: để mô hình AI đọc kỹ hơn nếu có key dự phòng.
+    if (backup && !said.length && VAGUE.has(reading.skill.id) && reading.q.s.words.length > 14) return null;
+    const { skill, args, classes = [args.lop] } = reading, results: Outcome[] = [];
+    for (const lop of classes) {
+      const own = lop === undefined ? args : { ...args, lop }, result = await perform(skill, own, reading.q, hands, ctx, world);
+      results.push(result);
+      for (const item of result.links ?? []) links.set(item.href, item);
+      if (result.ask) { said.push(...results.slice(0, -1).map(item => item.text), result.text); state = remember(state, skill, own); return done(result.choices, { ask: result.ask, next: waiting }); }
+    }
+    if (reading.note) said.push(reading.note);
+    said.push(...new Set(results.map(result => result.text)));
+    state = remember(state, skill, args);
+    if (!waiting.length) return done(results.flatMap(result => result.choices ?? []).slice(0, 5));
+  }
+  return done();
+}
+
+const clip = (text: string) => text.length > 80 ? text.slice(0, 80) + "…" : text;
+

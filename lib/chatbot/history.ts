@@ -1,25 +1,37 @@
-/** Lịch sử trò chuyện đưa cho mô hình và giới hạn số câu mỗi giờ. */
+/** Lịch sử trò chuyện và giới hạn số câu mỗi giờ. */
 import { HttpError, type UserProfile } from "@/lib/auth/current-user";
 import type { ChatMessage } from "@/lib/chatbot/model";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin-client";
 
-/** Sinh viên dùng key chung: 20 câu mỗi giờ. Người quản lý và người tự gắn key cần nhiều lượt hơn để giao việc. */
-export const HOURLY_LIMIT = { shared: 20, staff: 100 };
+/** Số câu mỗi giờ. `any`: mọi câu, bộ não trong web tự trả lời nên chỉ chặn lạm dụng. Còn lại là số câu trong giờ mà quá đó thì không dùng key dự phòng nữa. */
+export const HOURLY_LIMIT = { any: 300, shared: 20, staff: 100 };
 
-/** Ghi câu hỏi vào lịch sử, đồng thời chặn khi vượt giới hạn giờ. */
-export async function recordQuestion(user: UserProfile, question: string, personalKey: boolean) {
-  const db = createAdminSupabaseClient();
-  if (user.role === "student" && !personalKey) {
-    const { data: allowed, error } = await db.rpc("reserve_question", { p_user: user.id, p_question: question });
-    if (error) throw error;
-    if (!allowed) throw new HttpError(429, `Mỗi giờ tối đa ${HOURLY_LIMIT.shared} câu. Đợi một lát, hoặc gắn key AI riêng để hỏi thêm.`);
-    return;
-  }
-  const { count, error } = await db.from("chat_messages").select("id", { count: "exact", head: true }).eq("user_id", user.id).eq("role", "user").gte("created_at", new Date(Date.now() - 3600_000).toISOString());
+async function askedThisHour(userId: string) {
+  const { count, error } = await createAdminSupabaseClient().from("chat_messages").select("id", { count: "exact", head: true }).eq("user_id", userId).eq("role", "user").gte("created_at", new Date(Date.now() - 3600_000).toISOString());
   if (error) throw error;
-  if ((count ?? 0) >= HOURLY_LIMIT.staff) throw new HttpError(429, `Mỗi giờ tối đa ${HOURLY_LIMIT.staff} câu. Đợi một lát rồi thử lại.`);
+  return count ?? 0;
+}
+
+/** Ghi câu hỏi vào lịch sử, trả về id để có thể đổi sang lượt dùng key. */
+export async function recordQuestion(user: UserProfile, question: string): Promise<string> {
+  if (await askedThisHour(user.id) >= HOURLY_LIMIT.any) throw new HttpError(429, `Mỗi giờ tối đa ${HOURLY_LIMIT.any} câu. Đợi một lát rồi thử lại.`);
+  const { data, error } = await createAdminSupabaseClient().from("chat_messages").insert({ user_id: user.id, role: "user", content: question }).select("id").single();
+  if (error) throw error;
+  return data.id;
+}
+
+/** Câu bộ não chưa hiểu có được chuyển cho key dự phòng không. Sinh viên dùng key chung thì giữ chỗ bằng hàm trong cơ sở dữ liệu để gửi dồn dập cũng không vượt. */
+export async function mayUseKey(user: UserProfile, question: string, questionId: string, personalKey: boolean): Promise<boolean> {
+  if (user.role !== "student" || personalKey) return await askedThisHour(user.id) <= HOURLY_LIMIT.staff;
+  const db = createAdminSupabaseClient();
+  const removed = await db.from("chat_messages").delete().eq("id", questionId);
+  if (removed.error) throw removed.error;
+  const { data: allowed, error } = await db.rpc("reserve_question", { p_user: user.id, p_question: question });
+  if (!error && allowed) return true;
   const saved = await db.from("chat_messages").insert({ user_id: user.id, role: "user", content: question });
   if (saved.error) throw saved.error;
+  if (error) throw error;
+  return false;
 }
 
 /** Vài lượt gần đây, đủ để hiểu "làm tiếp", "bạn đó"; quá 3 giờ thì coi như chuyện khác. */

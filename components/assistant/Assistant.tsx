@@ -15,7 +15,7 @@ import { createBrowserSupabaseClient } from "@/lib/supabase/browser-client";
 
 type Item = { id: number } & (
   | { kind: "user"; text: string }
-  | { kind: "answer"; text: string; links: Link[]; fresh?: boolean }
+  | { kind: "answer"; text: string; links: Link[]; choices?: string[]; fresh?: boolean }
   | { kind: "error"; text: string; question: string }
   | { kind: "confirm"; confirmation: Confirmation });
 
@@ -27,7 +27,7 @@ const ICONS = {
 };
 const Icon = ({ name }: { name: keyof typeof ICONS }) => <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={ICONS[name]} /></svg>;
 
-/** Câu gợi ý. Kết thúc bằng "…" thì điền vào ô để gõ nốt tên lớp hoặc tên người. */
+/** Câu gợi ý. Có "…" thì điền vào ô để gõ nốt tên lớp hoặc tên người. */
 function suggestions(role: UserRole, path: string) {
   const here = /^\/(giang-vien\/)?lop\/[0-9a-f-]{36}/.test(path) ? "này" : "…";
   if (role === "student") return ["Tôi vắng mấy buổi rồi?", "Hôm nay tôi học gì?", "Bài nào sắp hết hạn?", here === "này" ? "Điểm lớp này của tôi thế nào?" : "Gửi yêu cầu vào lớp …"];
@@ -47,6 +47,8 @@ export function Assistant({ role }: { role: UserRole }) {
   const path = usePathname(), router = useRouter();
   const nextId = useRef(1), list = useRef<HTMLDivElement>(null), input = useRef<HTMLTextAreaElement>(null), button = useRef<HTMLButtonElement>(null);
   const busy = steps !== null;
+  /** Trợ lý vừa hỏi gì, đang nói về lớp nào; gửi lại ở câu sau để hiểu "lớp đó", "bạn ấy". */
+  const memory = useRef<unknown>(undefined);
 
   // Đường dẫn cũ /tro-ly-ai đưa về trang chính kèm #tro-ly để mở sẵn khung này.
   useEffect(() => {
@@ -82,6 +84,14 @@ export function Assistant({ role }: { role: UserRole }) {
   /** Trên điện thoại khung che cả màn hình nên mở trang khác thì thu lại. */
   const leave = () => { if (matchMedia("(max-width:40rem)").matches) setOpen(false); };
 
+  /** Bấm câu gợi ý: đủ ý thì gửi luôn, còn "…" thì đưa vào ô và bôi đen chỗ cần gõ. */
+  function pick(text: string) {
+    const gap = text.indexOf("…");
+    if (gap < 0) return void ask(text);
+    setDraft(text);
+    requestAnimationFrame(() => { input.current?.focus(); input.current?.setSelectionRange(gap, gap + 1); });
+  }
+
   async function ask(question: string) {
     const text = question.trim();
     if (!text || busy) return;
@@ -95,11 +105,11 @@ export function Assistant({ role }: { role: UserRole }) {
       if (event.type === "step") setSteps(current => current?.at(-1) === event.label ? current : [...(current ?? []), event.label]);
       else if (event.type === "confirm") cards.push({ id: nextId.current++, kind: "confirm", confirmation: event });
       else if (event.type === "changed") router.refresh();
-      else if (event.type === "done") final = { id: nextId.current++, kind: "answer", text: event.text, links: event.links.filter(link => !event.text.includes(`](${link.href})`)), fresh: true };
+      else if (event.type === "done") { memory.current = event.memory; final = { id: nextId.current++, kind: "answer", text: event.text, links: event.links.filter(link => !event.text.includes(`](${link.href})`)), choices: event.choices, fresh: true }; }
       else final = failed(event.message);
     };
     try {
-      const response = await fetch("/api/chat", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ message: text, page: (location.pathname + location.search).slice(0, 500) }) });
+      const response = await fetch("/api/chat", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ message: text, page: (location.pathname + location.search).slice(0, 500), memory: memory.current }) });
       if (!response.ok || !response.body) throw new Error((await response.json().catch(() => ({}))).message ?? "Trợ lý chưa trả lời được. Hãy thử lại.");
       const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
       let rest = "";
@@ -121,7 +131,7 @@ export function Assistant({ role }: { role: UserRole }) {
   async function clear() {
     if (!confirm("Ẩn toàn bộ cuộc trò chuyện này?")) return;
     const response = await fetch("/api/chat", { method: "DELETE" }).catch(() => null);
-    if (response?.ok) setItems([]);
+    if (response?.ok) { setItems([]); memory.current = undefined; }
   }
 
   // Đóng khung hay mở phần key chỉ ẩn đi, để thẻ xác nhận và mật khẩu vừa cấp không bị mất.
@@ -149,17 +159,17 @@ export function Assistant({ role }: { role: UserRole }) {
               <MessageText text={item.text} onOpen={leave} />
               {open && item.fresh && item.links.flatMap(link => /^\/chieu\/([\w-]+)$/.exec(link.href)?.[1] ?? []).slice(0, 1).map(id => <LiveQr key={id} sessionId={id} />)}
               {item.links.length > 0 && <div className={styles.actions}>{item.links.map(link => <AnswerLinkTo key={link.href} className="btn-outline" link={link} onOpen={leave} />)}</div>}
+              {item.fresh && item.choices && item.choices.length > 0 && <div className={styles.choices}>{item.choices.map(text => <button key={text} type="button" disabled={busy} onClick={() => pick(text)}>{text}</button>)}</div>}
             </div>)}
         {steps && <div className={styles.steps} role="status">{steps.length ? steps.map((step, index) => <span key={index} data-now={index === steps.length - 1 || undefined}>{step}{index === steps.length - 1 ? "…" : ""}</span>) : <span data-now>Đang đọc yêu cầu…</span>}</div>}
       </div>
-      {!busy && !keysOpen && items.length === 0 && <div className={styles.suggest}>{suggestions(role, path).map(text => <button key={text} type="button"
-        onClick={() => { if (text.endsWith("…")) { setDraft(text.slice(0, -1)); input.current?.focus(); } else void ask(text); }}>{text}</button>)}</div>}
+      {!busy && !keysOpen && items.length === 0 && <div className={styles.suggest}>{suggestions(role, path).map(text => <button key={text} type="button" onClick={() => pick(text)}>{text}</button>)}</div>}
       {!keysOpen && <><form onSubmit={event => { event.preventDefault(); void ask(draft); }}>
         <textarea ref={input} className="input" rows={1} aria-label="Việc cần làm" placeholder="Giao việc hoặc hỏi…" maxLength={8000} value={draft} onChange={event => setDraft(event.target.value)}
           onKeyDown={event => { if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); void ask(draft); } }} />
         <button className="btn-primary" aria-label="Gửi" title="Gửi" disabled={busy || !draft.trim()}><Icon name="send" /></button>
       </form>
-      <small>{keys?.source === "none" ? "Chưa gắn key AI, mới tra cứu được vài mục." : `Dữ liệu cần cho câu hỏi được gửi tới ${keys?.provider ?? "nhà cung cấp AI"}. Việc quan trọng nên xem lại.`}</small></>}
+      <small>{keys && keys.source !== "none" ? `Trợ lý chạy ngay trong web. Câu chưa hiểu mới gửi tới ${keys.provider} bằng key dự phòng.` : "Trợ lý chạy ngay trong web, không gửi dữ liệu ra ngoài."}</small></>}
   </section>}
   </>;
 }

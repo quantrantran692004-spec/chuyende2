@@ -3,6 +3,7 @@ import type { UserRole } from "@/lib/auth/current-user";
 import { type Query, skills } from "@/lib/chatbot/brain/skills";
 import { w } from "@/lib/chatbot/brain/sentence";
 import { EVERYONE, STAFF } from "@/lib/chatbot/tool";
+import { classPageHref, classPages } from "@/lib/common/class-menu";
 import { formatDate, formatTime, getVietnameseWeekday, WEEKDAY_NAMES } from "@/lib/common/format-display";
 
 export type Said = { text: string; links?: { label: string; href: string }[]; choices?: string[] };
@@ -10,16 +11,17 @@ export type Said = { text: string; links?: { label: string; href: string }[]; ch
 /** Trang trong web, theo chữ người dùng hay gọi. */
 const PAGES: [roles: UserRole[], words: string, label: string, href: string][] = [
   [["admin"], "tong quan|quan tri|trang chu", "Tổng quan", "/quan-tri"], [["lecturer", "student"], "trang chu|hom_nay", "Hôm nay", "/trang-chu"],
-  [["admin"], "nhat_ky", "Nhật ký quét mã", "/quan-tri/nhat-ky"], [["admin"], "cau hinh ai|key|ai", "Cấu hình AI", "/quan-tri/ai"], [["admin"], "du_lieu mau", "Dữ liệu mẫu", "/quan-tri/du-lieu-mau"],
+  [["admin"], "thao tac|nhat_ky giang_vien", "Thao tác của giảng viên", "/quan-tri/nhat-ky?tab=giang-vien"], [["admin"], "nhat_ky", "Nhật ký quét mã", "/quan-tri/nhat-ky"], [["admin"], "cau hinh ai|key|ai", "Cấu hình AI", "/quan-tri/ai"], [["admin"], "du_lieu mau", "Dữ liệu mẫu", "/quan-tri/du-lieu-mau"],
   [["admin"], "nhap excel|nhap file|import|nhap danh_sach", "Nhập Excel", "/quan-tri/nhap"], [["admin"], "vang qua|canh bao|chuyen_can", "Sinh viên vắng quá 20%", "/quan-tri/chuyen-can"], [["admin"], "gui thong_bao", "Gửi thông báo", "/quan-tri/thong-bao"],
-  [["admin"], "danh muc|phong|hoc_phan|mon|hoc_ky", "Danh mục", "/quan-tri/danh-muc"], [["admin"], "he thong", "Hệ thống", "/quan-tri/he-thong"], [["admin"], "tao lop", "Tạo lớp học phần", "/quan-tri/lop"], [["admin"], "sinh_vien", "Sinh viên", "/quan-tri/sinh-vien"], [["admin"], "giang_vien", "Giảng viên", "/quan-tri/giang-vien"],
+  [["admin"], "phong", "Phòng học", "/quan-tri/danh-muc?tab=phong"], [["admin"], "hoc_ky", "Học kỳ", "/quan-tri/danh-muc?tab=hoc-ky"], [["admin"], "danh muc|hoc_phan|mon", "Danh mục", "/quan-tri/danh-muc"], [["admin"], "he thong", "Hệ thống", "/quan-tri/he-thong"], [["admin"], "tao lop", "Tạo lớp học phần", "/quan-tri/lop"], [["admin"], "sinh_vien", "Sinh viên", "/quan-tri/sinh-vien"], [["admin"], "giang_vien", "Giảng viên", "/quan-tri/giang-vien"],
   [["student"], "quet|quet ma|camera", "Quét mã QR", "/diem-danh/quet"], [["student"], "lich_thi", "Lịch thi", "/ca-nhan/lich-thi"], [["student"], "chuyen_can|diem_danh|nhat_ky|vang", "Chuyên cần cả kỳ", "/diem-danh/lich-su"], [["student"], "diem|bang diem|ket qua", "Bảng điểm", "/ca-nhan/ket-qua"], [["student"], "thiet_bi|may", "Thiết bị điểm danh", "/ca-nhan/thiet-bi"], [["student"], "lop|mon", "Lớp của tôi", "/lop"],
-  [STAFF, "tao buoi|qr|diem_danh", "Tạo buổi QR", "/giang-vien/buoi/moi"], [EVERYONE, "bai_tap|bai", "Bài tập", "/bai-tap"], [EVERYONE, "lich_hoc|lich", "Lịch", "/thoi-khoa-bieu"], [EVERYONE, "thong_bao", "Thông báo", "/thong-bao"], [EVERYONE, "ho_so|ca nhan|anh dai dien", "Hồ sơ cá nhân", "/ca-nhan/ho-so"], [EVERYONE, "mat_khau", "Đổi mật khẩu", "/doi-mat-khau"], [STAFF, "lop", "Danh sách lớp", "/giang-vien/lop"],
+  [STAFF, "tao buoi|qr|diem_danh", "Mở buổi điểm danh", "/giang-vien/buoi/moi"], [EVERYONE, "bai_tap|bai", "Bài tập", "/bai-tap"], [EVERYONE, "lich_hoc|lich", "Lịch", "/thoi-khoa-bieu"], [EVERYONE, "thong_bao", "Thông báo", "/thong-bao"], [EVERYONE, "ho_so|ca nhan|anh dai dien", "Hồ sơ cá nhân", "/ca-nhan/ho-so"], [EVERYONE, "mat_khau", "Đổi mật khẩu", "/doi-mat-khau"], [STAFF, "lop", "Danh sách lớp", "/giang-vien/lop"],
 ];
 
-/** Trang con của một lớp, nối sau địa chỉ lớp. */
-export const CLASS_TABS: [words: string, label: string, tab: string][] = [
-  ["lich_thi", "Lịch thi", "/lich-thi"], ["lich_hoc|lich", "Lịch học", "/lich"], ["thong_bao", "Thông báo", "/thong-bao"], ["them sinh_vien|nhap excel|nhap danh_sach", "Thêm sinh viên", "/them-sinh-vien"], ["don|xin_phep|don nghi", "Đơn xin nghỉ", "/don-nghi"], ["yeu cau", "Yêu cầu", "/yeu-cau"], ["diem|so_ diem|bang diem", "Sổ điểm", "/diem"], ["chuyen_can|bang diem_danh|so_ diem_danh", "Bảng điểm danh cả kỳ", "/chuyen-can"], ["sinh_vien|danh_sach", "Danh sách sinh viên", "/sinh-vien"], ["thiet lap|cai dat", "Thiết lập lớp", "/thiet-lap"],
+/** Trang con của một lớp: chữ người dùng hay gọi, ứng với mục trong lib/common/class-menu.ts. Mục cụ thể đứng trước. */
+const CLASS_WORDS: [words: string, key: string][] = [
+  ["lich_thi", "lich-thi"], ["lich_hoc|lich", "lich-hoc"], ["gui thong_bao|soan thong_bao", "soan"], ["thong_bao", "da-gui"], ["them sinh_vien|nhap excel|nhap danh_sach|nhap sinh_vien", "them"], ["don|xin_phep|don nghi", "don-nghi"], ["yeu cau|cho_duyet", "yeu-cau"],
+  ["nhap diem", "nhap-diem"], ["diem|so_ diem|bang diem", "so-diem"], ["giao bai|giao bai_tap", "giao-bai"], ["bai_tap|bai", "bai-da-giao"], ["chuyen_can|bang diem_danh|so_ diem_danh", "chuyen-can"], ["buoi|diem_danh|qr", "buoi"], ["sinh_vien|danh_sach", "danh-sach"], ["luu_tru|xoa lop", "luu-tru"], ["thiet lap|cai dat|thong tin", "thong-tin"],
 ];
 
 /** Hỏi đáp về quy định và sự cố hay gặp. Điều kiện đầu tiên khớp thì trả lời. */
@@ -35,7 +37,7 @@ const ANSWERS: [roles: UserRole[], on: (h: (source: string) => boolean) => boole
   [EVERYONE, h => h("tinh|cong thuc|cach tinh|he so|trong so|phan tram") && h("diem|qua_trinh|tong ket|chuyen_can") && h("the_nao|lam_sao|cach|cong thuc|ra sao|gi|bao_nhieu|he so|trong so"), "Điểm chuyên cần = tỷ lệ buổi không vắng × 10. Quá trình = (chuyên cần + 2 × trung bình các bài kiểm tra) / 3. Tổng kết = 30% quá trình + 70% thi. Từ 8,5 là A, 7 là B, 5,5 là C, 4 là D, dưới 4 là không đạt."],
   [EVERYONE, h => h("chong gian lan|gian lan|chong quet ho|chong diem_danh ho|bao mat|an toan") && h("the_nao|lam_sao|cach|gi|ra sao|co|khong"), "Mã QR đổi sau vài giây nên chụp gửi cho nhau không dùng được. Mỗi tài khoản gắn một máy, lượt quét được đối chiếu vị trí và wifi, có ảnh chụp lúc quét; lượt đáng ngờ chuyển cho giảng viên duyệt."],
   [STAFF, h => h("khong co dien_thoai|khong mang dien_thoai|het pin|quen dien_thoai|hong dien_thoai|khong quet duoc|chua co tai_khoan"), "Bạn nhắn: “Ghi Lan có mặt buổi hôm nay lớp CS101”, hoặc bấm ghi tay trong Bảng điểm danh của buổi. Người chưa có tài khoản thì gửi yêu cầu ngoài danh sách từ trang quét, bạn duyệt sau."],
-  [STAFF, h => h("nhap|import|them") && h("excel|file") && h("sinh_vien|danh_sach|lop|diem"), "Danh sách sinh viên: vào lớp, mở **Thêm sinh viên**, tải file mẫu, điền rồi tải lên. Điểm: mở **Sổ điểm** của lớp rồi dán từ Excel vào bảng. Mình không đọc được file đính kèm trong chat.", [{ label: "Danh sách lớp", href: "/giang-vien/lop" }]],
+  [STAFF, h => h("nhap|import|them") && h("excel|file") && h("sinh_vien|danh_sach|lop|diem"), "Danh sách sinh viên: vào lớp, mở **Thêm sinh viên**, tải file mẫu, điền rồi tải lên. Điểm: vào lớp, mở **Nhập điểm từ Excel**. Mình không đọc được file đính kèm trong chat.", [{ label: "Danh sách lớp", href: "/giang-vien/lop" }]],
   [STAFF, h => h("mat_khau") && h("excel|file|ca lop|danh_sach|tat_ca|hang loat|xuat"), "Trong Danh sách sinh viên có nút **Xuất file kèm mật khẩu**: web đặt mật khẩu tạm mới cho những người chưa đổi mật khẩu và tải file về.", [{ label: "Danh sách lớp", href: "/giang-vien/lop" }]],
   [["lecturer"], h => h("(?:tao|mo|lap|them)(?: \\S+){0,3} (?:lop|\\{lop\\})") && !h("qr|diem_danh|bai|bai_tap|lich|lich_hoc|lich_thi|thong_bao|buoi|sinh_vien|\\{nguoi\\}|phong|\\{email\\}|lai|\\S*\\d{6,}|tai_khoan|diem|thi|vao|ban"), "Lớp học phần do quản trị tạo và giao cho bạn. Khi đã có lớp, bạn quản lý toàn bộ: sinh viên, điểm danh, điểm, bài tập, lịch, thông báo.", [{ label: "Lớp của tôi", href: "/giang-vien/lop" }]],
   [["admin"], h => h("key|api|openai|gemini|claude|chatgpt|gpt") , "Mình chạy được ngay trong web, không cần key. Key chỉ là dự phòng cho câu mình chưa hiểu; dán key của OpenAI, Claude hoặc Gemini ở Cấu hình AI.", [{ label: "Cấu hình AI", href: "/quan-tri/ai" }]],
@@ -57,7 +59,7 @@ export const samples = (role: UserRole) => ({
   admin: ["Tổng quan hôm nay", "Toàn trường ai vắng quá 20%?", "Lớp nào chưa có lịch học?", "Tạo mã QR điểm danh lớp …", "Tạo tài khoản sinh viên …", "Gửi thông báo toàn trường: …"],
 })[role].slice(0, COMMANDS);
 
-const link = (href: string, lop?: string) => href.includes("{lop}") ? lop ? href.replace("{lop}", lop) : "/giang-vien/lop" : href;
+const link = (href: string, lop?: string) => href.includes("{lop}") ? lop ? href.replace("{lop}", lop) : href.startsWith("/bai-tap") ? "/bai-tap" : "/giang-vien/lop" : href;
 
 /** Câu hỏi cách làm: "làm sao để…", "cách…", "có xóa được lớp không". */
 export const asksHow = (q: Query) => w("lam_sao|huong_dan|cach|chi_? cach|chi_? (?:toi|minh|em)|muon .* (?:thi_|phai|can) (?:lam|the_nao|gi|vao)|o_dau|cho_? nao|co .* duoc (?:lop|bai|buoi|diem|khong ai|sinh_vien).* khong").test(q.head) && !w("(?:hoc|thi|day|phong|lop|buoi) o_dau|hoc cho_? nao|the_nao$").test(q.head);
@@ -79,8 +81,11 @@ export function guide(q: Query, options: { lop?: string; picked?: string }): Sai
 
   const opening = h("(?:mo|vao|den|chuyen den|chuyen sang|dua toi (?:den|toi)|di den|cho toi (?:vao|den))(?: \\S+)? (?:trang|muc|phan|menu|tab)|link|duong dan|o_dau|cho_? nao|trang nao|muc nao") && !h("(?:hoc|thi|day|lop|phong) o_dau");
   if (opening) {
-    const tab = options.lop && role !== "student" && CLASS_TABS.find(([words]) => h(words));
-    if (tab) return { text: `Đây là trang ${tab[1]} của lớp:`, links: [{ label: tab[1], href: `/giang-vien/lop/${options.lop}${tab[2]}` }] };
+    const tab = options.lop && role !== "student" && CLASS_WORDS.find(([words]) => h(words));
+    if (tab) {
+      const page = classPages().find(item => item.key === tab[1])!;
+      return { text: `Đây là trang ${page.label} của lớp:`, links: [{ label: page.label, href: classPageHref(options.lop!, page) }] };
+    }
     const page = PAGES.find(([roles, words]) => roles.includes(role) && h(words));
     if (page && !(how && options.picked && !h("trang|muc|link|duong dan"))) return { text: `Đây là trang ${page[2]}:`, links: [{ label: page[2], href: page[3] }] };
   }

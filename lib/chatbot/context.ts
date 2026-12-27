@@ -183,7 +183,7 @@ export class AssistantContext {
   async findRoom(asked: string): Promise<Room> {
     const rooms = await fetchAll<Room>((from, to) => this.db.from("rooms").select("id,name").order("name").range(from, to));
     const wanted = key(asked.replace(/^\s*ph[òo]ng\s+/i, "")) || key(asked);
-    return pickOne("phòng", asked, bestMatches(rooms, r => key(r.name) === wanted, r => key(r.name) === key(asked), r => key(r.name).includes(wanted)), r => r.name);
+    return pickOne("phòng", asked, bestMatches(rooms, r => r.id === asked, r => key(r.name) === wanted, r => key(r.name) === key(asked), r => key(r.name).includes(wanted)), r => r.name);
   }
 
   async findAssignment(asked: string, courseId?: string) {

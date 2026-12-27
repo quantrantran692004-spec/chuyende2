@@ -16,7 +16,7 @@ export type World = {
   people(classId?: string): Promise<Person[]>; lecturers(): Promise<Person[]>; classesOf(personId: string): Promise<string[]>;
 };
 export type Option = { label: string; value: any };
-export type Memory = { ask?: { skill: string; args: Record<string, any>; field: string; options?: Option[]; again?: boolean }; last?: { lop?: string; nguoi?: string; skill?: string; args?: Record<string, any> } };
+export type Memory = { ask?: { skill: string; args: Record<string, any>; field: string; options?: Option[]; again?: boolean }; /** Các việc còn lại trong câu, làm tiếp khi hỏi xong. */ next?: string[]; last?: { lop?: string; nguoi?: string; skill?: string; args?: Record<string, any> } };
 export type Reading =
   | { kind: "run"; skill: Skill; args: Record<string, any>; q: Query; /** Làm lần lượt cho nhiều lớp. */ classes?: string[]; note?: string }
   | { kind: "ask"; skill: Skill; args: Record<string, any>; field: string; text: string; options?: Option[]; again?: boolean }
@@ -26,7 +26,7 @@ export type Reading =
 const byId = new Map(skills.map(skill => [skill.id, skill]));
 export const skillOf = (id: string) => byId.get(id);
 /** Việc khớp chỉ vì có tên lớp hoặc tên người, chưa chắc là ý chính. */
-const VAGUE = new Set(["xem_lop", "tim_nguoi", "ds_lop", "sinh_vien_lop"]);
+export const VAGUE = new Set(["xem_lop", "tim_nguoi", "ds_lop", "sinh_vien_lop"]);
 export const READ_ONLY = new Set(["tai_file", "tra_du_lieu", "danh_sach_lop", "xem_lop", "thong_ke_vang", "xem_buoi_diem_danh", "tim_nguoi", "xem_diem", "xem_bai_tap", "xem_lich", "viec_cho_xu_ly", "phong_trong", "tong_quan", "doc_thong_bao", "ho_so_cua_toi", "don_cua_toi", ""]);
 
 const CANCEL = /^(?:thoi_?|huy|huy bo|bo qua|khong|khong can|khong lam|dung|dung lai|khong nua|thoi_? khong|thoi_? bo|quen di|cancel|huy di|bo di|khoan)(?: (?:nua|di|nhe|dau_?|vay|cam on|lam))*$/;
@@ -123,7 +123,7 @@ const firstClass = (now: Read, world: World) => {
 
 async function resume(now: Read, world: World, memory: Memory): Promise<Reading | null> {
   const { skill: id, args, field: name, options, again } = memory.ask!, skill = skillOf(id), field = skill?.fields?.[name], t = now.s.t.replace(/ [!?.]+$/, "");
-  if (!skill || !field) return null;
+  if (!skill?.roles.includes(world.role) || !field) return null;
   if (CANCEL.test(t)) return { kind: "say", said: { text: "Được, mình bỏ qua việc này." } };
   const set = (value: any) => fill(skill, withAnswer(args, name, value), now, world, memory, true);
   if (options?.length) {
@@ -165,6 +165,7 @@ const plainAnswer = (s: Sentence) => s.find(/^(?:la|vi|do|ly_do(?: la)?|noi_dung
 /** Chọn một trong nhiều người trùng tên: thay đúng chỗ đang mơ hồ trong danh sách. */
 function withAnswer(args: Record<string, any>, name: string, value: any) {
   const asked = args["?"];
+  if (value && typeof value === "object" && "dat" in value) return { ...args, ...value.dat };
   const next = { ...args, [name]: Array.isArray(args[name]) && asked !== undefined && !Array.isArray(value) ? args[name].map((item: any) => item === asked ? value : typeof item === "object" ? Object.fromEntries(Object.entries(item).map(([k, v]) => [k, v === asked ? value : v])) : item) : value };
   delete next["?"];
   return next;

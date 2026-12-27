@@ -28,6 +28,8 @@ async function data<T>(query: PromiseLike<{ data: T; error: unknown }>) {
   return result.data as NonNullable<T>;
 }
 
+const ONE_OF = text("Id của mục cần đổi khi nhiều mục cùng khớp");
+
 /** Lớp còn sửa được. */
 async function liveClass(ctx: AssistantContext, asked?: string): Promise<ClassInfo> {
   const c = await ctx.findClass(asked);
@@ -283,7 +285,7 @@ export const writeTools: Tool[] = [
   },
   {
     kind: "write", name: "lich_hoc", roles: STAFF, step: "Chuẩn bị lịch học", description: "Thêm, sửa hoặc xóa một buổi học cố định trong tuần. Web tự chặn trùng phòng, trùng giảng viên.",
-    fields: { viec: choice("Việc", ["them", "sua", "xoa"]), lop: CLASS_FIELD, thu: number("Thứ mới (hoặc thứ cần xóa): 2..8, 8 là Chủ nhật"), tiet: number("Tiết bắt đầu 1-15"), so_tiet: number("Số tiết 1-6"), phong: text("Phòng học"), thu_cu: number("Thứ đang có cần sửa"), tiet_cu: number("Tiết đang có cần sửa") }, required: ["viec"],
+    fields: { viec: choice("Việc", ["them", "sua", "xoa"]), lop: CLASS_FIELD, thu: number("Thứ mới (hoặc thứ cần xóa): 2..8, 8 là Chủ nhật"), tiet: number("Tiết bắt đầu 1-15"), so_tiet: number("Số tiết 1-6"), phong: text("Phòng học"), thu_cu: number("Thứ đang có cần sửa"), tiet_cu: number("Tiết đang có cần sửa"), chon: ONE_OF }, required: ["viec"],
     async plan(ctx, a) {
       const c = await liveClass(ctx, a.lop), links = [{ label: "Xem lịch lớp", href: `/giang-vien/lop/${c.id}/lich` }];
       const say = (s: any) => `${WEEKDAY_NAMES[s.weekday]} tiết ${s.start_period}–${s.start_period + s.periods - 1}`;
@@ -294,7 +296,7 @@ export const writeTools: Tool[] = [
       }
       const saved = await data(ctx.db.from("course_schedules").select("id,weekday,start_period,periods,room_id").eq("course_id", c.id));
       const day = a.thu_cu ?? (a.viec === "xoa" ? a.thu : undefined), period = a.tiet_cu ?? (a.viec === "xoa" ? a.tiet : undefined);
-      const slot = pickOne("lịch học", [day && WEEKDAY_NAMES[day], period && "tiết " + period].filter(Boolean).join(" ") || c.code, saved.filter(s => (!day || s.weekday === day) && (!period || s.start_period === period)), say);
+      const slot = pickOne("lịch học", [day && WEEKDAY_NAMES[day], period && "tiết " + period].filter(Boolean).join(" ") || c.code, a.chon ? saved.filter(s => s.id === a.chon) : saved.filter(s => (!day || s.weekday === day) && (!period || s.start_period === period)), say);
       if (a.viec === "xoa") return { title: `Xóa lịch ${say(slot)} của lớp ${c.code}`, confirm: true, danger: true, calls: [school({ action: "removeSchedule", courseId: c.id, itemId: slot.id })], done: "Đã xóa lịch học.", links };
       const next = { weekday: a.thu ?? slot.weekday, start: a.tiet ?? slot.start_period, periods: a.so_tiet ?? slot.periods, roomId: a.phong ? (await ctx.findRoom(a.phong)).id : slot.room_id ?? "" };
       return { title: `Đổi lịch lớp ${c.code}: ${say(slot)} → ${say({ weekday: next.weekday, start_period: next.start, periods: next.periods })}`, calls: [school({ action: "schedule", itemId: slot.id, courseId: c.id, ...next })], done: "Đã đổi lịch học.", links };
@@ -302,8 +304,8 @@ export const writeTools: Tool[] = [
   },
   {
     kind: "write", name: "lich_thi", roles: STAFF, step: "Chuẩn bị lịch thi", description: "Thêm, sửa hoặc xóa lịch thi của lớp.",
-    fields: { viec: choice("Việc", ["them", "sua", "xoa"]), lop: CLASS_FIELD, ngay_gio: text("YYYY-MM-DDTHH:mm giờ Việt Nam"), phong: text("Phòng thi"), hinh_thuc: text("Hình thức, ví dụ Tự luận") }, required: ["viec"],
-    async plan(ctx, { viec, lop, ngay_gio, phong, hinh_thuc }) {
+    fields: { viec: choice("Việc", ["them", "sua", "xoa"]), lop: CLASS_FIELD, ngay_gio: text("YYYY-MM-DDTHH:mm giờ Việt Nam"), phong: text("Phòng thi"), hinh_thuc: text("Hình thức, ví dụ Tự luận"), chon: ONE_OF }, required: ["viec"],
+    async plan(ctx, { viec, lop, ngay_gio, phong, hinh_thuc, chon }) {
       const c = await liveClass(ctx, lop), links = [{ label: "Xem lịch thi", href: `/giang-vien/lop/${c.id}/lich-thi` }];
       if (viec === "them") {
         if (!ngay_gio || !phong) throw new HttpError(400, "Cần ngày giờ và phòng thi.");
@@ -312,7 +314,7 @@ export const writeTools: Tool[] = [
       }
       const saved = await data(ctx.db.from("exams").select("id,exam_at,room,form").eq("course_id", c.id));
       const say = (e: any) => `${formatDateTime(e.exam_at)} · ${e.room} · ${e.form}`;
-      const exam = pickOne("lịch thi", c.code, saved.length > 1 && viec === "xoa" && ngay_gio ? saved.filter(e => Date.parse(e.exam_at) === Date.parse(vietnamTime("ngay_gio", ngay_gio))) : saved, say);
+      const exam = pickOne("lịch thi", c.code, chon ? saved.filter(e => e.id === chon) : saved.length > 1 && viec === "xoa" && ngay_gio ? saved.filter(e => Date.parse(e.exam_at) === Date.parse(vietnamTime("ngay_gio", ngay_gio))) : saved, say);
       if (viec === "xoa") return { title: `Xóa lịch thi lớp ${c.code}`, confirm: true, danger: true, details: [say(exam)], calls: [school({ action: "removeExam", courseId: c.id, itemId: exam.id })], done: "Đã xóa lịch thi.", links };
       const next = { examAt: ngay_gio ? vietnamTime("ngay_gio", ngay_gio) : new Date(exam.exam_at).toISOString(), room: phong ?? exam.room, form: hinh_thuc ?? exam.form };
       return { title: `Sửa lịch thi lớp ${c.code}`, details: [`${say(exam)} → ${formatDateTime(next.examAt)} · ${next.room} · ${next.form}`], calls: [school({ action: "exam", itemId: exam.id, courseId: c.id, ...next })], done: "Đã sửa lịch thi.", links };
@@ -485,7 +487,7 @@ export const writeTools: Tool[] = [
         return { title: `Thêm học phần ${ma} ${ten}, ${tin_chi} tín chỉ`, calls: [school({ action: "subject", code: ma, name: ten, credits: tin_chi })], done: "Đã thêm học phần.", links: [{ label: "Mở danh mục", href: "/quan-tri/danh-muc" }] };
       }
       const all = await data(ctx.db.from("subjects").select("id,code,name,credits").limit(1000));
-      const s = pickOne("học phần", ma, all.filter(x => key(x.code) === key(ma)).length ? all.filter(x => key(x.code) === key(ma)) : all.filter(x => key(x.name).includes(key(ma))), x => `${x.code} ${x.name}`);
+      const s = pickOne("học phần", ma, all.filter(x => x.id === ma || key(x.code) === key(ma)).length ? all.filter(x => x.id === ma || key(x.code) === key(ma)) : all.filter(x => key(x.name).includes(key(ma))), x => `${x.code} ${x.name}`);
       if (viec === "xoa") return { title: `Xóa học phần ${s.code} ${s.name}`, confirm: true, danger: true, calls: [school({ action: "removeItem", kind: "subjects", itemId: s.id })], done: "Đã xóa học phần." };
       return { title: `Sửa học phần ${s.code} ${s.name}`, details: [`${ma_moi ?? s.code} · ${ten ?? s.name} · ${tin_chi ?? s.credits} tín chỉ`], calls: [school({ action: "subjectEdit", itemId: s.id, code: ma_moi ?? s.code, name: ten ?? s.name, credits: tin_chi ?? s.credits })], done: "Đã sửa học phần." };
     },
