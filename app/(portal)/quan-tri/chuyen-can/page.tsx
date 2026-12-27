@@ -34,9 +34,10 @@ export default async function AbsencePage({ searchParams }: { searchParams: Prom
     <Card title={`${rows.length.toLocaleString("vi-VN")} lượt cảnh báo`}>
       {!rows.length ? <EmptyMessage>{q ? "Không tìm thấy." : "Chưa có sinh viên nào vắng quá 20%."}</EmptyMessage> :
         <div className="table-scroll"><table className="table table-compact">
-          <thead><tr><th>Sinh viên</th><th>Lớp</th><th>Lớp học phần</th><th>Giảng viên</th><th>Vắng</th></tr></thead>
-          <tbody>{rows.slice((page - 1) * size, page * size).map(r => <tr key={r.studentId + r.courseId}>
-            <td><Link className="text-link" prefetch={false} href={"/quan-tri/sinh-vien/" + r.studentId}>{r.name}</Link><small className="block text-slate-600">{r.studentCode}</small></td>
+          <thead><tr><th>STT</th><th>Mã ĐTC</th><th>Họ và tên</th><th>Lớp</th><th>Lớp học phần</th><th>Giảng viên</th><th>Vắng</th></tr></thead>
+          <tbody>{rows.slice((page - 1) * size, page * size).map((r, i) => <tr key={r.studentId + r.courseId}>
+            <td>{(page - 1) * size + i + 1}</td><td>{r.studentCode}</td>
+            <td><Link className="text-link" prefetch={false} href={"/quan-tri/sinh-vien/" + r.studentId}>{r.name}</Link></td>
             <td>{r.className}</td>
             <td><Link className="text-link" prefetch={false} href={`/giang-vien/lop/${r.courseId}?v=so`}>{r.courseCode}</Link><small className="block text-slate-600">{r.subject}</small></td>
             <td>{r.lecturer || "Chưa phân công"}</td>

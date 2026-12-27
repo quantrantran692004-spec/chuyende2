@@ -19,13 +19,17 @@ import { createServerSupabaseClient } from "@/lib/supabase/server-client";
 
 type Search = { q?: string; page?: string; size?: string; archive?: string; semester?: string; lecturer?: string };
 
+/** Ví dụ "Thứ 2, tiết 1–3", xếp theo thứ rồi theo tiết. */
+const slotsOf = (course: any): string[] => [...course.course_schedules].sort((a:any,b:any)=>a.weekday-b.weekday||a.start_period-b.start_period)
+  .map((s:any)=>`${WEEKDAY_NAMES[s.weekday]}, tiết ${s.start_period}–${s.start_period+s.periods-1}`);
+
 export default async function CourseListPage({searchParams}:{searchParams:Promise<Search>}) {
   const user = await requireUserForPage(["lecturer", "admin"]);
   const db = await createServerSupabaseClient();
   const asked=await searchParams;
   const {q="",archive,semester="",lecturer=""}=asked;
   const administrator=user.role==="admin";
-  // Quản trị có thể có hàng nghìn lớp: xem dạng bảng; giảng viên chỉ vài lớp: xem dạng thẻ.
+  // Quản trị có thể có hàng nghìn lớp: có phân công, chia trang; giảng viên chỉ vài lớp: bảng gọn kèm lối mở nhanh.
   const {page:current,size:chosen,from}=pageOf(asked);
   const size=administrator?chosen:24;
   let query = db.from("courses").select("id, code, semester, capacity, lecturer_id, enrollments(count), subjects(name, credits), profiles!courses_lecturer_id_fkey(full_name), course_schedules(weekday,start_period,periods)",{count:"exact"}).order("semester",{ascending:false}).order("code");
@@ -71,8 +75,7 @@ export default async function CourseListPage({searchParams}:{searchParams:Promis
   const people=teachers.map(t=>({value:t.id,label:`${t.full_name} (${t.email})`}));
   const rows:ClassRow[]=administrator?courses.map(c=>({id:c.id,code:c.code,subject:c.subjects?.name??"",semester:c.semester,
     lecturerId:c.lecturer_id,lecturer:c.profiles?.full_name??null,students:c.enrollments[0]?.count??0,capacity:c.capacity,waiting:counts.get(c.id)??0,openSession:openSession.get(c.id),
-    schedule:[...c.course_schedules].sort((a:any,b:any)=>a.weekday-b.weekday||a.start_period-b.start_period)
-      .map((s:any)=>`${WEEKDAY_NAMES[s.weekday]}, tiết ${s.start_period}–${s.start_period+s.periods-1}`)})):[];
+    schedule:slotsOf(c)})):[];
   const params={q,semester,lecturer,archive:archive&&archive!=="0"?archive:""};
   return (
     <>
@@ -105,37 +108,39 @@ export default async function CourseListPage({searchParams}:{searchParams:Promis
           <ClassTable rows={rows} teachers={people} archived={archive==="1"}/>
         </Card>
       ) : courses.length ? (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {courses.map((course: any) => {
-            const open = openSession.get(course.id);
-            const students = course.enrollments[0]?.count ?? 0;
-            const info = <>
-              <div className="flex flex-wrap items-center gap-2"><span className="chip">{course.code}</span><span className="text-xs text-slate-500">{course.semester}</span></div>
-              <Link className="session-link mt-2 block text-base font-semibold" prefetch={false} href={`/giang-vien/lop/${course.id}`}>{course.subjects?.name}</Link>
-              <div className="mt-3 text-sm text-slate-500">
-                {students ? `${students}/${course.capacity} sinh viên` : <span className="chip chip-muted">Chưa có sinh viên</span>} · {course.subjects?.credits} tín chỉ
-              </div>
-              {counts.has(course.id)&&<p className="mt-2"><span className="chip chip-warn">{counts.get(course.id)} yêu cầu vào lớp</span></p>}
-            </>;
-            const href = `/giang-vien/lop/${course.id}`;
-            return <div key={course.id} className="card flex h-full flex-col p-4">
-              {info}
-              {archive!=="1" && <nav className="class-links" aria-label={"Mở nhanh trong lớp " + course.code}>
-                <Link prefetch={false} href={href+"/sinh-vien"}>Sổ lớp</Link>
-                <Link prefetch={false} href={href+"/diem"}>Sổ điểm</Link>
-                <Link prefetch={false} href={"/bai-tap?course="+course.id}>Bài tập</Link>
-                <Link prefetch={false} href={href+"/lich"}>Lịch</Link>
-              </nav>}
-              {archive!=="1" && <div className="mt-auto flex flex-wrap gap-2 pt-4">
-                <Link className="btn-primary" prefetch={false} href={open ? `/giang-vien/buoi/${open}` : students ? `/giang-vien/buoi/moi?course=${course.id}` : href+"/sinh-vien"}>
-                  {open ? "Đang mở · Vào bảng QR" : students ? "Mở điểm danh" : "Thêm sinh viên"}
-                </Link>
-                <Link className="btn-outline" prefetch={false} href={href}>Vào lớp</Link>
-              </div>}
-              {archive==="1" && <Link className="btn-outline mt-3 self-start" prefetch={false} href={href}>Xem lớp</Link>}
-            </div>;
-          })}
-        </div>
+        <Card main title={`Danh sách lớp (${total})`}>
+          <div className="table-scroll"><table className="sheet">
+            <thead><tr><th>STT</th><th>Mã lớp</th><th>Tên học phần</th><th>Học kỳ</th><th>Số TC</th><th>Sĩ số</th><th>Lịch học</th><th>Xin vào lớp</th><th>Mở nhanh</th><th>Điểm danh</th></tr></thead>
+            <tbody>{courses.map((course: any, index) => {
+              const open = openSession.get(course.id);
+              const students = course.enrollments[0]?.count ?? 0;
+              const href = `/giang-vien/lop/${course.id}`;
+              const waitingHere = counts.get(course.id);
+              return <tr key={course.id}>
+                <td className="num">{from + index + 1}</td>
+                <td><Link className="text-link" prefetch={false} href={href}>{course.code}</Link></td>
+                <td>{course.subjects?.name}</td>
+                <td className="num">{course.semester}</td>
+                <td className="num">{course.subjects?.credits}</td>
+                <td className="num">{students}/{course.capacity}</td>
+                <td className="whitespace-nowrap">{slotsOf(course).map(text => <span className="block" key={text}>{text}</span>)}
+                  {!course.course_schedules.length && (archive==="1" ? "—" : <Link className="text-link" prefetch={false} href={href+"/lich"}>+ Thêm lịch</Link>)}</td>
+                <td className="num">{waitingHere ? <Link className="text-link" prefetch={false} href={href+"/sinh-vien"}>{waitingHere} chờ duyệt</Link> : 0}</td>
+                <td><span className="quick" role="navigation" aria-label={"Mở nhanh trong lớp " + course.code}>
+                  <Link className="text-link" prefetch={false} href={href+"/sinh-vien"}>Sổ lớp</Link>
+                  {archive!=="1" && <><Link className="text-link" prefetch={false} href={href+"/diem"}>Sổ điểm</Link>
+                    <Link className="text-link" prefetch={false} href={"/bai-tap?course="+course.id}>Bài tập</Link>
+                    <Link className="text-link" prefetch={false} href={href+"/lich"}>Lịch</Link></>}
+                  <Link className="text-link" prefetch={false} href={href+"/thiet-lap"}>Sửa lớp</Link>
+                </span></td>
+                <td className="num">{archive==="1" ? <Link className="btn-outline" prefetch={false} href={href}>Xem lớp</Link>
+                  : <Link className="btn-primary" prefetch={false} href={open ? `/giang-vien/buoi/${open}` : students ? `/giang-vien/buoi/moi?course=${course.id}` : href+"/sinh-vien"}>
+                    {open ? "Vào bảng QR" : students ? "Mở điểm danh" : "Thêm sinh viên"}
+                  </Link>}</td>
+              </tr>;
+            })}</tbody>
+          </table></div>
+        </Card>
       ) : (
         <Card>
           <EmptyMessage>{administrator?"Không có lớp phù hợp. Đổi bộ lọc hoặc bấm Tạo lớp.":"Chưa có lớp. Bấm Tạo lớp nhanh hoặc nhờ quản trị phân công."}</EmptyMessage>

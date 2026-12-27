@@ -1,6 +1,6 @@
 /** Trang Hôm nay của sinh viên: việc điểm danh ở trên cùng, rồi số liệu, lịch, bài, thi, thông báo. */
 import Link from "next/link";
-import { Card, EmptyMessage, StatTiles } from "@/components/common/PageParts";
+import { Card, StatTiles } from "@/components/common/PageParts";
 import { SessionRefresh } from "@/components/common/SessionRefresh";
 import { PortalTrail } from "@/components/layout/PortalTrail";
 import type { UserProfile } from "@/lib/auth/current-user";
@@ -84,29 +84,59 @@ export async function StudentToday({ user }: { user: UserProfile }) {
 
     <div className="dashboard">
       <div className="space-y-5 min-w-0">
-        <Card main title="Lịch hôm nay" headerRight={<Link className="text-link" href="/thoi-khoa-bieu">Thời khóa biểu</Link>}>
-          {schedules.data?.length ? (schedules.data as any[]).map(s => {
-            const c = findCourse(s.course_id);
-            return <Link className="list-row" key={s.id} href={"/lop/" + s.course_id}>
-              <span className="period">Tiết {s.start_period}–{s.start_period + s.periods - 1}</span>
-              <div className="flex-1"><strong>{c?.subjects?.name}</strong><small>{c?.code} · {s.rooms?.name || "Chưa xếp phòng"}</small></div>
-            </Link>;
-          }) : <EmptyMessage>Hôm nay không có lịch học.</EmptyMessage>}
+        <Card main title="Lịch học hôm nay" headerRight={<Link className="text-link" href="/thoi-khoa-bieu">Thời khóa biểu</Link>}>
+          <table className={"sheet " + styles.stack}>
+            <thead><tr><th>Tiết</th><th>Mã lớp</th><th>Tên học phần</th><th>Phòng</th></tr></thead>
+            <tbody>
+              {!schedules.data?.length && <tr><td colSpan={4} className={"num " + styles.wide}>Hôm nay không có lịch học.</td></tr>}
+              {(schedules.data as any[] ?? []).map(s => {
+                const c = findCourse(s.course_id);
+                return <tr key={s.id}>
+                  <td data-label="Tiết" className="num">{s.start_period}–{s.start_period + s.periods - 1}</td>
+                  <td data-label="Mã lớp">{c?.code}</td>
+                  <td className={styles.wide}><Link className="text-link" href={"/lop/" + s.course_id}>{c?.subjects?.name}</Link></td>
+                  <td data-label="Phòng">{s.rooms?.name || "Chưa xếp phòng"}</td>
+                </tr>;
+              })}
+            </tbody>
+          </table>
         </Card>
-        <Card title="Bài cần nộp" headerRight={<Link className="text-link" href="/bai-tap">Tất cả bài</Link>}>
-          {tasks.error ? <p role="alert">Chưa tải được danh sách bài tập.</p> : work.length ? work.slice(0, 4).map(t => <Link className="list-row" key={t.id} href={`/bai-tap/${t.id}`}>
-            <div><strong>{t.title}</strong><small>{findCourse(t.course_id)?.subjects?.name} · hạn {formatDateTime(t.due_at)}</small></div>
-          </Link>) : <EmptyMessage>Chưa có bài đến hạn.</EmptyMessage>}
+        <Card title="Bài tập cần nộp" headerRight={<Link className="text-link" href="/bai-tap">Tất cả bài</Link>}>
+          {tasks.error ? <p role="alert">Chưa tải được danh sách bài tập.</p> : <table className={"sheet " + styles.stack}>
+            <thead><tr><th>STT</th><th>Tên bài</th><th>Học phần</th><th>Hạn nộp</th></tr></thead>
+            <tbody>
+              {!work.length && <tr><td colSpan={4} className={"num " + styles.wide}>Không có bài nào đang chờ nộp.</td></tr>}
+              {work.slice(0, 5).map((t, i) => <tr key={t.id}>
+                <td data-label="STT" className="num">{i + 1}</td>
+                <td className={styles.wide}><Link className="text-link" href={`/bai-tap/${t.id}`}>{t.title}</Link></td>
+                <td data-label="Học phần">{findCourse(t.course_id)?.subjects?.name}</td>
+                <td data-label="Hạn nộp" className="num">{formatDateTime(t.due_at)}</td>
+              </tr>)}
+            </tbody>
+          </table>}
         </Card>
       </div>
       <div className="space-y-5 min-w-0">
         <Card title="Lịch thi sắp tới" headerRight={<Link className="text-link" href="/ca-nhan/lich-thi">Xem lịch thi</Link>}>
-          {exams.data?.length ? (exams.data as any[]).map(e => <div className="list-row" key={e.id}><div>
-            <strong>{findCourse(e.course_id)?.subjects?.name}</strong><small>{formatDateTime(e.exam_at)} · {e.room}</small>
-          </div></div>) : <EmptyMessage>Chưa có lịch thi mới.</EmptyMessage>}
+          <table className={"sheet " + styles.stack}>
+            <thead><tr><th>Học phần</th><th>Thời gian</th><th>Phòng</th></tr></thead>
+            <tbody>
+              {!exams.data?.length && <tr><td colSpan={3} className={"num " + styles.wide}>Chưa có lịch thi mới.</td></tr>}
+              {(exams.data as any[] ?? []).map(e => <tr key={e.id}>
+                <td className={styles.wide}>{findCourse(e.course_id)?.subjects?.name}</td>
+                <td data-label="Thời gian" className="num">{formatDateTime(e.exam_at)}</td><td data-label="Phòng">{e.room}</td>
+              </tr>)}
+            </tbody>
+          </table>
         </Card>
         <Card title="Thông báo" headerRight={<Link className="text-link" href="/thong-bao">Xem tất cả</Link>}>
-          {notices.data?.length ? (notices.data as any[]).map(n => <Link className="list-row" key={n.id} href="/thong-bao"><div>{n.title}<small>{formatDate(n.created_at)}</small></div></Link>) : <EmptyMessage>Chưa có thông báo.</EmptyMessage>}
+          <table className="sheet">
+            <thead><tr><th>Ngày</th><th>Tiêu đề</th></tr></thead>
+            <tbody>
+              {!notices.data?.length && <tr><td colSpan={2} className="num">Chưa có thông báo.</td></tr>}
+              {(notices.data as any[] ?? []).map(n => <tr key={n.id}><td className="num">{formatDate(n.created_at)}</td><td><Link className="text-link" href="/thong-bao">{n.title}</Link></td></tr>)}
+            </tbody>
+          </table>
         </Card>
       </div>
     </div>

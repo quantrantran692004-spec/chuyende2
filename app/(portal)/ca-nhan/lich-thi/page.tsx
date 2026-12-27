@@ -27,26 +27,26 @@ export default async function ExamSchedulePage() {
     <>
       <PageTitle title="Lịch thi" />
       <TimeTabs exams />
-      <Card>
+      <Card main title={`Lịch thi (${exams.length} môn)`}>
         {exams?.length ? (
-          <table className="table">
+          <table className="sheet">
             <thead>
               <tr>
-                <th>Thời gian</th>
-                <th>Học phần</th>
+                <th>STT</th>
+                <th>Mã lớp</th>
+                <th>Tên học phần</th>
+                <th>Thời gian thi</th>
                 <th>Phòng</th>
                 <th>Hình thức</th>
               </tr>
             </thead>
             <tbody>
-              {exams.map((exam: any) => (
+              {exams.map((exam: any, index) => (
                 <tr key={exam.id}>
-                  <td>{formatDateTime(exam.exam_at)}</td>
-                  <td>
-                    {exam.courses?.subjects?.name} {admin
-                      ? <Link className="text-link" prefetch={false} href={`/giang-vien/lop/${exam.course_id}/lich`}>{exam.courses?.code} · Sửa</Link>
-                      : <span className="text-xs text-slate-500">({exam.courses?.code})</span>}
-                  </td>
+                  <td className="num">{index + 1}</td>
+                  <td>{admin ? <Link className="text-link" prefetch={false} href={`/giang-vien/lop/${exam.course_id}/lich`}>{exam.courses?.code} · Sửa</Link> : exam.courses?.code}</td>
+                  <td>{exam.courses?.subjects?.name}</td>
+                  <td className="num">{formatDateTime(exam.exam_at)}</td>
                   <td>{exam.room}</td>
                   <td>{exam.form}</td>
                 </tr>

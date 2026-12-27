@@ -7,24 +7,25 @@ import { SchoolForm } from "@/components/common/SchoolForm";
 
 type Subject = { id: string; code: string; name: string; credits: number };
 
-export function SubjectTable({ subjects }: { subjects: Subject[] }) {
+export function SubjectTable({ subjects, start }: { subjects: Subject[]; start: number }) {
   const [editing, setEditing] = useState("");
   return <div className="table-scroll"><table className="table table-compact">
-    <thead><tr><th>Tên học phần</th><th>Mã</th><th>Tín chỉ</th><th><span className="sr-only">Thao tác</span></th></tr></thead>
-    <tbody>{subjects.map(subject => {
+    <thead><tr><th>STT</th><th>Mã</th><th>Tên học phần</th><th>Tín chỉ</th><th><span className="sr-only">Thao tác</span></th></tr></thead>
+    <tbody>{subjects.map((subject, index) => {
       const quick = subject.code.startsWith("QR-");
       const open = editing === subject.id;
       return <Fragment key={subject.id}>
         <tr>
-          <td className="font-semibold">{subject.name}</td>
+          <td>{start + index + 1}</td>
           <td>{quick ? "Tạo nhanh" : <span className="copy-line">{subject.code}<CopyButton value={subject.code} what={"mã " + subject.code} /></span>}</td>
+          <td className="font-semibold">{subject.name}</td>
           <td>{subject.credits}</td>
           <td><span className="row-actions">
             <button type="button" className="text-link" aria-expanded={open} aria-label={"Sửa " + subject.name} onClick={() => setEditing(open ? "" : subject.id)}>{open ? "Đóng" : "Sửa"}</button>
             <Remove kind="subjects" itemId={subject.id} label="Xóa" />
           </span></td>
         </tr>
-        {open && <tr className="row-form"><td colSpan={4}>
+        {open && <tr className="row-form"><td colSpan={5}>
           <SchoolForm action="subjectEdit" label="Lưu học phần">
             <input type="hidden" name="itemId" value={subject.id} />
             <label>Mã học phần<input name="code" className="input" required defaultValue={subject.code} /></label>

@@ -88,7 +88,7 @@ export default async function CatalogPage({searchParams}:{searchParams:Promise<{
           {q && <Link className="text-link" href="/quan-tri/danh-muc">Xóa lọc</Link>}
         </Form>
         {!subjects.length && <EmptyMessage>{q ? "Không tìm thấy." : "Chưa có học phần."}</EmptyMessage>}
-        {!!subjects.length && <SubjectTable subjects={subjects} />}
+        {!!subjects.length && <SubjectTable subjects={subjects} start={(page - 1) * size} />}
         <Pager path="/quan-tri/danh-muc" params={{ tab: "hoc-phan", q }} page={page} size={size} total={found.length}/>
       </Card>
     </div>;

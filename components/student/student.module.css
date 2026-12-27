@@ -84,3 +84,8 @@ a.slot:hover, a.slot:hover strong { color:var(--blue); }
   .tiles :global(.stat-icon) { display:none; }
   .classTabs:global(.tabs) a { padding-inline:10px; }
 }
+
+/* Dòng tổng kết dưới mỗi học kỳ của bảng điểm */
+.termSum { display:grid; grid-template-columns:repeat(auto-fit,minmax(13rem,1fr)); gap:4px 32px; font-weight:400; }
+.termSum div { display:flex; justify-content:space-between; gap:12px; }
+.termSum dd { font-weight:700; }
