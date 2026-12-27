@@ -19,6 +19,9 @@ import { pendingLeaves } from "@/lib/common/leave-list";
 const school = (body: Record<string, unknown>, label?: string): Call => ({ method: "POST", path: "/api/school", body, label });
 const need = (value: unknown, message: string) => { if (value === undefined) throw new HttpError(400, message); };
 const people = (list: Person[]) => list.length > 12 ? [...list.slice(0, 12).map(personLabel), `… và ${list.length - 12} người nữa`] : list.map(personLabel);
+/** Hồ sơ của người vừa được sửa; giảng viên xem sinh viên trong sổ lớp nên không có trang riêng. */
+const profileLinks = (ctx: AssistantContext, p: { id: string; role?: string }, lecturer = p.role === "lecturer") => ctx.isAdmin ? [{ label: "Mở hồ sơ", href: `/quan-tri/${lecturer ? "giang-vien" : "sinh-vien"}/${p.id}` }] : [];
+const ROOMS_LINK = [{ label: "Danh sách phòng", href: "/quan-tri/phong" }], SUBJECTS_LINK = [{ label: "Mở danh mục", href: "/quan-tri/danh-muc" }], CLASSES_LINK = [{ label: "Danh sách lớp", href: "/quan-tri/lop" }];
 const MAX_CALLS = 40;
 /** "Buổi 3 (…)" đã có chữ buổi thì không lặp lại. */
 const theSession = (s: Pick<SessionInfo, "title" | "opens_at">) => (/^buổi/i.test(s.title.normalize("NFC")) ? "" : "buổi ") + sessionLabel(s);
@@ -85,11 +88,11 @@ export const writeTools: Tool[] = [
         const [roster, marks] = await Promise.all([ctx.roster(c.id), data(ctx.db.from("attendance").select("student_id,status").eq("session_id", s.id).limit(1000))]);
         const scanned = new Set(marks.map(m => m.student_id)), absent = roster.filter(p => !scanned.has(p.id));
         return { title: `Chốt ${name}`, confirm: true, details: [`${absent.length} người chưa quét sẽ bị ghi vắng`, "Chốt xong không mở lại được, nhưng vẫn sửa được từng người", ...people(absent)],
-          calls: [{ method: "POST", path: `/api/sessions/${s.id}/close` }], done: `Đã chốt buổi, ghi vắng ${absent.length} người.`, links };
+          calls: [{ method: "POST", path: `/api/sessions/${s.id}/close` }], done: absent.length ? `Đã chốt ${name}, ghi vắng ${absent.length} người: ${absent.slice(0, 15).map(p => p.full_name).join(", ")}${absent.length > 15 ? ` và ${absent.length - 15} người nữa` : ""}.` : `Đã chốt ${name}, không ai vắng.`, links };
       }
       if (viec === "xoa") return { title: `Xóa ${name}`, confirm: true, danger: true,
         ...(s.status === "draft" ? { calls: [school({ action: "removeFromClass", kind: "class_sessions", courseId: c.id, itemId: s.id })], details: ["Buổi nháp sẽ mất hẳn"] }
-          : { calls: [manage({ action: "trash" })], details: ["Buổi biến khỏi sổ kỳ và file Excel; khôi phục được trong mục Buổi đã xóa"] }), done: "Đã xóa buổi." };
+          : { calls: [manage({ action: "trash" })], details: ["Buổi biến khỏi sổ kỳ và file Excel; khôi phục được trong mục Buổi đã xóa"] }), done: s.status === "draft" ? "Đã xóa buổi nháp." : `Đã xóa ${name}. Xóa nhầm thì nhắn “Khôi phục buổi đã xóa của lớp ${c.code}”.` };
       if (s.status === "closed") throw new HttpError(409, "Buổi này đã chốt nên không mở lại được. Hãy tạo buổi mới.");
       if (viec === "mo_buoi_nhap" && s.status !== "draft") throw new HttpError(409, "Buổi này đang mở rồi.");
       if (viec === "gia_han_15_phut" && s.status !== "open") throw new HttpError(409, "Buổi này chưa mở. Dùng viec=mo_buoi_nhap.");
@@ -244,7 +247,7 @@ export const writeTools: Tool[] = [
       }
       const c = await liveClass(ctx, lop), size = (await ctx.roster(c.id)).length;
       if (!size) throw new HttpError(409, "Lớp chưa có sinh viên.");
-      return { title: `Gửi thông báo tới ${size} sinh viên lớp ${classLabel(c)}`, confirm: true, details: [tieu_de, noi_dung], calls: [school({ action: "classNotice", courseId: c.id, title: tieu_de, body: noi_dung })] };
+      return { title: `Gửi thông báo tới ${size} sinh viên lớp ${classLabel(c)}`, confirm: true, details: [tieu_de, noi_dung], calls: [school({ action: "classNotice", courseId: c.id, title: tieu_de, body: noi_dung })], done: `Đã gửi tới ${size} sinh viên lớp ${classLabel(c)}. Gửi nhầm thì nhắn “Thu hồi thông báo vừa gửi lớp ${c.code}”.`, links: [{ label: "Xem thông báo đã gửi", href: `/giang-vien/lop/${c.id}/thong-bao` }] };
     },
   },
   {
@@ -438,7 +441,7 @@ export const writeTools: Tool[] = [
       if (changed) calls.push(school(body, "Hồ sơ"));
       if (a.email && a.email.toLowerCase() !== p.email) { calls.push(school({ action: "accountEmail", profileId: p.id, email: a.email }, "Email")); details.push(`Email đăng nhập: ${p.email ?? "chưa có"} → ${a.email}`); }
       if (!calls.length) throw new HttpError(400, "Đang đúng như vậy rồi, không có gì để đổi.");
-      return { title: `Sửa hồ sơ ${personLabel(p)}`, confirm: true, details, calls, done: "Đã cập nhật hồ sơ." };
+      return { title: `Sửa hồ sơ ${personLabel(p)}`, confirm: true, details, calls, done: `Đã cập nhật hồ sơ ${p.full_name}: ${details.map(line => line.replace(/: .* → /, ": ")).join("; ")}.`, links: profileLinks(ctx, p) };
     },
   },
   {
@@ -458,7 +461,7 @@ export const writeTools: Tool[] = [
       const device = ctx.isAdmin ? (await data(ctx.db.from("devices").select("id").eq("user_id", p.id).is("revoked_at", null)))[0] : null;
       if (ctx.isAdmin && !device) throw new HttpError(409, `${personLabel(p)} chưa gắn máy nào.`);
       return { title: `Gỡ máy điểm danh của ${personLabel(p)}`, confirm: true, danger: true, details: ["Sinh viên phải gắn lại máy trước khi điểm danh", "Lý do: " + ly_do],
-        calls: [device ? { method: "DELETE", path: "/api/admin/devices/" + device.id } : school({ action: "deviceRevoke", profileId: p.id, note: ly_do })], done: "Đã gỡ máy." };
+        calls: [device ? { method: "DELETE", path: "/api/admin/devices/" + device.id } : school({ action: "deviceRevoke", profileId: p.id, note: ly_do })], done: `Đã gỡ máy của ${p.full_name}. Bạn ấy đăng nhập trên điện thoại mới, mở Thiết bị điểm danh rồi bấm gắn máy là quét được.`, links: profileLinks(ctx, p, false) };
     },
   },
   {
@@ -468,11 +471,11 @@ export const writeTools: Tool[] = [
       if (a.viec === "xoa") {
         if (!ctx.isAdmin) throw new HttpError(403, "Chỉ quản trị xóa được phòng.");
         const room = await ctx.findRoom(a.ten);
-        return { title: `Xóa phòng ${room.name}`, confirm: true, danger: true, calls: [school({ action: "removeItem", kind: "rooms", itemId: room.id })], done: "Đã xóa phòng." };
+        return { title: `Xóa phòng ${room.name}`, confirm: true, danger: true, calls: [school({ action: "removeItem", kind: "rooms", itemId: room.id })], done: `Đã xóa phòng ${room.name}.`, links: ROOMS_LINK };
       }
       if (a.vi_do === undefined || a.kinh_do === undefined) throw new HttpError(400, "Cần vĩ độ và kinh độ của phòng (lấy trên Google Maps).");
       const radius = Math.round(a.ban_kinh ?? 50);
-      return { title: `Thêm phòng ${a.ten}`, details: [`Tọa độ ${a.vi_do}, ${a.kinh_do} · bán kính ${radius} m`], calls: [school({ action: "roomAdd", name: a.ten, lat: a.vi_do, lng: a.kinh_do, radius, ipRanges: [] })], done: "Đã thêm phòng." };
+      return { title: `Thêm phòng ${a.ten}`, details: [`Tọa độ ${a.vi_do}, ${a.kinh_do} · bán kính ${radius} m`], calls: [school({ action: "roomAdd", name: a.ten, lat: a.vi_do, lng: a.kinh_do, radius, ipRanges: [] })], done: `Đã thêm phòng ${a.ten}. Khi tạo mã QR chọn phòng này thì web tự kiểm tra vị trí trong bán kính ${radius} m.`, ...(ctx.isAdmin ? { links: ROOMS_LINK } : {}) };
     },
   },
   {
@@ -488,7 +491,7 @@ export const writeTools: Tool[] = [
       if (a.ho_ten || a.khoa || a.dien_thoai) calls.push(school({ action: "staff", profileId: p.id, name: a.ho_ten ?? p.full_name, faculty: a.khoa ?? p.faculty ?? "", phone: a.dien_thoai ?? p.phone ?? "" }, "Hồ sơ"));
       if (a.email) calls.push(school({ action: "accountEmail", profileId: p.id, email: a.email }, "Email"));
       if (!calls.length) throw new HttpError(400, "Đang đúng như vậy rồi, không có gì để đổi.");
-      return { title: `Sửa hồ sơ giảng viên ${personLabel(p)}`, confirm: true, details: [a.ho_ten && "Họ tên: " + a.ho_ten, a.khoa && "Khoa: " + a.khoa, a.dien_thoai && "Điện thoại: " + a.dien_thoai, a.email && "Email đăng nhập: " + a.email].filter(Boolean), calls, done: "Đã cập nhật hồ sơ." };
+      return { title: `Sửa hồ sơ giảng viên ${personLabel(p)}`, confirm: true, details: [a.ho_ten && "Họ tên: " + a.ho_ten, a.khoa && "Khoa: " + a.khoa, a.dien_thoai && "Điện thoại: " + a.dien_thoai, a.email && "Email đăng nhập: " + a.email].filter(Boolean), calls, done: `Đã cập nhật hồ sơ giảng viên ${a.ho_ten ?? p.full_name}.`, links: profileLinks(ctx, p, true) };
     },
   },
   {
@@ -497,7 +500,7 @@ export const writeTools: Tool[] = [
     async plan(ctx, { nguoi, viec }) {
       const p = await ctx.findPerson(nguoi, ["student", "lecturer"]);
       if (viec === "xoa") return { title: `Xóa hẳn tài khoản ${personLabel(p)}`, confirm: true, danger: true, details: ["Không khôi phục lại được. Người đã có dữ liệu thì web chỉ cho khóa"], calls: [school({ action: "deleteAccount", profileId: p.id })] };
-      return { title: `${viec === "khoa" ? "Khóa" : "Mở khóa"} tài khoản ${personLabel(p)}`, confirm: true, danger: viec === "khoa", calls: [school({ action: "archive", profileId: p.id, state: viec === "khoa" ? "yes" : "no" })], done: viec === "khoa" ? "Đã khóa tài khoản." : "Đã mở khóa tài khoản." };
+      return { title: `${viec === "khoa" ? "Khóa" : "Mở khóa"} tài khoản ${personLabel(p)}`, confirm: true, danger: viec === "khoa", calls: [school({ action: "archive", profileId: p.id, state: viec === "khoa" ? "yes" : "no" })], done: viec === "khoa" ? `Đã khóa tài khoản ${p.full_name}, không đăng nhập được nữa. Cần mở lại thì nhắn “Mở khóa tài khoản ${p.full_name}”.` : `Đã mở khóa, ${p.full_name} đăng nhập lại được bằng mật khẩu cũ.`, links: profileLinks(ctx, p) };
     },
   },
   {
@@ -510,8 +513,8 @@ export const writeTools: Tool[] = [
       }
       const all = await data(ctx.db.from("subjects").select("id,code,name,credits").limit(1000));
       const s = pickOne("học phần", ma, all.filter(x => x.id === ma || key(x.code) === key(ma)).length ? all.filter(x => x.id === ma || key(x.code) === key(ma)) : all.filter(x => key(x.name).includes(key(ma))), x => `${x.code} ${x.name}`);
-      if (viec === "xoa") return { title: `Xóa học phần ${s.code} ${s.name}`, confirm: true, danger: true, calls: [school({ action: "removeItem", kind: "subjects", itemId: s.id })], done: "Đã xóa học phần." };
-      return { title: `Sửa học phần ${s.code} ${s.name}`, details: [`${ma_moi ?? s.code} · ${ten ?? s.name} · ${tin_chi ?? s.credits} tín chỉ`], calls: [school({ action: "subjectEdit", itemId: s.id, code: ma_moi ?? s.code, name: ten ?? s.name, credits: tin_chi ?? s.credits })], done: "Đã sửa học phần." };
+      if (viec === "xoa") return { title: `Xóa học phần ${s.code} ${s.name}`, confirm: true, danger: true, calls: [school({ action: "removeItem", kind: "subjects", itemId: s.id })], done: `Đã xóa học phần ${s.code}.`, links: SUBJECTS_LINK };
+      return { title: `Sửa học phần ${s.code} ${s.name}`, details: [`${ma_moi ?? s.code} · ${ten ?? s.name} · ${tin_chi ?? s.credits} tín chỉ`], calls: [school({ action: "subjectEdit", itemId: s.id, code: ma_moi ?? s.code, name: ten ?? s.name, credits: tin_chi ?? s.credits })], done: `Đã sửa: ${ma_moi ?? s.code} · ${ten ?? s.name} · ${tin_chi ?? s.credits} tín chỉ.`, links: SUBJECTS_LINK };
     },
   },
   {
@@ -521,8 +524,8 @@ export const writeTools: Tool[] = [
       const all = await ctx.classes(), terms = [...new Set(all.map(c => c.semester))];
       const term = pickOne("học kỳ", hoc_ky, terms.filter(t => key(t) === key(hoc_ky)).length ? terms.filter(t => key(t) === key(hoc_ky)) : terms.filter(t => key(t).includes(key(hoc_ky))), t => t);
       const size = all.filter(c => c.semester === term && (viec === "doi_ten" || c.archived === (viec === "khoi_phuc"))).length;
-      if (viec === "doi_ten") { need(ten_moi, "Cần tên mới."); return { title: `Đổi học kỳ "${term}" thành "${ten_moi}" cho ${size} lớp`, confirm: true, calls: [school({ action: "renameSemester", from: term, to: ten_moi })] }; }
-      return { title: `${viec === "luu_tru" ? "Lưu trữ" : "Khôi phục"} ${size} lớp của học kỳ ${term}`, confirm: true, calls: [{ method: "POST", path: "/api/semester", body: { semester: term, state: viec === "luu_tru" ? "archive" : "restore" } }] };
+      if (viec === "doi_ten") { need(ten_moi, "Cần tên mới."); return { title: `Đổi học kỳ "${term}" thành "${ten_moi}" cho ${size} lớp`, confirm: true, calls: [school({ action: "renameSemester", from: term, to: ten_moi })], done: `Đã đổi học kỳ thành "${ten_moi}" cho ${size} lớp.`, links: CLASSES_LINK }; }
+      return { title: `${viec === "luu_tru" ? "Lưu trữ" : "Khôi phục"} ${size} lớp của học kỳ ${term}`, confirm: true, calls: [{ method: "POST", path: "/api/semester", body: { semester: term, state: viec === "luu_tru" ? "archive" : "restore" } }], done: viec === "luu_tru" ? `Đã lưu trữ ${size} lớp, giờ chỉ xem. Cần mở lại thì nhắn “Khôi phục học kỳ ${term}”.` : `Đã khôi phục ${size} lớp của học kỳ ${term}.`, links: CLASSES_LINK };
     },
   },
   {

@@ -78,16 +78,18 @@ export async function planAccounts(ctx: AssistantContext, { kind, course, rows, 
 
   const many = rows.length > 1, line = (item: AccountBatch["skipped"][number]) => `Dòng ${item.line} · ${item.name}: ${item.why}`;
   if (!calls.length) throw new HttpError(409, many ? `Không dòng nào dùng được.\n${skipped.slice(0, 20).map(item => "- " + line(item)).join("\n")}` : sentence(skipped[0]?.why ?? "Chưa có thông tin.") + ".");
-  if (course && roster.size + calls.length > course.capacity) throw new HttpError(409, `Lớp ${course.code} còn ${Math.max(0, course.capacity - roster.size)} chỗ mà danh sách có ${calls.length} người. Tăng sĩ số trước, ví dụ nhắn “Đổi sĩ số lớp ${course.code} thành ${roster.size + calls.length}”.`);
+  // Lớp không đủ chỗ thì nới sĩ số luôn trong cùng một lần xác nhận, khỏi phải gửi lại danh sách.
+  const size = roster.size + calls.length, wider = course && size > course.capacity ? school({ action: "classEdit", courseId: course.id, code: course.code, semester: course.semester, capacity: size, roomId: course.room_id ?? "" }, "Sĩ số lớp") : undefined;
 
   const fresh = people.filter(p => !p.keeps).length, old = people.length - fresh, only = people[0];
   const title = !fresh ? `Thêm ${old} sinh viên đã có tài khoản vào lớp ${course!.code}`
     : people.length === 1 ? `Tạo tài khoản ${WHO[kind]} ${only.name}${only.code ? ` (${only.code})` : ""}` : `Tạo ${fresh} tài khoản ${WHO[kind]}${course ? `, thêm vào lớp ${course.code}` : ""}`;
   const details = people.length === 1 && fresh ? [...(only.code ? ["Mã " + only.code] : []), "Email " + only.email, ...(only.birthday ? [`Sinh ${formatDate(only.birthday)}`] : []), ...(only.className ? ["Lớp hành chính " + only.className] : []), ...(course ? ["Thêm vào lớp " + classLabel(course)] : [])]
     : people.map(p => [p.code, p.name, p.className, p.birthday && formatDate(p.birthday), p.email].filter(Boolean).join(" · ") + (p.keeps && fresh ? " (đã có tài khoản, chỉ thêm vào lớp)" : ""));
+  if (wider) details.unshift(`Lớp ${course!.code} đang giới hạn ${course!.capacity} người: tăng sĩ số lên ${size} cho đủ chỗ`);
   const note = skipped.length ? [`Đọc được ${rows.length} dòng, ${calls.length} dòng dùng được. ${skipped.length} dòng chưa được:`, ...skipped.slice(0, 20).map(item => "- " + line(item)), ...(skipped.length > 20 ? [`- … và ${skipped.length - 20} dòng nữa, có đủ trong file kết quả`] : [])].join("\n")
     : many ? `Đọc được ${rows.length} dòng, dòng nào cũng dùng được.` : undefined;
-  return { title, details, confirm: true, note, accounts: { role: kind, made: "tao", people, skipped }, calls, done: people.length === 1 && fresh ? "Đã tạo tài khoản." : undefined,
+  return { title, details, confirm: true, note, accounts: { role: kind, made: "tao", people, skipped }, before: wider, calls, done: people.length === 1 && fresh ? "Đã tạo tài khoản." : undefined,
     links: [course ? { label: "Xem sổ lớp", href: `/giang-vien/lop/${course.id}/sinh-vien` } : kind === "student" ? { label: "Danh sách sinh viên", href: "/quan-tri/sinh-vien" } : { label: "Danh sách giảng viên", href: "/quan-tri/giang-vien" }] };
 }
 

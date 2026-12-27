@@ -104,7 +104,7 @@ export function Assistant({ role }: { role: UserRole }) {
   async function choose(picked?: File) {
     setFileError("");
     if (!picked) return;
-    try { setFile(await readListFile(picked)); setDraft(current => current.trim() ? current : "Tạo tài khoản theo danh sách này"); input.current?.focus(); }
+    try { setFile(await readListFile(picked)); const own = draft.trim(); if (!own) setDraft("Tạo tài khoản theo danh sách này"); input.current?.focus(); /* Bôi đen câu soạn sẵn để gõ là thay luôn. */ if (!own) setTimeout(() => input.current?.select()); }
     catch (error) { setFile(null); setFileError((error as Error).message); }
   }
 

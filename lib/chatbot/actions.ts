@@ -150,6 +150,10 @@ export async function settleAccounts(token: string, userId: string, step: { from
     return { results: [], links };
   }
   if (step.from === 0 ? !await move(waiting(plan.title), running) && !await move(running, running) : !await move(running, running)) throw new HttpError(409, "Việc này đã được xử lý rồi.");
+  if (step.from === 0 && plan.before) {
+    const first = await send(plan.before);
+    if (!first.ok) throw new HttpError(409, first.message ?? "Không thực hiện được.");
+  }
   return { results: await runAccounts(plan, step.from, step.passwords), links: [] };
 }
 

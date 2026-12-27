@@ -206,4 +206,4 @@ export function splitList(message: string): { text: string; list: string } | nul
 }
 
 /** Che mật khẩu người dùng lỡ gõ trong câu trước khi ghi vào lịch sử hay chuyển đi đâu khác. */
-export const hidePasswords = (text: string) => text.replace(/((?:mật khẩu|mat khau|\bmk|\bpass(?:word)?)(?:\s+(?:tạm|tam|mới|moi|là|la|của \S+|cho \S+))*\s*(?:là|la|:|=|thành|thanh)?\s*)(?<=[\s:=])((?=\S*\d)\S{6,}|\S*[@#$%^&*!]\S{3,})/giu, (whole, lead: string, secret: string) => EMAIL.test(secret) || CODE.test(secret) ? whole : lead + "••••••");
+export const hidePasswords = (text: string) => text.replace(/((?:mật khẩu|mat khau|\bmk|\bpass(?:word)?)(?:\s+(?:tạm|tam|mới|moi|là|la|của \S+|cho \S+))*\s*(?:là|la|:|=|thành|thanh)?\s*)(?<=[\s:=])((?=\S*\d)\S{6,}|\S*[@#$%^&*!]\S{3,})/giu, (whole, lead: string, secret: string) => !/(?:là|la|:|=|thành|thanh)\s*$/iu.test(lead) && (EMAIL.test(secret) || /^[a-z]{2,5}\d{8,}[.,;]?$/i.test(secret)) ? whole : lead + "••••••");

@@ -33,6 +33,8 @@ export type Plan = {
   accounts?: AccountBatch;
   /** Điều cần nói ngay trong câu trả lời, trước khi bấm xác nhận. */
   note?: string;
+  /** Chạy xong mới tới `calls`; hỏng thì dừng, chưa tạo tài khoản nào. */
+  before?: Call;
   calls: Call[];
   done?: string;
   links?: Link[];
