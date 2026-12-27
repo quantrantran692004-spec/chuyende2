@@ -10,7 +10,7 @@ const timetable:Entry = ["Lịch","/thoi-khoa-bieu"];
 const assistant:Entry = ["Trợ lý","/tro-ly-ai"];
 export const menus:Record<UserRole,Entry[]>={
   admin:[["Tổng quan","/quan-tri"],["Sinh viên","/quan-tri/sinh-vien"],["Giảng viên","/quan-tri/giang-vien"],
-    allClasses,["Danh mục","/quan-tri/danh-muc"],["Hệ thống","/quan-tri/he-thong"]],
+    allClasses,["Lịch học","/thoi-khoa-bieu"],["Danh mục","/quan-tri/danh-muc"],["Hệ thống","/quan-tri/he-thong"]],
   lecturer:[home,classes,timetable,assistant],
   student:[home,myClasses,timetable,["Kết quả","/ca-nhan/ket-qua"],assistant],
 };
@@ -48,7 +48,7 @@ export function pageLabel(path:string) {
 const sections:Record<UserRole,[prefix:string,section:string][]>={
   admin:[
     ["/giang-vien/","/giang-vien/lop"],["/quan-tri/lop","/giang-vien/lop"],["/bai-tap","/giang-vien/lop"],
-    ["/thoi-khoa-bieu","/giang-vien/lop"],["/ca-nhan/lich-thi","/giang-vien/lop"],
+    ["/ca-nhan/lich-thi","/thoi-khoa-bieu"],
     ["/quan-tri/thong-bao","/quan-tri/he-thong"],["/quan-tri/ai","/quan-tri/he-thong"],
     ["/quan-tri/du-lieu-mau","/quan-tri/he-thong"],["/quan-tri/nhat-ky","/quan-tri/he-thong"],["/quan-tri/nhap","/quan-tri"],["/quan-tri/chuyen-can","/quan-tri"],["/tro-ly-ai","/quan-tri"],
   ],
@@ -81,12 +81,12 @@ export function routeTrail(role:UserRole,path:string,course?:CourseContext):Entr
   }
   if(path.startsWith("/bai-tap/") && role!=="student")trail.push([course ? "Bài tập · "+course.code : "Bài tập",
     course?"/bai-tap?course="+encodeURIComponent(course.id):"/bai-tap"]);
-  if(path==="/ca-nhan/lich-thi")trail.push(["Thời khóa biểu","/thoi-khoa-bieu"]);
+  if(path==="/ca-nhan/lich-thi")trail.push([role==="admin"?"Lịch học":"Thời khóa biểu","/thoi-khoa-bieu"]);
   if(path==="/ca-nhan/thiet-bi")trail.push(["Hồ sơ cá nhân","/ca-nhan/ho-so"]);
   const person=path.match(/^(\/quan-tri\/(sinh-vien|giang-vien))\/[^/]+$/);
   if(person)trail.push([pageLabel(person[1]),person[1]]);
   if(/^\/quan-tri\/(thong-bao|ai|du-lieu-mau|nhat-ky)$/.test(path))trail.push(["Hệ thống","/quan-tri/he-thong"]);
-  trail.push([path===classPath && course ? course.code : pageLabel(path)||"Trang hiện tại",path]);
+  trail.push([path===classPath && course ? course.code : role==="admin"&&path==="/thoi-khoa-bieu" ? "Lịch học" : pageLabel(path)||"Trang hiện tại",path]);
   return trail;
 }
 

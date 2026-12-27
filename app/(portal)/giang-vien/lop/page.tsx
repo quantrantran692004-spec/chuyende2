@@ -5,12 +5,13 @@
  */
 import Form from "next/form";
 import Link from "next/link";
-import { CopyButton } from "@/components/common/CopyButton";
+import { ClassTable, type ClassRow } from "@/components/admin/ClassTable";
 import { Pager } from "@/components/common/Pager";
 import { Card, EmptyMessage, PageTitle } from "@/components/common/PageParts";
 import { SearchSelect } from "@/components/common/SearchSelect";
 import { requireUserForPage } from "@/lib/auth/current-user";
 import { duplicateCodes } from "@/lib/common/codes";
+import { WEEKDAY_NAMES } from "@/lib/common/format-display";
 import { fetchAll } from "@/lib/common/fetch-all";
 import { anyColumnLike, pageOf } from "@/lib/common/list-search";
 import { semesterCounts } from "@/lib/common/semesters";
@@ -28,7 +29,7 @@ export default async function CourseListPage({searchParams}:{searchParams:Promis
   // Quản trị có thể có hàng nghìn lớp: xem dạng bảng; giảng viên chỉ vài lớp: xem dạng thẻ.
   const {page:current,size:chosen,from}=pageOf(asked);
   const size=administrator?chosen:24;
-  let query = db.from("courses").select("id, code, semester, capacity, lecturer_id, enrollments(count), subjects(name, credits), profiles!courses_lecturer_id_fkey(full_name)",{count:"exact"}).order("semester",{ascending:false}).order("code");
+  let query = db.from("courses").select("id, code, semester, capacity, lecturer_id, enrollments(count), subjects(name, credits), profiles!courses_lecturer_id_fkey(full_name), course_schedules(weekday,start_period,periods)",{count:"exact"}).order("semester",{ascending:false}).order("code");
   if (!administrator) query = query.eq("lecturer_id", user.id);
   else if (lecturer==="none") query = query.is("lecturer_id", null);
   else if (lecturer) query = query.eq("lecturer_id", lecturer);
@@ -62,6 +63,11 @@ export default async function CourseListPage({searchParams}:{searchParams:Promis
   const openSession=new Map((live.data||[]).map(s=>[s.course_id,s.id]));
   const counts=new Map<string,number>();
   for(const r of waiting.data||[]) counts.set(r.course_id,(counts.get(r.course_id)||0)+1);
+  const people=teachers.map(t=>({value:t.id,label:`${t.full_name} (${t.email})`}));
+  const rows:ClassRow[]=administrator?courses.map(c=>({id:c.id,code:c.code,subject:c.subjects?.name??"",semester:c.semester,
+    lecturerId:c.lecturer_id,lecturer:c.profiles?.full_name??null,students:c.enrollments[0]?.count??0,capacity:c.capacity,waiting:counts.get(c.id)??0,
+    schedule:[...c.course_schedules].sort((a:any,b:any)=>a.weekday-b.weekday||a.start_period-b.start_period)
+      .map((s:any)=>`${WEEKDAY_NAMES[s.weekday]}, tiết ${s.start_period}–${s.start_period+s.periods-1}`)})):[];
   const params={q,semester,lecturer,archive:archive==="1"?"1":""};
   return (
     <>
@@ -69,7 +75,7 @@ export default async function CourseListPage({searchParams}:{searchParams:Promis
         title={administrator ? "Lớp học phần" : "Lớp của tôi"}
         actions={<div className="flex flex-wrap gap-2">
           {administrator ? <>
-            <Link href="/thoi-khoa-bieu" className="btn-outline">Lịch theo tuần</Link>
+            <Link href="/bai-tap" className="btn-outline">Bài tập mọi lớp</Link>
             <Link href="/quan-tri/nhap?loai=batchClass" className="btn-outline">Nhập Excel</Link>
             <Link href="/quan-tri/lop" className="btn-primary">+ Tạo lớp</Link>
           </> : <>
@@ -84,7 +90,7 @@ export default async function CourseListPage({searchParams}:{searchParams:Promis
           <option value="">Mọi học kỳ</option>{terms.map(([term])=><option key={term} value={term}>{term}</option>)}
         </select>
         {administrator && <div className="min-w-0 basis-64"><SearchSelect key={lecturer} name="lecturer" defaultValue={lecturer} label="Giảng viên" placeholder="Gõ tên giảng viên" emptyLabel="Mọi giảng viên"
-          options={[{value:"none",label:"Chưa phân công"},...teachers.map(t=>({value:t.id,label:`${t.full_name} (${t.email})`}))]}/></div>}
+          options={[{value:"none",label:"Chưa phân công"},...people]}/></div>}
         <select className="input w-auto" name="archive" aria-label="Trạng thái" defaultValue={archive}><option value="0">Đang hoạt động</option><option value="1">Đã lưu trữ</option></select>
         <button className="btn-outline shrink-0">Lọc</button>
         {(q||semester||lecturer||archive==="1")&&<Link className="text-link" href="/giang-vien/lop">Xóa lọc</Link>}
@@ -92,17 +98,7 @@ export default async function CourseListPage({searchParams}:{searchParams:Promis
       {!!clashes.length && <p role="alert" className="mb-4 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">Có mã lớp đang trùng: {clashes.slice(0,5).map(group=>group.join(" và ")).join("; ")}{clashes.length>5&&` và ${clashes.length-5} nhóm khác`}. Mở một lớp, vào tab Thiết lập để đổi mã.</p>}
       {courses.length && administrator ? (
         <Card title={`${total.toLocaleString("vi-VN")} lớp`}>
-          <div className="table-scroll"><table className="table table-compact">
-            <thead><tr><th>Mã lớp</th><th>Học phần</th><th>Học kỳ</th><th>Giảng viên</th><th>Sĩ số</th><th>Chờ duyệt</th></tr></thead>
-            <tbody>{courses.map(course=><tr key={course.id}>
-              <td><span className="copy-line"><Link className="text-link" prefetch={false} href={`/giang-vien/lop/${course.id}`}>{course.code}</Link><CopyButton value={course.code} what={"mã lớp "+course.code}/></span></td>
-              <td>{course.subjects?.name}</td>
-              <td>{course.semester}</td>
-              <td>{course.profiles?.full_name ?? <span className="chip chip-warn">Chưa phân công</span>}</td>
-              <td>{course.enrollments[0]?.count ? `${course.enrollments[0].count}/${course.capacity}` : <span className="chip chip-muted">Chưa có sinh viên</span>}</td>
-              <td>{counts.has(course.id)?<span className="chip chip-warn">{counts.get(course.id)} yêu cầu</span>:"—"}</td>
-            </tr>)}</tbody>
-          </table></div>
+          <ClassTable rows={rows} teachers={people} archived={archive==="1"}/>
         </Card>
       ) : courses.length ? (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -111,7 +107,7 @@ export default async function CourseListPage({searchParams}:{searchParams:Promis
             const students = course.enrollments[0]?.count ?? 0;
             const info = <>
               <div className="flex flex-wrap items-center gap-2"><span className="chip">{course.code}</span><span className="text-xs text-slate-500">{course.semester}</span></div>
-              <div className="mt-2 text-base font-semibold text-slate-800">{course.subjects?.name}</div>
+              <Link className="session-link mt-2 block text-base font-semibold" prefetch={false} href={`/giang-vien/lop/${course.id}`}>{course.subjects?.name}</Link>
               <div className="mt-3 text-sm text-slate-500">
                 {students ? `${students}/${course.capacity} sinh viên` : <span className="chip chip-muted">Chưa có sinh viên</span>} · {course.subjects?.credits} tín chỉ
               </div>
