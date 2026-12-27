@@ -8,24 +8,17 @@ export type AbsenceRow = {
   courseId: string; courseCode: string; subject: string; lecturer: string; absent: number; total: number;
 };
 
-export function overAbsent(
-  sessions: { id: string; course_id: string }[],
-  absences: { session_id: string; student_id: string }[],
-) {
-  const courseOf = new Map(sessions.map(s => [s.id, s.course_id]));
-  const totals = new Map<string, number>();
-  for (const s of sessions) totals.set(s.course_id, (totals.get(s.course_id) ?? 0) + 1);
-  const counts = new Map<string, { studentId: string; courseId: string; absent: number }>();
-  for (const mark of absences) {
-    const courseId = courseOf.get(mark.session_id);
-    if (!courseId) continue;
-    const key = courseId + mark.student_id;
-    const entry = counts.get(key) ?? { studentId: mark.student_id, courseId, absent: 0 };
-    entry.absent++;
+/** Mẫu số là số buổi đã chốt mà sinh viên có bản ghi ở lớp đó. */
+export function overAbsent(marks: { courseId: string; studentId: string; status: string }[]) {
+  const counts = new Map<string, { studentId: string; courseId: string; absent: number; total: number }>();
+  for (const mark of marks) {
+    const key = mark.courseId + mark.studentId;
+    const entry = counts.get(key) ?? { studentId: mark.studentId, courseId: mark.courseId, absent: 0, total: 0 };
+    entry.total++;
+    if (mark.status === "absent") entry.absent++;
     counts.set(key, entry);
   }
-  return [...counts.values()].map(entry => ({ ...entry, total: totals.get(entry.courseId)! }))
-    .filter(entry => isOverAbsence(entry.absent, entry.total));
+  return [...counts.values()].filter(entry => isOverAbsence(entry.absent, entry.total));
 }
 
 /** Chỉ gọi sau khi đã kiểm tra người dùng là quản trị. */
@@ -35,17 +28,15 @@ export async function absenceReport(semester: string): Promise<AbsenceRow[]> {
     .select("id,code,subjects(name),profiles!courses_lecturer_id_fkey(full_name)")
     .eq("semester", semester).eq("archived", false).order("id").range(from, to));
   if (!courses.length) return [];
-  const sessions: { id: string; course_id: string }[] = [];
-  const absences: { session_id: string; student_id: string }[] = [];
+  const marks: { courseId: string; studentId: string; status: string }[] = [];
   for (let start = 0; start < courses.length; start += 100) {
     const ids = courses.slice(start, start + 100).map(c => c.id);
-    sessions.push(...await fetchAll((from, to) => db.from("class_sessions").select("id,course_id")
-      .in("course_id", ids).eq("status", "closed").is("deleted_at", null).order("id").range(from, to)));
-    absences.push(...await fetchAll((from, to) => db.from("attendance").select("session_id,student_id,class_sessions!inner(course_id,status,deleted_at)")
+    const found = await fetchAll((from, to) => db.from("attendance").select("student_id,status,class_sessions!inner(course_id,status,deleted_at)")
       .in("class_sessions.course_id", ids).eq("class_sessions.status", "closed").is("class_sessions.deleted_at", null)
-      .eq("status", "absent").order("id").range(from, to)));
+      .order("id").range(from, to));
+    marks.push(...found.map(row => ({ courseId: row.class_sessions.course_id, studentId: row.student_id, status: row.status })));
   }
-  const flagged = overAbsent(sessions, absences);
+  const flagged = overAbsent(marks);
   const students = new Map<string, any>();
   const studentIds = [...new Set(flagged.map(row => row.studentId))];
   for (let start = 0; start < studentIds.length; start += 100) {

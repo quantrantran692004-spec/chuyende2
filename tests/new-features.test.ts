@@ -41,9 +41,18 @@ describe("dán điểm từ Excel", () => {
 });
 
 describe("vắng quá 20% toàn trường", () => {
-  it("tính theo từng lớp và bỏ lượt của buổi không tính", () => {
-    const sessions = [1, 2, 3, 4, 5].map(n => ({ id: "s" + n, course_id: "c" }));
-    const absences = [["s1", "a"], ["s2", "a"], ["s1", "b"], ["deleted", "b"]].map(([session_id, student_id]) => ({ session_id, student_id }));
-    expect(overAbsent(sessions, absences)).toEqual([{ studentId: "a", courseId: "c", absent: 2, total: 5 }]);
+  it("tính trên số buổi sinh viên có bản ghi, riêng từng lớp", () => {
+    const mark = (studentId: string, status: string, courseId = "c") => ({ courseId, studentId, status });
+    const marks = [
+      ...["absent", "absent", "present", "present", "present"].map(s => mark("a", s)),
+      ...["absent", "present", "present", "present", "present"].map(s => mark("b", s)),
+      // Vào lớp muộn: chỉ có 2 buổi, vắng 1 là đã quá 20%.
+      mark("late", "absent"), mark("late", "present"),
+      mark("a", "present", "other"),
+    ];
+    expect(overAbsent(marks)).toEqual([
+      { studentId: "a", courseId: "c", absent: 2, total: 5 },
+      { studentId: "late", courseId: "c", absent: 1, total: 2 },
+    ]);
   });
 });

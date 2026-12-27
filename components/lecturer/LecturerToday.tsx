@@ -17,13 +17,15 @@ export async function LecturerToday({ user }: { user: UserProfile }) {
   const ids = courses.map(c => c.id);
   const empty = { data: [] as any[], error: null };
   const admin = createAdminSupabaseClient(); // yêu cầu vào lớp chỉ máy chủ đọc được; luôn lọc theo lớp của mình
-  const [schedules, sessions, suspects, joins] = ids.length ? await Promise.all([
+  const [schedules, sessions, suspects, joins, guests] = ids.length ? await Promise.all([
     db.from("course_schedules").select("id,course_id,start_period,periods,rooms(name)").in("course_id", ids).eq("weekday", weekday).order("start_period"),
     db.from("class_sessions").select("id,course_id,title,status,opens_at,closes_at").in("course_id", ids).in("status", ["open", "draft"]).order("opens_at", { ascending: false }),
     db.from("attendance").select("session_id,class_sessions!inner(course_id,title,opens_at)").in("class_sessions.course_id", ids).eq("status", "suspect").limit(500),
     admin.from("join_requests").select("course_id").in("course_id", ids).limit(500),
-  ]) : [empty, empty, empty, empty];
-  if (schedules.error || sessions.error || suspects.error || joins.error) throw new Error("Không tải được dữ liệu hôm nay.");
+    admin.from("roll_requests").select("session_id,class_sessions!inner(course_id,title,opens_at,deleted_at)").in("class_sessions.course_id", ids)
+      .eq("state", "pending").is("class_sessions.deleted_at", null).limit(500),
+  ]) : [empty, empty, empty, empty, empty];
+  if (schedules.error || sessions.error || suspects.error || joins.error || guests.error) throw new Error("Không tải được dữ liệu hôm nay.");
 
   const leaves = await pendingLeaves(ids);
   const course = (id: string) => courses.find(c => c.id === id);
@@ -37,7 +39,8 @@ export async function LecturerToday({ user }: { user: UserProfile }) {
 
   const todos: { key: string; tag: string; title: string; detail: string; href: string; action: string }[] = [];
   const waiting = new Map<string, { count: number; info: any }>();
-  for (const row of suspects.data as any[]) {
+  // Lượt quét chờ duyệt và yêu cầu ngoài danh sách cùng duyệt ở trang buổi.
+  for (const row of [...suspects.data, ...guests.data] as any[]) {
     const entry = waiting.get(row.session_id) ?? { count: 0, info: row.class_sessions };
     entry.count++;
     waiting.set(row.session_id, entry);

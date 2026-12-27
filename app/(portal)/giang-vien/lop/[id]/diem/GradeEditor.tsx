@@ -9,7 +9,7 @@ import { useEffect, useState } from "react";
 import { isOverAbsence } from "@/lib/common/absence";
 import { parseGradePaste, parseScore } from "@/lib/common/grade-paste";
 
-export type GradeRow = { studentId: string; fullName: string; studentCode: string; processScore: number | null; examScore: number | null; absent: number };
+export type GradeRow = { studentId: string; fullName: string; studentCode: string; processScore: number | null; examScore: number | null; absent: number; total: number };
 
 type Field = "process" | "exam";
 
@@ -20,7 +20,7 @@ function totalOf(process: string, exam: string): number | "" {
   return Math.round((a * 0.3 + b * 0.7) * 10) / 10;
 }
 
-export function GradeEditor({ courseId, sessions, initialRows }: { courseId: string; sessions: number; initialRows: GradeRow[] }) {
+export function GradeEditor({ courseId, initialRows }: { courseId: string; initialRows: GradeRow[] }) {
   const [scores, setScores] = useState(() => initialRows.map(row => ({
     process: row.processScore?.toString() ?? "", exam: row.examScore?.toString() ?? "",
   })));
@@ -111,9 +111,9 @@ export function GradeEditor({ courseId, sessions, initialRows }: { courseId: str
               <tr key={row.studentId}>
                 <td>{row.studentCode}</td>
                 <td>{row.fullName}</td>
-                <td className={isOverAbsence(row.absent, sessions) ? "font-semibold text-ictu-red" : ""}>
-                  {sessions ? `${row.absent}/${sessions}` : "—"}
-                  {isOverAbsence(row.absent, sessions) && <small className="block">Quá 20%</small>}
+                <td className={isOverAbsence(row.absent, row.total) ? "font-semibold text-ictu-red" : ""}>
+                  {row.total ? `${row.absent}/${row.total}` : "—"}
+                  {isOverAbsence(row.absent, row.total) && <small className="block">Quá 20%</small>}
                 </td>
                 <td>{input(rowIndex, "process", "Điểm quá trình của " + row.fullName)}</td>
                 <td>{input(rowIndex, "exam", "Điểm thi của " + row.fullName)}</td>

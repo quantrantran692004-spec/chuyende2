@@ -13,16 +13,21 @@ export default async function GradeEntryPage({ params }: { params: Promise<{ id:
   const { id: courseId } = await params;
   const { db: supabase, course } = await loadClass(courseId);
 
-  const [{ data: enrollments }, { data: savedGrades }, marks, closed] = await Promise.all([
+  const [{ data: enrollments }, { data: savedGrades }, marks] = await Promise.all([
     supabase.from("enrollments").select("profiles(id, full_name, student_code)").eq("course_id", courseId),
     supabase.from("grades").select("student_id, process_score, exam_score, total_score").eq("course_id", courseId),
     closedMarks(supabase, courseId),
-    supabase.from("class_sessions").select("id", { count: "exact", head: true }).eq("course_id", courseId).eq("status", "closed"),
   ]);
   const gradeByStudent = new Map((savedGrades ?? []).map((grade) => [grade.student_id, grade]));
 
-  const absences = new Map<string, number>();
-  for (const mark of marks) if (mark.status === "absent") absences.set(mark.student_id, (absences.get(mark.student_id) ?? 0) + 1);
+  // Vắng tính trên số buổi đã chốt mà sinh viên có bản ghi (vào lớp muộn không tính buổi trước).
+  const tally = new Map<string, { absent: number; total: number }>();
+  for (const mark of marks) {
+    const count = tally.get(mark.student_id) ?? { absent: 0, total: 0 };
+    count.total++;
+    if (mark.status === "absent") count.absent++;
+    tally.set(mark.student_id, count);
+  }
 
   // Mỗi sinh viên một dòng, kèm điểm đã lưu (nếu có)
   const gradeRows: GradeRow[] = (enrollments ?? [])
@@ -35,14 +40,15 @@ export default async function GradeEntryPage({ params }: { params: Promise<{ id:
       studentCode: student.student_code,
       processScore: gradeByStudent.get(student.id)?.process_score ?? null,
       examScore: gradeByStudent.get(student.id)?.exam_score ?? null,
-      absent: absences.get(student.id) ?? 0,
+      absent: tally.get(student.id)?.absent ?? 0,
+      total: tally.get(student.id)?.total ?? 0,
     }));
 
   return (
     <>
       <ClassHeader id={courseId} tab="diem" />
       <Card title={course.subjects?.name} headerRight={!!gradeRows.length && <a className="btn-outline" href={`/api/courses/${courseId}/roster?loai=diem`}>Xuất điểm đã lưu</a>}>
-        <GradeEditor courseId={courseId} sessions={closed.count ?? 0} initialRows={gradeRows} />
+        <GradeEditor courseId={courseId} initialRows={gradeRows} />
       </Card>
     </>
   );
