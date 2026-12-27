@@ -115,13 +115,24 @@ export class AssistantContext {
 
   /** Mọi lớp trong phạm vi của người hỏi, kể cả lớp đã lưu trữ. */
   classes() {
-    return this.loaded ??= fetchAll<ClassInfo>((from, to) => {
+    return this.loaded ??= this.loadClasses();
+  }
+
+  private async loadClasses() {
+    const list = await fetchAll<ClassInfo>((from, to) => {
       let query = this.db.from("courses").select("id,code,semester,archived,capacity,room_id,lecturer_id,subjects(id,name,code,credits),profiles!courses_lecturer_id_fkey(full_name,email)"
         + (this.isStudent ? ",enrollments!inner(student_id)" : ""));
       if (this.user.role === "lecturer") query = query.eq("lecturer_id", this.user.id);
       if (this.isStudent) query = query.eq("enrollments.student_id", this.user.id);
       return query.order("semester", { ascending: false }).order("code").order("id").range(from, to);
     });
+    // Sinh viên không đọc được hồ sơ người khác; tên giảng viên của lớp mình thì được xem, như ở trang Lớp của tôi.
+    if (this.isStudent && list.length) {
+      const { data } = await this.admin.from("courses").select("id,profiles!courses_lecturer_id_fkey(full_name)").in("id", list.map(c => c.id));
+      const names = new Map((data as any[] ?? []).map(row => [row.id, row.profiles]));
+      for (const c of list) c.profiles = names.get(c.id) ?? null;
+    }
+    return list;
   }
 
   /** Không nói lớp nào thì lấy lớp đang mở trên màn hình, hoặc lớp duy nhất của người đó. */

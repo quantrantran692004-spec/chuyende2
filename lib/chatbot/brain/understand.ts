@@ -27,7 +27,7 @@ const byId = new Map(skills.map(skill => [skill.id, skill]));
 export const skillOf = (id: string) => byId.get(id);
 /** Việc khớp chỉ vì có tên lớp hoặc tên người, chưa chắc là ý chính. */
 export const VAGUE = new Set(["xem_lop", "tim_nguoi", "ds_lop", "sinh_vien_lop"]);
-export const READ_ONLY = new Set(["tai_file", "tra_du_lieu", "danh_sach_lop", "xem_lop", "thong_ke_vang", "xem_buoi_diem_danh", "tim_nguoi", "xem_diem", "xem_bai_tap", "xem_lich", "viec_cho_xu_ly", "phong_trong", "tong_quan", "doc_thong_bao", "ho_so_cua_toi", "don_cua_toi", ""]);
+export const READ_ONLY = new Set(["tai_file", "tra_du_lieu", "danh_sach_lop", "xem_lop", "thong_ke_vang", "xem_buoi_diem_danh", "tim_nguoi", "xem_diem", "xem_bai_tap", "xem_lich", "viec_cho_xu_ly", "phong_trong", "tong_quan", "doc_thong_bao", "ho_so_cua_toi", "don_cua_toi", "chua_gan_may", ""]);
 
 const CANCEL = /^(?:thoi_?|huy|huy bo|bo qua|khong|khong can|khong lam|dung|dung lai|khong nua|thoi_? khong|thoi_? bo|quen di|cancel|huy di|bo di|khoan)(?: (?:nua|di|nhe|dau_?|vay|cam on|lam))*$/;
 
@@ -71,7 +71,7 @@ const POLITE = /(?: (?:giup|ho|cho) (?:toi|minh|em|t))?(?: nhe| voi| di| a)*(?: 
 const isPolite = (t: string) => /(?<![^ ])(?:giup|co the|ban co the|cho toi|cho minh|lam on|nho ban|nho)(?![^ ])/.test(t) || /duoc khong(?: \?| a| nhi)*$/.test(t);
 
 export function pick(q: Query, readsOnly = false): Skill | undefined {
-  const t = q.head.replace(POLITE, match => isPolite(q.head) ? "" : match), head = { ...q, head: t }, h = (source: string) => w(source).test(t);
+  const t = q.head.replace(POLITE, match => isPolite(q.head) ? "" : match).replace(/^((?:phat|mo|tao|chot|cho|lam|bat|gui|duyet|len)(?= ).+) nao$/, "$1"), head = { ...q, head: t }, h = (source: string) => w(source).test(t);
   const done = ASKED_IF_DONE.test(t) && !isPolite(q.head);
   return skills.find(skill => skill.roles.includes(q.role) && !((readsOnly || done) && !READ_ONLY.has(skill.tool) && !/^(?:gui_thong_bao|thong_bao_truong)$/.test(skill.id)) && skill.on(h, head));
 }
@@ -90,12 +90,22 @@ export async function understand(text: string, world: World, memory: Memory = {}
 
   // "Còn lớp WEB02 thì sao?", "thế hôm qua?": làm lại việc vừa rồi với thông tin mới.
   const last = memory.last?.skill && skillOf(memory.last.skill);
-  const follow = last && READ_ONLY.has(last.tool) && (!skill || VAGUE.has(skill.id)) && (/^(?:con|the con|vay con|the|vay|roi)(?= )/.test(now.s.t) || (now.s.words.length <= 5 && !now.s.has("xem|tim|thong tin|danh_sach|liet ke|ai|bao_nhieu|may")));
-  if (follow) {
+  const follow = last && READ_ONLY.has(last.tool) && (!skill || VAGUE.has(skill.id)) && (/^(?:con|the con|vay con|the|vay|roi)(?= )/.test(now.s.t) || (now.s.words.length <= 5 && !now.s.has("xem|tim|thong tin|sdt_|dien_thoai|email|ho_so|ngay_sinh|danh_sach|liet ke|ai|bao_nhieu|may")));
+  const connected = /^(?:con|the|the con|vay|vay con)(?= )/.test(now.s.t), holds = (pattern: RegExp) => !!last && Object.values(last.fields ?? {}).some(field => pattern.test(field.kind));
+  const fits = now.marks.every(mark => holds(mark.entity.kind === "lop" ? /^lop$/ : /nguoi|giang_vien/)) && (connected || !now.s.has("nao|day|hoc|lam|gan"));
+  if (follow && fits && (connected || last.tool !== "tai_file")) {
     const kept = { ...memory.last!.args }, fresh = takeAll(last, now.q, {});
     if (now.marks.some(mark => mark.entity.kind === "lop")) delete kept.lop;
     if (now.marks.some(mark => mark.entity.kind === "nguoi")) for (const name of Object.keys(last.fields ?? {})) if (/nguoi/.test(last.fields![name].kind)) delete kept[name];
     if (Object.keys(fresh).length || now.marks.length) return await fill(last, { ...kept, ...fresh }, now, world, memory);
+  }
+  // "Bài 1 giao nhầm, xóa giúp": động từ đứng cuối thì đưa lên đầu rồi hiểu lại.
+  if (!skill || VAGUE.has(skill.id) || READ_ONLY.has(skill.tool)) {
+    const turned = LAST_VERB.exec(text.normalize("NFC"));
+    if (turned && !/(?:^| )(?:da|bi|chua|co|nao|can|phai|khong|dang|duoc|ai|dung|se)$/.test(plain(turned[1]))) {
+      const other = await read(`${turned[2]} ${turned[1]}`, world), found = pick(other.q);
+      if (found && !VAGUE.has(found.id) && !READ_ONLY.has(found.tool)) return await fill(found, {}, other, world, memory);
+    }
   }
   if (!skill) {
     now = await read(text, world, true);
@@ -121,6 +131,10 @@ const firstClass = (now: Read, world: World) => {
 
 /* ---------- Trả lời câu vừa hỏi ---------- */
 
+const LAST_VERB = /^(.{3,}?)[\s,.;]+((?:xóa|xoá|xoa|hủy|huỷ|huy|gỡ|go|chốt|chot|duyệt|duyet|khóa|khoá|mở khóa|mo khoa|thu hồi|thu hoi|khôi phục|khoi phuc|lưu trữ|luu tru|giao|tạo|tao|thêm|them|bỏ|bo)(?: hẳn| han| bỏ| bo)?)(?:\s+(?:đi|di|giúp|giup|giùm|gium|hộ|ho|nhé|nhe|nha|với|voi|luôn|luon|lại|lai|mình|minh|tôi|toi|ạ|a))*\s*[.!]*$/iu;
+/** Mở đầu bằng một động từ giao việc: là việc mới, không phải câu trả lời. */
+const ORDER = /^(?:(?:hay|giup|cho|toi|minh|em|muon|thoi_?|khong|,) )*(?:xoa|them|tao|mo|khoa|mo_khoa|doi|sua|gui|xem|tim|liet ke|chot|gia_han|luu_tru|khoi_phuc|xuat|tai|go|duyet|tu_choi|giao|thu_hoi|nhap|ghi|cap|cap_lai|danh dau|phan_cong|nop|xin|xin_phep)(?= )/;
+
 async function resume(now: Read, world: World, memory: Memory): Promise<Reading | null> {
   const { skill: id, args, field: name, options, again } = memory.ask!, skill = skillOf(id), field = skill?.fields?.[name], t = now.s.t.replace(/ [!?.]+$/, "");
   if (!skill?.roles.includes(world.role) || !field) return null;
@@ -134,8 +148,8 @@ async function resume(now: Read, world: World, memory: Memory): Promise<Reading 
   }
   // Đang hỏi mà người dùng giao hẳn việc khác thì theo việc mới. Lý do và nội dung thì cả câu là câu trả lời.
   const other = pick(now.q);
-  const fresh = other && other.id !== id && !VAGUE.has(other.id) && now.s.words.length >= 4 && (field.kind !== "chu" || /^(?:thoi_?|khong|bo qua) ,? ?/.test(t));
-  if (fresh) return null;
+  const free = /^(?:noi_dung|ly_do|tieu_de|nhan_xet)$/.test(name), ordered = ORDER.test(t) && now.s.words.length >= 3;
+  if (other && !VAGUE.has(other.id) && (ordered && !free || other.id !== id && now.s.words.length >= 4 && (field.kind !== "chu" || /^(?:thoi_?|khong|bo qua) ,? ?/.test(t)))) return null;
   if (field.kind === "lop") {
     const mark = now.marks.find(item => item.entity.kind === "lop");
     if (mark?.entity.found.length) return await set(mark.entity.found.length === 1 ? mark.entity.found[0].id : now.words.slice(mark.from, mark.to).map(word => word.raw).join(" "));
@@ -254,7 +268,10 @@ async function fill(skill: Skill, given: Record<string, any>, now: Read, world: 
 const NOT_A_NAME = "lop|buoi|hom_nay|hom_qua|co_mat|vang|nghi|co_phep|di_hoc|khoi|ra|vao|vi|do|bi|duoc|diem|thanh|sang|email|la|voi|nhe|di|da|may|bao_nhieu|o|trong|nao|hoc|mat_khau|thiet_bi|tai_khoan|ai|gi|khong|chua|toi|nay_|do_|moi|cua|cho|minh|theo|co|ca|va|thi|day|dien_thoai|ngay_sinh|dang|phep|nhung|cac|giup|roi|khoa|nhe|nhi|so|ten|ma|qua_trinh|chuyen_can|kiem_tra|xin_phep|doi|quen|can|muon|thong tin|ho_so|sinh_vien|giang_vien|ban|em|nguoi|muon|muon|di hoc|nop|bai|hien|dung|buon";
 function nameAfter(s: Sentence, lead: string) {
   const found = s.find(new RegExp(`(?<![^ ])(?:${lead})(?: ten| la| co ten)* (?<v>(?:(?!(?:${NOT_A_NAME})(?: |$))[a-z0-9]+ ?){1,5})`));
-  return found?.raw && /[a-z0-9]{2,}/i.test(plain(found.raw)) ? found.raw : undefined;
+  if (!found?.raw || !/[a-z0-9]{2,}/i.test(plain(found.raw))) return undefined;
+  // "Trần Thị Mai": chữ "Thị" trùng từ thường nhưng viết hoa liền nhau thì vẫn là một tên.
+  const whole = [...s.raw.matchAll(/\p{Lu}\p{Ll}+(?:\s+\p{Lu}\p{Ll}+){1,5}/gu)].map(match => match[0]).find(name => name.startsWith(found.raw) || name.endsWith(found.raw));
+  return whole ?? found.raw;
 }
 
 async function personIn(field: Field, now: Read, world: World, memory: Memory, alone = false): Promise<any> {

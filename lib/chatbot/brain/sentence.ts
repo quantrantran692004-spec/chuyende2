@@ -18,7 +18,7 @@ const SHORT: Record<string, string> = {
   mk: "mat khau", pass: "mat khau", password: "mat khau", pw: "mat khau", tk: "tai khoan", acc: "tai khoan", account: "tai khoan", tb: "thong bao", ds: "danh sach", list: "danh sach", hp: "hoc phan", hk: "hoc ky", ki: "ky", hki: "hoc ky",
   add: "them", del: "xoa", delete: "xoa", remove: "xoa", edit: "sua", update: "sua", export: "xuat", download: "tai", down: "tai", import: "nhap", xls: "excel", xlsx: "excel", exel: "excel", exell: "excel", ecxel: "excel", show: "xem", check: "kiem tra", open: "mo", close: "dong",
   qrcode: "qr", mqr: "ma qr", stt: "trang thai", tc: "tin chi", ph: "phut", phuts: "phut", min: "phut", minutes: "phut", cn: "chu nhat", zup: "giup", dum: "giup", gium: "giup", j: "gi", z: "vay", v: "vay", dag: "dang", nha: "nhe", nghj: "nghi",
-  hum: "hom", bit: "biet", bik: "biet", mun: "muon", mih: "minh", mik: "minh", mjh: "minh", tui: "toi", t: "toi", bua: "buoi", hcoi: "hoi", diemdanh: "diem danh", sinhvien: "sinh vien", thongbao: "thong bao", baitap: "bai tap", matkhau: "mat khau", danhsach: "danh sach", wf: "wifi", dkien: "du kien", teacher: "giang vien", student: "sinh vien", mail: "email", gmail: "email",
+  hum: "hom", bit: "biet", bik: "biet", mun: "muon", mih: "minh", mik: "minh", mjh: "minh", tui: "toi", t: "toi", hcoi: "hoi", diemdanh: "diem danh", sinhvien: "sinh vien", thongbao: "thong bao", baitap: "bai tap", matkhau: "mat khau", danhsach: "danh sach", wf: "wifi", dkien: "du kien", teacher: "giang vien", student: "sinh vien", mail: "email", gmail: "email",
 };
 
 /** Chữ có dấu khác nghĩa hẳn khi bỏ dấu; chỉ dùng được khi người dùng có gõ dấu. */

@@ -19,7 +19,7 @@ export const after = (s: Sentence, label: string) => toNumber(s.find(w(`(?:${lab
 
 const pad = (n: number) => String(n).padStart(2, "0");
 /** Ngày theo giờ Việt Nam, dạng YYYY-MM-DD. */
-export const dayOf = (now: Date, shift = 0) => formatDate(new Date(+now + shift * 86400000)).split("/").reverse().join("-");
+export const dayOf = (now: Date, shift = 0) => formatDate(new Date(+now + shift * 86400000)).split("/").reverse().map(part => part.padStart(2, "0")).join("-");
 
 const WEEKDAYS: Record<string, number> = { hai: 2, ba: 3, tu: 4, nam: 5, sau: 6, bay: 7, "2": 2, "3": 3, "4": 4, "5": 5, "6": 6, "7": 7, "8": 8 };
 const WEEKDAY = "chu nhat|thu (?:2|3|4|5|6|7|8|hai|ba|tu|nam|sau|bay)";
@@ -79,7 +79,7 @@ function valid(year: number, month: number, day: number) {
 
 /** Giờ dạng HH:mm: "7h30", "7 giờ rưỡi tối", "23:59", "19g". */
 export function timeIn(s: Sentence): string | undefined {
-  const match = /(?<![\d:/.])(\d{1,2})(?:h|g|:)(\d{2})(?!\d)/.exec(s.t) ?? /(?<![\d:/.])(\d{1,2}) ?(?:h|g|gio)(?: (\d{1,2}) ?(?:phut)?)?(?: (ruoi))?(?![\w:])/.exec(s.t);
+  const match = /(?<![\d:/.])(\d{1,2})(?:h|g|:)(\d{2})(?!\d)/.exec(s.t) ?? /(?<![\d:/.])(\d{1,2}) ?(?:h|g|gio)(?: (\d{1,2})(?![\d/.-]) ?(?:phut)?)?(?: (ruoi))?(?![\w:])/.exec(s.t);
   if (!match) return s.has("nua dem") ? "23:59" : undefined;
   let hour = +match[1];
   const minute = match[3] ? 30 : +(match[2] ?? 0);
@@ -101,6 +101,9 @@ export function periodsIn(s: Sentence): { start?: number; length?: number } {
   const start = /tiet (?:thu )?(\d{1,2})/.exec(s.t), length = /(\d{1,2}) tiet/.exec(s.t);
   return { ...(start ? { start: +start[1] } : {}), ...(length ? { length: +length[1] } : {}) };
 }
+
+/** Buổi sáng tiết 1–5, chiều 6–10, tối 11–15, như bảng lịch tuần. */
+export const partOfDay = (s: Sentence) => s.has("sang|sang nay_?|sang mai") && !s.has("(?:chuyen|doi|dich) .* sang") ? 1 : s.has("chieu|chieu nay_?|chieu mai") ? 6 : s.has("toi_|toi nay_?|toi mai") ? 11 : undefined;
 
 const REASON = /(?<![^ ])(?:ly_do(?: la| :)?|vi ly_do|vi|do|tai|boi vi|boi|bi|nhan_xet)(?: vi| la| :)? (?<v>.+)$/;
 export function reasonIn(s: Sentence): string | undefined {
@@ -134,7 +137,7 @@ export const sentenceCase = (text: string) => text && text[0].toUpperCase() + te
 
 /** Tọa độ "21.5853, 105.8069". */
 export function coordinates(s: Sentence) {
-  const found = [...s.raw.matchAll(/-?\d{1,3}\.\d{3,}/g)].map(match => Number(match[0]));
+  const found = [...s.raw.matchAll(/(?<![\p{L}\d.])-?\d{1,3}\.\d{3,}/gu)].map(match => Number(match[0]));
   return found.length >= 2 ? { lat: found[0], lng: found[1] } : undefined;
 }
 

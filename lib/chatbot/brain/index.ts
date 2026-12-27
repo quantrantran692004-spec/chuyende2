@@ -23,8 +23,8 @@ const MAX_CHOICES = 12;
 
 /* ---------- Dữ liệu để đối chiếu tên lớp, tên người ---------- */
 
-/** Danh sách người toàn trường của quản trị, nhớ một phút để hỏi liên tiếp không phải tải lại. */
-let school: { at: number; list: Promise<Person[]> } | undefined;
+/** Danh sách người toàn trường của quản trị, nhớ một phút để hỏi liên tiếp không phải tải lại; có thêm hay bớt tài khoản thì tải lại ngay. */
+let school: { at: number; stamp: string; list: Promise<Person[]> } | undefined;
 
 async function worldOf(ctx: AssistantContext): Promise<World> {
   const [classes, rooms] = await Promise.all([ctx.classes(), ctx.isStudent ? [] : fetchAll<{ name: string }>((from, to) => ctx.db.from("rooms").select("name").order("name").range(from, to))]);
@@ -33,10 +33,13 @@ async function worldOf(ctx: AssistantContext): Promise<World> {
   let everyone: Promise<Person[]> | undefined, teachers: Promise<Person[]> | undefined;
   const all = () => {
     if (ctx.isStudent) return Promise.resolve([]);
-    if (ctx.isAdmin) {
-      if (!school || +ctx.now - school.at > 60_000) { school = { at: +ctx.now, list: profiles(["student", "lecturer"]) }; school.list.catch(() => { school = undefined; }); }
+    if (ctx.isAdmin) return everyone ??= (async () => {
+      const { data, count, error } = await ctx.db.from("profiles").select("created_at", { count: "exact" }).order("created_at", { ascending: false }).limit(1);
+      if (error) throw error;
+      const stamp = `${count} ${data[0]?.created_at}`;
+      if (!school || school.stamp !== stamp || +ctx.now - school.at > 60_000) { school = { at: +ctx.now, stamp, list: profiles(["student", "lecturer"]) }; school.list.catch(() => { school = undefined; }); }
       return school.list;
-    }
+    })();
     return everyone ??= (async () => {
       const found = new Map<string, Person>();
       for (let start = 0; start < mine.length; start += 100) for (const row of await fetchAll((from, to) => ctx.db.from("enrollments").select(`student_id,profiles!inner(${PERSON})`).in("course_id", mine.slice(start, start + 100)).order("student_id").order("course_id").range(from, to))) found.set(row.student_id, row.profiles as Person);
@@ -76,6 +79,8 @@ async function toolArgs(skill: Skill, given: Record<string, any>, ctx: Assistant
     args.loc = chosen?.code ?? args.lop ?? args.phong ?? (args.giang_vien && await nameOf(args.giang_vien));
     if (args.loc === undefined) delete args.loc;
   }
+  // Tin ngắn thì tiêu đề trùng hẳn nội dung: đặt tiêu đề chung để người nhận khỏi đọc hai lần.
+  if (skill.tool === "gui_thong_bao" && args.tieu_de && args.tieu_de === args.noi_dung) args.tieu_de = args.toan_truong ? "Thông báo chung" : `Thông báo lớp ${world.classes.find(c => c.id === args.lop)?.code ?? ""}`.trim();
   if (skill.id === "ds_lop" && args.giang_vien) args.tim = await nameOf(args.giang_vien);
   const term = args.hoc_ky && (skill.tool === "hoc_ky" || skill.tool === "tao_lop" || skill.tool === "tai_file") ? [...new Set(world.classes.map(c => c.semester))].filter(name => termKey(name).startsWith(termKey(args.hoc_ky))) : [];
   if (term.length) args.hoc_ky = term.find(name => termKey(name) === termKey(args.hoc_ky)) ?? (term.length === 1 || skill.tool !== "hoc_ky" ? term[0] : args.hoc_ky);

@@ -24,6 +24,16 @@ export const classLink = (ctx: AssistantContext, id: string) => (ctx.isStudent ?
 const slotText = (s: any) => `${WEEKDAY_NAMES[s.weekday]} tiết ${s.start_period}–${s.start_period + s.periods - 1}${s.rooms?.name ? " phòng " + s.rooms.name : ""}`;
 const stateOf = (s: { status: string; closes_at: string }) => s.status === "open" && Date.parse(s.closes_at) <= Date.now() ? "expired" : s.status;
 
+/** Từng buổi đã chốt của một sinh viên, mới nhất trước. */
+async function eachSession(ctx: AssistantContext, studentId: string, classOf: Map<string, ClassInfo>) {
+  let query: any = ctx.db.from("attendance").select("status,class_sessions!inner(title,opens_at,course_id,status)").eq("student_id", studentId).eq("class_sessions.status", "closed").in("class_sessions.course_id", [...classOf.keys()].slice(0, 200));
+  // Buổi đã xóa thì luật của cơ sở dữ liệu ẩn sẵn với sinh viên; cột này sinh viên không đọc được.
+  if (!ctx.isStudent) query = query.is("class_sessions.deleted_at", null);
+  const { data, error } = await query.limit(400);
+  if (error) throw error;
+  return (data as any[]).sort((a, b) => b.class_sessions.opens_at.localeCompare(a.class_sessions.opens_at)).map(row => ({ lop: classOf.get(row.class_sessions.course_id)?.code, ten: row.class_sessions.title, ngay: formatDate(row.class_sessions.opens_at), ket_qua: ATTENDANCE_STATUS_NAMES[row.status] }));
+}
+
 async function inChunks<T>(ids: string[], load: (part: string[]) => Promise<T[]>) {
   const all: T[] = [];
   for (let start = 0; start < ids.length; start += 100) all.push(...await load(ids.slice(start, start + 100)));
@@ -183,6 +193,7 @@ export const readTools: Tool[] = [
             vang: row.absent, co_phep: row.excused, co_mat: row.present, cho_duyet: row.suspect, so_buoi: row.total, ...(p?.archived ? { da_khoa: true } : {}) };
         }), 100),
         ...(examined ? {} : { luu_y: "Chưa có buổi điểm danh nào được chốt nên chưa có số liệu." }),
+        ...((ctx.isStudent || sinh_vien) && new Set(counts.map(row => row.studentId)).size === 1 ? { tung_buoi: await eachSession(ctx, counts[0].studentId, classOf) } : {}),
       };
     },
   },
@@ -427,8 +438,12 @@ export const readTools: Tool[] = [
   {
     kind: "read", name: "tai_file", roles: STAFF, step: "Chuẩn bị file Excel",
     description: "Lấy đường dẫn tải file Excel có sẵn của web. Đưa đường dẫn cho người dùng bấm, không chép nội dung.",
-    fields: { loai: choice("Loại file", ["danh_sach_lop", "bang_diem", "chuyen_can_ca_ky", "mot_buoi", "vang_qua_20", "bai_tap"]), lop: CLASS_FIELD, buoi: text("Buổi cần xuất (loại mot_buoi)"), hoc_ky: text("Học kỳ (loại vang_qua_20)") }, required: ["loai"],
+    fields: { loai: choice("Loại file", ["danh_sach_lop", "bang_diem", "chuyen_can_ca_ky", "mot_buoi", "vang_qua_20", "bai_tap", "tai_khoan_sinh_vien", "tai_khoan_giang_vien"]), lop: CLASS_FIELD, buoi: text("Buổi cần xuất (loại mot_buoi)"), hoc_ky: text("Học kỳ (loại vang_qua_20)") }, required: ["loai"],
     async run(ctx, { loai, lop, buoi, hoc_ky }) {
+      if (loai === "tai_khoan_sinh_vien" || loai === "tai_khoan_giang_vien") {
+        if (!ctx.isAdmin) throw new HttpError(403, "Danh sách toàn trường chỉ quản trị tải được.");
+        return { ten: loai === "tai_khoan_sinh_vien" ? "Danh sách sinh viên toàn trường" : "Danh sách giảng viên", link: "/api/admin/accounts?role=" + (loai === "tai_khoan_sinh_vien" ? "student" : "lecturer") };
+      }
       if (loai === "vang_qua_20") {
         if (!ctx.isAdmin) throw new HttpError(403, "File này chỉ quản trị tải được. Hãy dùng thong_ke_vang với qua_20_phan_tram.");
         const terms = [...new Set((await ctx.classes()).filter(c => !c.archived).map(c => c.semester))];
@@ -440,6 +455,18 @@ export const readTools: Tool[] = [
       if (loai === "mot_buoi") { const s = await ctx.findSession(c.id, buoi); return { ten: "Điểm danh " + sessionLabel(s), link: `/api/sessions/${s.id}/report` }; }
       const path = { danh_sach_lop: "roster", bang_diem: "roster?loai=diem", chuyen_can_ca_ky: "report", bai_tap: "roster?loai=bai-tap" }[loai as string];
       return { ten: `${loai} ${c.code}`, link: `/api/courses/${c.id}/${path}` };
+    },
+  },
+  {
+    kind: "read", name: "chua_gan_may", roles: STAFF, step: "Xem ai chưa gắn máy", description: "Sinh viên chưa gắn máy điểm danh, theo một lớp hoặc mọi lớp trong phạm vi của người hỏi.", fields: { lop: CLASS_FIELD },
+    async run(ctx, { lop }) {
+      const chosen = lop || ctx.pageClassId ? await ctx.findClass(lop) : null, ids = chosen ? [chosen.id] : (await ctx.classes()).filter(c => !c.archived).map(c => c.id);
+      const people = new Map<string, any>();
+      for (const row of await inChunks(ids, part => fetchAll((from, to) => ctx.db.from("enrollments").select("student_id,profiles!inner(full_name,student_code,class_name,archived)").in("course_id", part).order("student_id").order("course_id").range(from, to)))) if (!row.profiles.archived) people.set(row.student_id, row.profiles);
+      // Giảng viên không đọc được bảng thiết bị; chỉ hỏi đúng sinh viên lớp mình và chỉ lấy có hay không, như trang hồ sơ sinh viên của lớp.
+      const paired = new Set(await inChunks([...people.keys()], async part => { const { data, error } = await ctx.admin.from("devices").select("user_id").in("user_id", part).is("revoked_at", null); if (error) throw error; return data.map(row => row.user_id as string); }));
+      const missing = [...people].filter(([id]) => !paired.has(id)).map(([, p]) => ({ ten: p.full_name, ma: p.student_code, lop_hanh_chinh: p.class_name }));
+      return { ...(chosen ? { lop: chosen.code } : {}), so_sinh_vien: people.size, ...cut(missing, 100) };
     },
   },
   {

@@ -78,15 +78,19 @@ export function markPeople(list: Word[], people: Person[], taken: Mark[] = []): 
     let found = full.length ? full : named.filter(({ parts }) => parts.length > size && parts.slice(-size).every((p, i) => p === asked[i]));
     if (!found.length && size >= 2) found = named.filter(({ parts }) => parts.at(-1) === asked.at(-1) && inOrder(parts, asked));
     if (!found.length) continue;
+    // "Trần Thị Mai" mà chỉ khớp chữ "Trần": là một người khác, không phải mọi người họ Trần.
+    const beyond = list[from + size];
+    if (!full.length && beyond && !beyond.entity && !taken.some(mark => mark.from === from + size) && /^\p{Lu}\p{Ll}/u.test(beyond.raw) && /^\p{Lu}/u.test(part.at(-1)!.raw)) continue;
     if (size === 1) {
       const { raw, text } = part[0], before = list[from - 1]?.text, next = list[from + 1]?.text ?? "";
       if ((text === "bao" && /^(nhieu|gio|cao|lau)$/.test(next)) || (text === "minh" && before === "cua" && !/^M/.test(raw))) continue;
       // Đầu câu ai cũng viết hoa: chỉ coi là tên khi viết đúng dấu và theo sau là chuyện của người đó.
       const opens = from === 0 && raw[0] !== raw[0].toLowerCase() && !/^(mai|anh|nam|hai|ba|em|ban|ngay|thu|co|xem|tim|mo|tao)$/.test(text) && found.some(({ person }) => person.full_name.normalize("NFC").split(/\s+/).includes(raw))
-        && /^(vang|nghi|co|duoc|hoc|quen|mat|la|di|khong|chua|da|bi|hom|buoi|diem|doi|xin|nop|den|\d.*|thi|dang)$/.test(next);
+        && /^(vang|nghi|co|duoc|hoc|quen|mat|la|di|khong|chua|da|bi|hom|buoi|diem|doi|xin|nop|den|\d.*|thi|dang|sdt|email|ma|sinh|so|bao|gan|may|va|,|cung|voi)$/.test(next);
       const capital = opens || (raw[0] !== raw[0].toLowerCase() && from > 0);
       const listed = (before === "," || before === "va") && marks.some(mark => mark.to === from - 1 || mark.to >= from - 3);
-      if (!(LEAD.has(before ?? "") || capital || listed) || (COMMON.has(text) && !capital && !listed && !/^(ban|sv|vien|em)$/.test(before ?? ""))) continue;
+      const contrast = from === 1 && before === "con";
+      if (!(LEAD.has(before ?? "") || capital || listed || contrast) || (COMMON.has(text) && !capital && !listed && !contrast && !/^(ban|sv|vien|em)$/.test(before ?? ""))) continue;
       // Người dùng có gõ dấu thì ưu tiên người đúng dấu.
       const exact = found.filter(({ person }) => person.full_name.normalize("NFC").toLowerCase().split(/\s+/).includes(raw.toLowerCase()));
       if (exact.length) found = exact;

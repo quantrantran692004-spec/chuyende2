@@ -113,6 +113,7 @@ export const writeTools: Tool[] = [
       const status = { co_mat: "present", vang: "absent", co_phep: "excused", cho_duyet: "suspect" }[trang_thai as string]!;
       if (status === "absent" && !ly_do) throw new HttpError(400, "Ghi vắng thì cần lý do. Hỏi người dùng lý do.");
       const marks = new Map((await data(ctx.db.from("attendance").select("id,student_id,status").eq("session_id", s.id).in("student_id", list.map(p => p.id)))).map(m => [m.student_id, m]));
+      if (list.every(p => marks.get(p.id)?.status === status) && !ly_do) return { already: `${list.map(personLabel).join(", ")} đang là "${ATTENDANCE_STATUS_NAMES[status]}" ở ${theSession(s)} rồi, không cần sửa.` };
       const calls = list.map((p): Call => {
         const mark = marks.get(p.id);
         if (mark) return { method: "PATCH", path: "/api/attendance/" + mark.id, body: { status, note: ly_do ?? "" }, label: personLabel(p) };
@@ -143,7 +144,7 @@ export const writeTools: Tool[] = [
       if (loai === "doi_may") items = (await pendingDeviceRequests([c.id])).map(r => ({ ...person(r.studentId, { full_name: r.name, student_code: r.studentCode }), note: r.reason,
         call: school({ action: "deviceResolve", requestId: r.id, approve: chap_nhan ? "yes" : "no", ...(ly_do ? { note: ly_do } : {}) }) }));
       if (loai === "quet_nghi_ngo") items = (await data(ctx.db.from("attendance").select("id,student_id,reasons,profiles!attendance_student_id_fkey(full_name,student_code,email),class_sessions!inner(course_id,title,opens_at)").eq("class_sessions.course_id", c.id).eq("status", "suspect").limit(500)))
-        .map((r: any) => ({ ...person(r.student_id, r.profiles), note: `${sessionLabel(r.class_sessions)}: ${(r.reasons ?? []).join("; ")}`, call: { method: "PATCH", path: "/api/attendance/" + r.id, body: { status: chap_nhan ? "present" : "absent", note: ly_do ?? "" } } }));
+        .map((r: any) => ({ ...person(r.student_id, r.profiles), note: [sessionLabel(r.class_sessions), ...(r.reasons ?? [])].join("; "), call: { method: "PATCH", path: "/api/attendance/" + r.id, body: { status: chap_nhan ? "present" : "absent", note: ly_do ?? "" } } }));
       if (loai === "ngoai_danh_sach") items = (await data(ctx.admin.from("roll_requests").select("id,session_id,name,student_code,email,class_sessions!inner(course_id,title,opens_at,deleted_at)").eq("class_sessions.course_id", c.id).eq("state", "pending").is("class_sessions.deleted_at", null).limit(300)))
         .map((r: any) => ({ ...person(r.id, { full_name: r.name, student_code: r.student_code, email: r.email }), note: sessionLabel(r.class_sessions) + ", chưa đối chiếu ảnh", call: { method: "POST", path: `/api/sessions/${r.session_id}/requests`, body: { id: r.id, accept: chap_nhan, ...(chap_nhan ? {} : { note: ly_do }) } } }));
       if (sinh_vien?.length) {
@@ -212,8 +213,8 @@ export const writeTools: Tool[] = [
   },
   {
     kind: "write", name: "bai_tap", roles: STAFF, step: "Chuẩn bị bài tập", description: "Giao bài tập mới, sửa hoặc xóa bài đã giao.",
-    fields: { viec: choice("Việc", ["giao", "sua", "xoa"]), lop: CLASS_FIELD, bai: text("Bài cần sửa hoặc xóa"), tieu_de: text("Tiêu đề"), noi_dung: text("Yêu cầu bài tập"), han_nop: text("YYYY-MM-DDTHH:mm giờ Việt Nam") }, required: ["viec"],
-    async plan(ctx, { viec, lop, bai, tieu_de, noi_dung, han_nop }) {
+    fields: { viec: choice("Việc", ["giao", "sua", "xoa"]), lop: CLASS_FIELD, bai: text("Bài cần sửa hoặc xóa"), tieu_de: text("Tiêu đề"), noi_dung: text("Yêu cầu bài tập"), han_nop: text("YYYY-MM-DDTHH:mm giờ Việt Nam"), them_ngay: number("Khi sửa: lùi hạn hiện tại thêm số ngày này") }, required: ["viec"],
+    async plan(ctx, { viec, lop, bai, tieu_de, noi_dung, han_nop, them_ngay }) {
       const c = await liveClass(ctx, lop);
       if (viec === "giao") {
         if (!tieu_de || !noi_dung || !han_nop) throw new HttpError(400, "Giao bài cần tiêu đề, nội dung và hạn nộp. Thiếu gì thì hỏi người dùng.");
@@ -224,7 +225,7 @@ export const writeTools: Tool[] = [
       need(bai, "Cần tên bài.");
       const task = await ctx.findAssignment(bai, c.id);
       if (viec === "xoa") return { title: `Xóa bài "${task.title}" của lớp ${c.code}`, confirm: true, danger: true, details: ["Xóa rồi không khôi phục được. Bài đã có người nộp thì web sẽ không cho xóa"], calls: [school({ action: "removeFromClass", kind: "assignments", courseId: c.id, itemId: task.id })], done: "Đã xóa bài tập." };
-      const next = { title: tieu_de ?? task.title, instructions: noi_dung ?? task.instructions, dueAt: han_nop ? vietnamTime("han_nop", han_nop) : new Date(task.due_at).toISOString() };
+      const next = { title: tieu_de ?? task.title, instructions: noi_dung ?? task.instructions, dueAt: han_nop ? vietnamTime("han_nop", han_nop) : new Date(Date.parse(task.due_at) + Math.round(them_ngay ?? 0) * 86400000).toISOString() };
       return { title: `Sửa bài "${task.title}" của lớp ${c.code}`, details: [`Tiêu đề: ${next.title}`, "Hạn nộp " + formatDateTime(next.dueAt)], calls: [school({ action: "assignment", itemId: task.id, courseId: c.id, ...next })], done: "Đã cập nhật bài tập.", links: [{ label: "Mở bài tập", href: "/bai-tap/" + task.id }] };
     },
   },
@@ -295,6 +296,7 @@ export const writeTools: Tool[] = [
         return { title: `Thêm lịch lớp ${classLabel(c)}: ${say({ weekday: a.thu, start_period: a.tiet, periods: a.so_tiet })}${room ? " phòng " + room.name : ""}`, calls: [school({ action: "schedule", courseId: c.id, roomId: room?.id ?? c.room_id ?? "", weekday: a.thu, start: a.tiet, periods: a.so_tiet })], done: "Đã thêm lịch học.", links };
       }
       const saved = await data(ctx.db.from("course_schedules").select("id,weekday,start_period,periods,room_id").eq("course_id", c.id));
+      if (!saved.length) throw new HttpError(404, `Lớp ${c.code} chưa có lịch học nào.`);
       const day = a.thu_cu ?? (a.viec === "xoa" ? a.thu : undefined), period = a.tiet_cu ?? (a.viec === "xoa" ? a.tiet : undefined);
       const slot = pickOne("lịch học", [day && WEEKDAY_NAMES[day], period && "tiết " + period].filter(Boolean).join(" ") || c.code, a.chon ? saved.filter(s => s.id === a.chon) : saved.filter(s => (!day || s.weekday === day) && (!period || s.start_period === period)), say);
       if (a.viec === "xoa") return { title: `Xóa lịch ${say(slot)} của lớp ${c.code}`, confirm: true, danger: true, calls: [school({ action: "removeSchedule", courseId: c.id, itemId: slot.id })], done: "Đã xóa lịch học.", links };
@@ -313,6 +315,7 @@ export const writeTools: Tool[] = [
         return { title: `Thêm lịch thi lớp ${classLabel(c)}`, details: [`${formatDateTime(examAt)} · ${phong} · ${form}`], calls: [school({ action: "exam", courseId: c.id, examAt, room: phong, form })], done: "Đã thêm lịch thi.", links };
       }
       const saved = await data(ctx.db.from("exams").select("id,exam_at,room,form").eq("course_id", c.id));
+      if (!saved.length) throw new HttpError(404, `Lớp ${c.code} chưa có lịch thi nào. Nói "thêm lịch thi" kèm ngày giờ và phòng để thêm.`);
       const say = (e: any) => `${formatDateTime(e.exam_at)} · ${e.room} · ${e.form}`;
       const exam = pickOne("lịch thi", c.code, chon ? saved.filter(e => e.id === chon) : saved.length > 1 && viec === "xoa" && ngay_gio ? saved.filter(e => Date.parse(e.exam_at) === Date.parse(vietnamTime("ngay_gio", ngay_gio))) : saved, say);
       if (viec === "xoa") return { title: `Xóa lịch thi lớp ${c.code}`, confirm: true, danger: true, details: [say(exam)], calls: [school({ action: "removeExam", courseId: c.id, itemId: exam.id })], done: "Đã xóa lịch thi.", links };
@@ -322,12 +325,12 @@ export const writeTools: Tool[] = [
   },
   {
     kind: "write", name: "tao_lop", roles: ["admin"], step: "Tạo lớp", description: "Tạo lớp học phần mới và giao cho một giảng viên.",
-    fields: { ma_lop: text("Mã lớp"), ten_hoc_phan: text("Tên học phần"), giang_vien: text("Tên hoặc email giảng viên phụ trách"), hoc_ky: text("Học kỳ, viết giống các lớp đang có; bỏ trống = học kỳ mới nhất đang dùng"), tin_chi: number("Số tín chỉ, mặc định 3") }, required: ["ma_lop", "ten_hoc_phan", "giang_vien"],
+    fields: { ma_lop: text("Mã lớp"), ten_hoc_phan: text("Tên học phần"), giang_vien: text("Tên hoặc email giảng viên phụ trách"), hoc_ky: text("Học kỳ, viết giống các lớp đang có; bỏ trống = học kỳ mới nhất đang dùng"), tin_chi: number("Số tín chỉ, mặc định 3"), si_so: number("Sĩ số tối đa") }, required: ["ma_lop", "ten_hoc_phan", "giang_vien"],
     async plan(ctx, a) {
       const semester = a.hoc_ky ?? (await ctx.classes()).find(c => !c.archived)?.semester, credits = Math.round(a.tin_chi ?? 3);
       if (!semester) throw new HttpError(400, "Cần học kỳ.");
       const teacher = await ctx.findPerson(a.giang_vien, ["lecturer"]);
-      return { title: `Tạo lớp ${a.ma_lop}`, details: [`Học phần ${a.ten_hoc_phan}, ${credits} tín chỉ`, "Học kỳ " + semester, "Giảng viên " + teacher.full_name],
+      return { title: `Tạo lớp ${a.ma_lop}`, details: [`Học phần ${a.ten_hoc_phan}, ${credits} tín chỉ`, "Học kỳ " + semester, "Giảng viên " + teacher.full_name, ...(a.si_so ? [`Sĩ số đặt sau khi tạo: nhắn “Đổi sĩ số lớp ${a.ma_lop} thành ${Math.round(a.si_so)}”`] : [])],
         calls: [school({ action: "batchClass", code: a.ma_lop, semester, email: teacher.email, name: a.ten_hoc_phan, credits })], done: "Đã tạo lớp.", links: [{ label: "Danh sách lớp", href: "/giang-vien/lop" }] };
     },
   },
