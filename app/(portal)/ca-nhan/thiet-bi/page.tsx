@@ -41,7 +41,7 @@ export default async function DevicePage() {
               <div className="text-slate-600">Ngày gắn: {formatDateTime(myDevice.created_at)}</div>
               <div className="break-all text-xs text-slate-500">{myDevice.user_agent}</div>
               <DeviceRegisterButton buttonLabel="Kiểm tra máy đang dùng" />
-              {pending?.length ? <p className="pt-3 font-semibold text-amber-800">Đã gửi yêu cầu gỡ máy lúc {formatDateTime(pending[0].created_at)}. Chờ quản trị duyệt.</p> :
+              {pending?.length ? <p className="pt-3 font-semibold text-amber-800">Đã gửi yêu cầu gỡ máy lúc {formatDateTime(pending[0].created_at)}. Chờ giảng viên hoặc quản trị duyệt.</p> :
                 <details className="pt-3"><summary className="text-link cursor-pointer">Đổi điện thoại hoặc laptop? Xin gỡ máy này</summary>
                   <SchoolForm action="deviceRequest" label="Gửi yêu cầu">
                     <label className="col-span-full">Lý do<input className="input" name="reason" required minLength={3} maxLength={500} placeholder="Ví dụ: đổi điện thoại mới" /></label>

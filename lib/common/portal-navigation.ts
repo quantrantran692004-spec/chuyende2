@@ -35,6 +35,7 @@ export function pageLabel(path:string) {
   if(Object.hasOwn(labels,path)) return labels[path];
   if(/^\/giang-vien\/buoi\/[^/]+$/.test(path))return "Buổi điểm danh";
   if(/^\/bai-tap\/[^/]+$/.test(path))return "Chi tiết bài tập";
+  if(/^\/giang-vien\/lop\/[^/]+\/sinh-vien\/[^/]+$/.test(path))return "Sinh viên của lớp";
   const tab=path.match(/^\/giang-vien\/lop\/[^/]+\/([^/]+)$/)?.[1];
   if(tab && Object.hasOwn(classTabs,tab))return classTabs[tab];
   if(/^\/giang-vien\/lop\/[^/]+$/.test(path))return "Điểm danh của lớp";
@@ -79,6 +80,8 @@ export function routeTrail(role:UserRole,path:string,course?:CourseContext):Entr
     if(path!==list[1])trail.push(list);
     if(classPath && classPath!==path && course)trail.push([course.code,classPath]);
   }
+  const member=path.match(/^(\/giang-vien\/lop\/[^/]+\/sinh-vien)\/[^/]+$/);
+  if(member)trail.push(["Sinh viên",member[1]]);
   if(path.startsWith("/bai-tap/") && role!=="student")trail.push([course ? "Bài tập · "+course.code : "Bài tập",
     course?"/bai-tap?course="+encodeURIComponent(course.id):"/bai-tap"]);
   if(path==="/ca-nhan/lich-thi")trail.push([role==="admin"?"Lịch học":"Thời khóa biểu","/thoi-khoa-bieu"]);

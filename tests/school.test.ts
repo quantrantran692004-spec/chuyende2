@@ -2,7 +2,7 @@ import { describe, beforeEach, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   actor: { id: "teacher", role: "lecturer" },
-  db: { from: vi.fn(), rpc: vi.fn(), auth: { admin: {createUser: vi.fn(),updateUserById: vi.fn()} } },
+  db: { from: vi.fn(), rpc: vi.fn(), auth: { admin: {createUser: vi.fn(),updateUserById: vi.fn(),getUserById: vi.fn()} } },
 }));
 vi.mock("@/lib/auth/current-user", () => ({
   requireUserForApi: async () => mocks.actor,
@@ -33,6 +33,14 @@ function result(data: unknown, count = 0) {
   return { select: vi.fn().mockReturnThis(), eq: vi.fn().mockReturnThis(), in: vi.fn().mockReturnThis(), maybeSingle: async () => ({data}), insert, upsert, count };
 }
 
+/** Kết quả hỏi "sinh viên này có học lớp tôi dạy không"; null là không. */
+function owned(row: object | null) {
+  const q: any = { insert };
+  for (const method of ["select","eq","order"]) q[method] = vi.fn(() => q);
+  q.limit = async () => ({ data: row ? [row] : [], error: null });
+  return q;
+}
+
 beforeEach(() => {
   vi.resetAllMocks();
   mocks.actor.role = "lecturer";
@@ -47,7 +55,8 @@ describe("Tài khoản theo lớp", () => {
     expect((await request(student)).status).toBe(403);
     expect(mocks.db.auth.admin.createUser).not.toHaveBeenCalled();
   });
-  it("giảng viên không thể tạo giảng viên hoặc đặt lại mật khẩu", async () => {
+  it("giảng viên không thể tạo giảng viên, không đặt lại mật khẩu người ngoài lớp mình", async () => {
+    mocks.db.from.mockReturnValue(owned(null));
     expect((await request({...student,action:"lecturer"})).status).toBe(403);
     expect((await request({...student,action:"reset",profileId:courseId})).status).toBe(403);
     expect(mocks.db.auth.admin.updateUserById).not.toHaveBeenCalled();
@@ -118,10 +127,11 @@ describe("Mã không được trùng và cấp mật khẩu cả nhóm",()=>{
     expect((await request({action:"batchClass",code:"attt-01",semester:"hk1  2026",email:"gv@example.invalid",name:"Môn",credits:3})).status).toBe(409);
     expect(mocks.db.rpc).not.toHaveBeenCalled();
   });
-  it("cấp cả nhóm không đụng người đã tự đặt mật khẩu, giảng viên không dùng được",async()=>{
-    mocks.db.from.mockReturnValue(result({role:"student",must_change_password:false,archived:false}));
+  it("cấp cả nhóm không đụng người đã tự đặt mật khẩu, giảng viên không dùng được cho người ngoài lớp",async()=>{
+    mocks.db.from.mockReturnValue(owned(null));
     expect((await request({action:"reissue",profileId:courseId,temporaryPassword:"only-for-unit-tests"})).status).toBe(403);
     mocks.actor.role="admin";
+    mocks.db.from.mockReturnValue(result({role:"student",must_change_password:false,archived:false}));
     expect((await request({action:"reissue",profileId:courseId,temporaryPassword:"only-for-unit-tests"})).status).toBe(409);
     expect(mocks.db.auth.admin.updateUserById).not.toHaveBeenCalled();
   });
@@ -254,9 +264,17 @@ describe("Thao tác mới sau khi sắp xếp lại",()=>{
     expect((await request({action:"deviceRequest",reason:"Đổi máy",studentId:"other"})).status).toBe(200);
     expect(insert).toHaveBeenCalledWith({student_id:"self",kind:"khac",content:"[Gỡ thiết bị] Đổi máy"});
   });
-  it("chỉ quản trị duyệt gỡ máy và đổi tên học kỳ",async()=>{
+  it("giảng viên không duyệt gỡ máy cho sinh viên lớp khác",async()=>{
+    const requests=chain({student_id:"s",status:"pending",content:"[Gỡ thiết bị] Đổi máy"});
+    mocks.db.from.mockReturnValueOnce(requests).mockReturnValue(owned(null));
     expect((await request({action:"deviceResolve",requestId:courseId,approve:"yes"})).status).toBe(403);
+    expect(requests.update).not.toHaveBeenCalled();
+    expect(insert).not.toHaveBeenCalled();
+  });
+  it("chỉ quản trị đổi tên học kỳ, sinh viên không duyệt gỡ máy",async()=>{
     expect((await request({action:"renameSemester",from:"A",to:"2026-2027.1"})).status).toBe(403);
+    mocks.actor.role="student";
+    expect((await request({action:"deviceResolve",requestId:courseId,approve:"yes"})).status).toBe(403);
     expect(mocks.db.from).not.toHaveBeenCalled();
   });
   it("duyệt gỡ máy thu hồi thiết bị và báo sinh viên",async()=>{
@@ -268,5 +286,64 @@ describe("Thao tác mới sau khi sắp xếp lại",()=>{
     expect(device.update).toHaveBeenCalledWith({revoked_at:expect.any(String)});
     expect(device.eq).toHaveBeenCalledWith("user_id","s");
     expect(insert).toHaveBeenCalledWith(expect.objectContaining({user_id:"s",title:"Đã gỡ thiết bị cũ"}));
+  });
+});
+
+describe("Giảng viên tự quản lớp mình",()=>{
+  const DAY=24*3600000;
+  const member=(age:number)=>owned({course_id:courseId,created_at:new Date(Date.now()-age).toISOString(),courses:{},
+    profiles:{full_name:"SV",student_code:"DTC1",email:"sv@example.invalid"}});
+  /** Mỗi bảng một câu trả lời, ghi lại mọi lần sửa. */
+  function tables(rows:Record<string,any>){
+    const updates:[string,object][]=[];
+    mocks.db.from.mockImplementation((table:string)=>{
+      if(table==="enrollments")return rows.enrollments;
+      const q:any={insert:vi.fn(()=>q),delete:vi.fn(()=>{updates.push([table,{deleted:true}]);return q;}),
+        update:vi.fn((value:object)=>{updates.push([table,value]);return q;}),
+        then:(done:(v:unknown)=>unknown)=>done({data:rows[table],error:table==="staff_actions"?rows.logError??null:null})};
+      for(const method of ["select","eq","in","is","limit"]) q[method]=vi.fn(()=>q);
+      q.single=q.maybeSingle=async()=>({data:rows[table],error:table==="staff_actions"?rows.logError??null:null});
+      return q;
+    });
+    return updates;
+  }
+  const reset={action:"reset",profileId:courseId,temporaryPassword:"only-for-unit-tests"};
+  const active={role:"student",must_change_password:false,archived:false,id:courseId};
+  it("cấp lại mật khẩu cho sinh viên lớp mình",async()=>{
+    tables({enrollments:member(2*DAY),profiles:active,staff_actions:{id:1}});
+    mocks.db.auth.admin.updateUserById.mockResolvedValue({error:null});
+    expect((await request(reset)).status).toBe(200);
+    expect(mocks.db.auth.admin.updateUserById).toHaveBeenCalledTimes(1);
+  });
+  it("không thêm người đang dùng tài khoản vào lớp rồi chiếm mật khẩu ngay",async()=>{
+    tables({enrollments:member(60000),profiles:active,staff_actions:{id:1}});
+    mocks.db.auth.admin.getUserById.mockResolvedValue({data:{user:{last_sign_in_at:"2026-01-01"}},error:null});
+    expect((await request(reset)).status).toBe(409);
+    expect(mocks.db.auth.admin.updateUserById).not.toHaveBeenCalled();
+  });
+  it("không ghi được nhật ký thì không đổi gì",async()=>{
+    const updates=tables({enrollments:member(2*DAY),profiles:active,staff_actions:null,logError:{code:"42P01"}});
+    expect((await request(reset)).status).toBe(503);
+    expect(updates).toEqual([]);
+    expect(mocks.db.auth.admin.updateUserById).not.toHaveBeenCalled();
+  });
+  it("không đổi email, mã ĐTC của người đã đăng nhập",async()=>{
+    const updates=tables({enrollments:member(2*DAY),profiles:{...active,email:"sv@example.invalid"},staff_actions:{id:1}});
+    mocks.db.auth.admin.getUserById.mockResolvedValue({data:{user:{last_sign_in_at:"2026-01-01"}},error:null});
+    expect((await request({action:"accountEmail",profileId:courseId,email:"new@example.invalid"})).status).toBe(403);
+    expect((await request({...student,action:"profile",profileId:courseId,studentCode:"KHAC"})).status).toBe(403);
+    expect(updates).toEqual([]);
+  });
+  it("chỉ khôi phục lớp do chính mình lưu trữ",async()=>{
+    const course={id:courseId,code:"IT01",semester:"HK1",lecturer_id:"teacher",archived:true,archived_by:null as string|null};
+    const updates=tables({courses:course,staff_actions:{id:1}});
+    const restore={action:"manageClass",courseId,state:"restore"};
+    expect((await request(restore)).status).toBe(403);
+    expect(updates).toEqual([]);
+    course.archived_by="teacher";
+    expect((await request(restore)).status).toBe(200);
+    expect(updates).toEqual([["courses",{archived:false}]]);
+    course.lecturer_id="other";
+    expect((await request(restore)).status).toBe(403);
   });
 });
