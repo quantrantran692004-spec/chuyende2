@@ -92,6 +92,10 @@ export default async function ClassStudent({ params }: { params: Promise<{ id: s
             </SchoolForm>
           </details>
         </Card>}
+        {editable && !used && <Card title="Xóa tài khoản">
+          <p className="mb-3 text-sm">Dùng khi tạo nhầm. Chỉ xóa được tài khoản chưa đăng nhập lần nào, chưa có điểm danh, điểm hay bài nộp và chỉ học lớp bạn dạy.</p>
+          <SchoolForm action="deleteAccount" danger label="Xóa tài khoản">{profileField}</SchoolForm>
+        </Card>}
         <Card title="Hồ sơ">
           <ProfilePhoto id={studentId} />
           {editable ? <details className="mt-3"><summary className="text-link cursor-pointer">Sửa hồ sơ</summary><div className="mt-3">

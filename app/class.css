@@ -7,20 +7,20 @@
 
 /* Bảng điểm danh và bảng điểm: dùng .sheet chung, thêm khung cuộn giữ dòng tiêu đề và cột tên. */
 .sheet-scroll { position:relative; overflow:auto; max-height:70vh; }
-.sheet-scroll .sheet th, .sheet-scroll .sheet td { padding:6px 10px; white-space:nowrap; }
+.sheet-scroll .sheet th, .sheet-scroll .sheet td { padding:4px 8px; white-space:nowrap; }
 .sheet-scroll .sheet thead th { position:sticky; top:0; z-index:2; }
 .sheet-scroll .sheet .pin { min-width:12rem; }
 .sheet-scroll .sheet thead .pin { z-index:3; }
 .sheet .pin small { display:flex; align-items:center; gap:4px; font-weight:400; font-size:.75rem; color:var(--muted); }
 .sheet .pin .copy-btn { min-width:24px; min-height:24px; }
 .sheet .stt { color:var(--muted); width:3rem; text-align:center; }
-.sheet .over { color:var(--danger); font-weight:700; background:#fdf0f0; }
+.sheet tbody tr > td.over { color:var(--danger); font-weight:700; background:#fdf0f0; }
 .sheet td.info { color:var(--muted); }
 .sheet-scroll .sheet .day { padding:3px; min-width:4.25rem; text-align:center; }
 .sheet thead .day a { display:block; padding:3px 6px; }
 .sheet thead .day a:hover { text-decoration:underline; }
-.sheet thead .day small { display:block; font-weight:400; color:var(--muted); }
-.sheet thead .live small { color:var(--success); font-weight:600; }
+.sheet thead .day small { display:block; font-weight:400; color:var(--light); }
+.sheet thead .live small { color:var(--scan); font-weight:600; }
 .mark { display:inline-block; width:100%; min-height:32px; padding:4px 2px; border:1px solid transparent; border-radius:4px; text-align:center; text-align-last:center; font-weight:700; font-size:.9rem; line-height:1.4; background:transparent; color:var(--muted); }
 select.mark { appearance:none; cursor:pointer; }
 select.mark:hover { border-color:var(--blue); }
@@ -28,7 +28,7 @@ select.mark:hover { border-color:var(--blue); }
 .mark.absent { color:var(--danger); background:#fdf0f0; }
 .mark.excused { color:var(--blue); background:var(--pale); }
 .mark.suspect { color:var(--warning); background:#fdf7ea; }
-.score-input { width:4.5rem; min-height:36px; padding:4px 6px; border:1px solid var(--control); border-radius:4px; text-align:center; font-size:.9rem; background:var(--surface); }
+.score-input { width:4rem; min-height:30px; padding:2px 6px; border:1px solid var(--line); border-radius:2px; text-align:center; font-size:.875rem; background:var(--surface); }
 .score-input::placeholder { color:var(--muted); }
 .score-input[aria-invalid=true] { border-color:var(--danger); background:#fdf0f0; }
 .score-input:disabled { border-color:transparent; background:transparent; }
@@ -104,6 +104,12 @@ select.mark:hover { border-color:var(--blue); }
 .row-edit form { margin-top:4px; }
 .add-block { margin-top:18px; padding-top:16px; border-top:1px solid var(--rule); }
 .add-block h3 { margin-bottom:12px; font-weight:700; color:var(--navy); }
+
+/* Hai cách xem trong tab Sổ lớp. */
+.subtabs { display:flex; flex-wrap:wrap; margin-bottom:12px; border-bottom:1px solid var(--line); }
+.subtabs a { display:flex; align-items:center; min-height:40px; margin-bottom:-1px; padding:6px 16px; border:1px solid transparent; border-radius:4px 4px 0 0; font-size:.875rem; font-weight:600; color:var(--deep); }
+.subtabs a:hover { background:var(--pale); }
+.subtabs a[aria-current] { border-color:var(--line) var(--line) var(--surface); border-top:3px solid var(--head); background:var(--surface); color:var(--navy); }
 
 /* Bảng tổng hợp các lớp ở trang đầu giảng viên. */
 .class-summary th small { display:block; font-weight:400; font-size:.75rem; color:var(--muted); }

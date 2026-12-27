@@ -65,10 +65,16 @@ export async function ClassOverview({ courses }: { courses: Course[] }) {
     </Card>
     <Card title="Lịch thi và hạn nộp sắp tới">
       {!soon.length && <EmptyMessage>Chưa có lịch thi hay bài tập nào sắp đến hạn.</EmptyMessage>}
-      {soon.map(item => <Link className="list-row" prefetch={false} key={item.key} href={item.href}>
-        <div><strong>{item.title}</strong><small>{item.code}</small></div>
-        <span><span className="chip">{item.kind}</span> {formatDateTime(item.at)}</span>
-      </Link>)}
+      {!!soon.length && <table className="table">
+        <thead><tr><th className="max-sm:hidden">STT</th><th className="max-sm:hidden">Loại</th><th>Nội dung</th><th>Lớp</th><th>Thời gian</th></tr></thead>
+        <tbody>{soon.map((item, index) => <tr key={item.key}>
+          <td className="stt max-sm:hidden">{index + 1}</td>
+          <td className="center whitespace-nowrap max-sm:hidden">{item.kind}</td>
+          <td><Link className="font-semibold text-ictu-dark hover:underline" prefetch={false} href={item.href}>{item.title}</Link></td>
+          <td className="center">{item.code}</td>
+          <td className="center">{formatDateTime(item.at)}</td>
+        </tr>)}</tbody>
+      </table>}
     </Card>
   </div>;
 }

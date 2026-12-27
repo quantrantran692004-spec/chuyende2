@@ -7,13 +7,12 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { CopyButton } from "@/components/common/CopyButton";
-import { Remove } from "@/components/common/Remove";
 import { isOverAbsence } from "@/lib/common/absence";
 import { ATTENDANCE_STATUS_NAMES } from "@/lib/common/labels";
 
 export type RegisterSession = { id: string; title: string; date: string; open: boolean };
 export type RegisterStudent = {
-  id: string; name: string; code: string; className: string; email: string; birthday: string; newAccount: boolean; profile?: string;
+  id: string; name: string; code: string; newAccount: boolean; profile?: string;
 };
 export type RegisterMark = { id: string; status: string };
 
@@ -70,7 +69,6 @@ export function RollRegister({ courseId, archived, sessions, students, marks, st
           {sessions.map((session, i) => <th key={session.id} className={session.open ? "day live" : "day"}>
             <Link href={"/giang-vien/buoi/" + session.id} prefetch={false} title={session.title}>Buổi {i + 1}<small>{session.open ? "đang mở" : session.date}</small></Link>
           </th>)}
-          <th className="info">Lớp</th><th className="info">Email</th><th className="info">Ngày sinh</th><th></th>
         </tr></thead>
         <tbody>{students.map((student, index) => {
           let absent = 0, excused = 0, total = 0;
@@ -106,10 +104,6 @@ export function RollRegister({ courseId, archived, sessions, students, marks, st
                 </select> : <span className={"mark " + (status ?? "none")} title={status ? ATTENDANCE_STATUS_NAMES[status] : undefined}>{status ? SYMBOLS[status] : "—"}</span>}
               </td>;
             })}
-            <td className="info">{student.className}</td>
-            <td className="info">{student.email && <span className="copy-line">{student.email}<CopyButton value={student.email} what={"email của " + student.name} /></span>}</td>
-            <td className="info">{student.birthday}</td>
-            <td>{!archived && <Remove courseId={courseId} kind="enrollments" itemId={student.id} label="Gỡ khỏi lớp" />}</td>
           </tr>;
         })}</tbody>
       </table>

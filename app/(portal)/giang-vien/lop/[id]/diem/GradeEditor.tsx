@@ -130,7 +130,9 @@ export function GradeEditor({ courseId, initialRows, full, archived }: { courseI
         <table className="sheet">
           <thead>
             <tr>
-              <th className="pin">Sinh viên</th>
+              <th>STT</th>
+              <th>Mã SV</th>
+              <th className="pin">Họ và tên</th>
               <th>Vắng</th>
               {full && <><th>Chuyên cần</th>{Array.from({ length: TEST_COUNT }, (_, i) => <th key={i}>KT{i + 1}</th>)}</>}
               <th>Quá trình</th>
@@ -139,12 +141,14 @@ export function GradeEditor({ courseId, initialRows, full, archived }: { courseI
             </tr>
           </thead>
           <tbody>
-            {!initialRows.length && <tr><td colSpan={full ? 9 : 5}>Lớp chưa có sinh viên.</td></tr>}
+            {!initialRows.length && <tr><td colSpan={full ? 11 : 7}>Lớp chưa có sinh viên.</td></tr>}
             {initialRows.map((row, rowIndex) => {
               const cells = scores[rowIndex], { auto, fromTests, total } = computed(rowIndex);
               const over = isOverAbsence(row.absent, row.total);
               return <tr key={row.studentId}>
-                <th scope="row" className="pin">{row.fullName}<small>{row.studentCode}</small></th>
+                <td className="stt">{rowIndex + 1}</td>
+                <td className="num">{row.studentCode}</td>
+                <th scope="row" className="pin">{row.fullName}</th>
                 <td className={over ? "num over" : "num"} title={over ? "Vắng quá 20%" : undefined}>{row.total ? `${row.absent}/${row.total}` : "—"}</td>
                 {full && <>
                   <td className="num">{input(cells.attendance, "Điểm chuyên cần của " + row.fullName, next => update(rowIndex, { attendance: next }), text(auto) || "—")}</td>

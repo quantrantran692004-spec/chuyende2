@@ -282,16 +282,27 @@ async function handle(input:ReturnType<typeof schoolAction.parse>,actor:Actor) {
       return ok("Đã gửi yêu cầu. Báo giảng viên duyệt trước khi quét.");
     }
     if(input.action==="deleteAccount"){
-      if(actor.role!=="admin") throw new HttpError(403,"Chỉ quản trị.");
-      const person=await db.from("profiles").select("id,role").eq("id",input.profileId).in("role",["student","lecturer"]).maybeSingle();
+      if(actor.role==="student") throw new HttpError(403,"Không có quyền xóa tài khoản.");
+      // Giảng viên chỉ xóa được tài khoản sinh viên tạo nhầm của lớp mình.
+      const mine=actor.role==="admin"?null:await ownStudent(db,actor,input.profileId);
+      const person=await db.from("profiles").select("id,role").eq("id",input.profileId).in("role",mine?["student"]:["student","lecturer"]).maybeSingle();
       check(person.error);
       if(!person.data) throw new HttpError(404,"Không tìm thấy tài khoản sinh viên hoặc giảng viên này.");
       const history=await accountHistory(db,person.data.role,input.profileId);
       if(history.length) throw new HttpError(409,`Không xóa vì đã có ${history.join(", ")}. Hãy khóa tài khoản để giữ dữ liệu.`);
-      // Xóa đăng nhập thì hồ sơ, thiết bị và tên trong lớp bị gỡ theo; cơ sở dữ liệu tự chặn nếu còn dữ liệu khác.
-      const removed=await db.auth.admin.deleteUser(input.profileId);
-      if(removed.error) throw new HttpError(409,"Chưa xóa được: tài khoản còn dữ liệu liên quan hoặc đang ở lớp có buổi điểm danh mở. Hãy khóa tài khoản.");
-      return ok("Đã xóa tài khoản.");
+      if(mine){
+        if(await hasSignedIn(db,input.profileId)) throw new HttpError(409,"Sinh viên đã đăng nhập tài khoản này nên chỉ quản trị xóa được. Bạn có thể gỡ khỏi lớp.");
+        const joined=await db.from("enrollments").select("courses!inner(lecturer_id)").eq("student_id",input.profileId);
+        check(joined.error);
+        if((joined.data as any[]).some(row=>row.courses.lecturer_id!==actor.id)) throw new HttpError(409,"Sinh viên còn học lớp của giảng viên khác nên không xóa được. Bạn có thể gỡ khỏi lớp.");
+      }
+      return audited(db,actor,{action:"deleteAccount",courseId:mine?.courseId,studentId:input.profileId,
+        detail:`Xóa tài khoản chưa dùng ${mine?.studentCode ?? ""} ${mine?.name ?? ""} ${mine?.email ?? ""}`},async()=>{
+        // Xóa đăng nhập thì hồ sơ, thiết bị và tên trong lớp bị gỡ theo; cơ sở dữ liệu tự chặn nếu còn dữ liệu khác.
+        const removed=await db.auth.admin.deleteUser(input.profileId);
+        if(removed.error) throw new HttpError(409,"Chưa xóa được: tài khoản còn dữ liệu liên quan hoặc đang ở lớp có buổi điểm danh mở. Hãy khóa tài khoản.");
+        return ok("Đã xóa tài khoản.");
+      });
     }
     if(input.action==="staff" || input.action==="archive"){
       if(actor.role!=="admin") throw new HttpError(403,"Chỉ quản trị.");

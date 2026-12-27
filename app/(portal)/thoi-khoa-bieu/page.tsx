@@ -7,7 +7,7 @@ import { TimeTabs } from "@/components/common/TimeTabs";
 import { WeekGrid } from "@/components/student/WeekGrid";
 import { requireUserForPage } from "@/lib/auth/current-user";
 import { myCourses } from "@/lib/common/courses";
-import { getVietnameseWeekday, WEEKDAY_NAMES } from "@/lib/common/format-display";
+import { getVietnameseWeekday } from "@/lib/common/format-display";
 import { createServerSupabaseClient } from "@/lib/supabase/server-client";
 
 export default async function Timetable({searchParams}:{searchParams:Promise<{semester?:string;lecturer?:string;room?:string}>}) {
@@ -46,7 +46,7 @@ export default async function Timetable({searchParams}:{searchParams:Promise<{se
     <div className="flex flex-wrap gap-2 mb-5">
       {terms.map(t => <Link key={t} className={t === selected ? "btn-primary" : "btn-outline"} href={"/thoi-khoa-bieu?" + new URLSearchParams({semester:t,lecturer,room})}>Học kỳ {t}</Link>)}
     </div>
-    {!admin ? (data.length ? <WeekGrid today={today} slots={data.map((slot:any) => {
+    {data.length ? <WeekGrid today={today} slots={data.map((slot:any) => {
       const c = courses.find(c => c.id === slot.course_id);
       return {
         id: slot.id, weekday: slot.weekday, start: slot.start_period, periods: slot.periods,
@@ -57,27 +57,6 @@ export default async function Timetable({searchParams}:{searchParams:Promise<{se
           { label: "Sửa lịch", href: `/giang-vien/lop/${slot.course_id}/lich` },
         ] }),
       };
-    })}/> : <Card><EmptyMessage>Chưa có lịch học trong học kỳ này.</EmptyMessage></Card>) :
-    <Card title="Lịch học hằng tuần">
-      {data.length ? <div className="timetable">
-        {WEEKDAY_NAMES.slice(2).map((day,index) => {
-          const slots = data.filter(s => s.weekday === index + 2);
-          return <section key={day} className={today === index+2 ? "today" : ""}>
-            <h3>{day}</h3>
-            {!slots.length && <p className="text-slate-500 text-sm">Trống</p>}
-            {slots.map((slot:any) => {
-              const c = courses.find(c => c.id === slot.course_id);
-              return <div className="time-slot" key={slot.id}>
-                <span>Tiết {slot.start_period}–{slot.start_period+slot.periods-1}</span>
-                <strong>{c?.subjects?.name}</strong>
-                <small><Link className="text-link" prefetch={false} href={"/giang-vien/lop/" + slot.course_id}>{c?.code}</Link></small><small>{slot.rooms?.name || "Chưa xếp phòng"}</small>
-                <Link className="text-link" href={`/giang-vien/buoi/moi?course=${slot.course_id}`}>Tạo buổi QR</Link>
-                <Link className="text-link block" prefetch={false} href={`/giang-vien/lop/${slot.course_id}/lich`}>Sửa lịch</Link>
-              </div>;
-            })}
-          </section>;
-        })}
-      </div> : <EmptyMessage>Chưa có lịch học trong học kỳ này.</EmptyMessage>}
-    </Card>}
+    })}/> : <Card><EmptyMessage>Chưa có lịch học trong học kỳ này.</EmptyMessage></Card>}
   </>;
 }

@@ -1,8 +1,9 @@
 /** Trang đầu của giảng viên: hôm nay dạy gì và còn việc nào chưa xong. Mỗi dòng một nút. */
 import Link from "next/link";
-import { Card, EmptyMessage, PageTitle } from "@/components/common/PageParts";
+import { PageTitle } from "@/components/common/PageParts";
 import { SessionRefresh } from "@/components/common/SessionRefresh";
 import { ClassOverview } from "@/components/lecturer/ClassOverview";
+import { TodayTables, type TodoItem } from "@/components/lecturer/TodayTables";
 import { pendingDeviceRequests } from "@/lib/common/device-requests";
 import type { UserProfile } from "@/lib/auth/current-user";
 import { myCourses } from "@/lib/common/courses";
@@ -39,7 +40,7 @@ export async function LecturerToday({ user }: { user: UserProfile }) {
     ...(schedules.data as any[]).map(s => ({ key: s.id, courseId: s.course_id, period: `Tiết ${s.start_period}–${s.start_period + s.periods - 1}`, room: s.rooms?.name ?? "" })),
   ];
 
-  const todos: { key: string; tag: string; title: string; detail: string; href: string; action: string }[] = [];
+  const todos: TodoItem[] = [];
   const waiting = new Map<string, { count: number; info: any }>();
   // Lượt quét chờ duyệt và yêu cầu ngoài danh sách cùng duyệt ở trang buổi.
   for (const row of [...suspects.data, ...guests.data] as any[]) {
@@ -72,38 +73,15 @@ export async function LecturerToday({ user }: { user: UserProfile }) {
     <SessionRefresh />
     <PageTitle title={`${WEEKDAY_NAMES[weekday]}, ${formatDate(now)}`} note="Lớp dạy hôm nay và việc còn dang dở."
       actions={<Link className="btn-outline" href="/giang-vien/lop">Tất cả lớp của tôi</Link>} />
-    <div className="grid items-start gap-5 lg:grid-cols-5">
-      <Card main className="lg:col-span-3" title="Dạy hôm nay">
-        {!lessons.length && <EmptyMessage>Hôm nay không có lịch dạy. Cần điểm danh bù thì chọn lớp ở nút phía trên.</EmptyMessage>}
-        {lessons.map(lesson => {
-          const c = course(lesson.courseId);
-          const open = liveOf(lesson.courseId);
-          return <div className="list-row flex-wrap" key={lesson.key}>
-            <span className="period">{lesson.period}</span>
-            <div className="grow basis-40">
-              <strong>{c?.subjects?.name}</strong>
-              <small>{c?.code}{lesson.room && " · " + lesson.room}</small>
-              {open && <span className="chip chip-warn mt-1">Đang điểm danh</span>}
-            </div>
-            <div className="ml-auto flex items-center gap-3">
-              <Link className="text-link" prefetch={false} href={`/giang-vien/lop/${lesson.courseId}`}>Sổ lớp</Link>
-              <Link className="btn-primary" prefetch={false} href={open ? `/giang-vien/buoi/${open.id}` : `/giang-vien/buoi/moi?course=${lesson.courseId}`}>
-                {open ? "Vào bảng QR" : "Mở điểm danh"}
-              </Link>
-            </div>
-          </div>;
-        })}
-      </Card>
-      <Card className="lg:col-span-2" title={`Cần xử lý (${todos.length})`}>
-        {!todos.length && <EmptyMessage>Không còn việc nào đang chờ.</EmptyMessage>}
-        <div className="max-h-[28rem] overflow-auto">
-          {todos.map(todo => <div className="list-row" key={todo.key}>
-            <div className="min-w-0 flex-1"><span className="chip chip-warn">{todo.tag}</span> <strong>{todo.title}</strong><small>{todo.detail}</small></div>
-            <Link className="btn-outline" prefetch={false} href={todo.href}>{todo.action}</Link>
-          </div>)}
-        </div>
-      </Card>
-    </div>
+    <TodayTables todos={todos} lessons={lessons.map(lesson => {
+      const c = course(lesson.courseId);
+      const open = liveOf(lesson.courseId);
+      return {
+        key: lesson.key, period: lesson.period, subject: c?.subjects?.name ?? "", code: c?.code ?? "", room: lesson.room, live: !!open,
+        courseHref: `/giang-vien/lop/${lesson.courseId}`,
+        actionHref: open ? `/giang-vien/buoi/${open.id}` : `/giang-vien/buoi/moi?course=${lesson.courseId}`,
+      };
+    })} />
     <ClassOverview courses={courses} />
   </>;
 }

@@ -6,7 +6,7 @@ import { createServerSupabaseClient } from "@/lib/supabase/server-client";
 
 export const STAFF_ACTIONS: Record<string, string> = {
   reset: "Cấp lại mật khẩu", reissue: "Cấp mật khẩu cả lớp", profile: "Sửa hồ sơ sinh viên", accountEmail: "Đổi email sinh viên",
-  deviceRevoke: "Gỡ thiết bị", deviceResolve: "Duyệt đổi máy", roomAdd: "Thêm phòng học",
+  deviceRevoke: "Gỡ thiết bị", deleteAccount: "Xóa tài khoản chưa dùng", deviceResolve: "Duyệt đổi máy", roomAdd: "Thêm phòng học",
   classEdit: "Sửa lớp", "class-archive": "Lưu trữ lớp", "class-restore": "Khôi phục lớp", "class-delete": "Xóa lớp",
 };
 
