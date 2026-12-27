@@ -132,27 +132,26 @@ export function GradeEditor({ courseId, initialRows, full, archived, importing }
 
   return (
     <>
-      {importing && !!initialRows.length && !archived && <section className="import-box">
-        <h3>1. Chọn file Excel</h3>
-        <p className="text-sm text-slate-600">Tải <a className="text-link" href={`/api/courses/${courseId}/roster?loai=diem`}>file mẫu có sẵn danh sách lớp</a>, điền điểm rồi chọn lại file đó. File khác cũng được, miễn có cột Mã ĐTC và tên các cột điểm.</p>
-        <input type="file" accept=".xlsx" className="input mt-2 max-w-md" aria-label="File điểm Excel" onChange={event => {
-          const file = event.target.files?.[0];
-          event.target.value = "";
-          if (file) readFile(file);
-        }} />
-        <h3>Hoặc dán thẳng từ Excel</h3>
-        <div>
-          <p className="mb-2 text-sm text-slate-600">
-            Chép cả bảng kèm dòng tiêu đề (Mã ĐTC{full && ", Chuyên cần, KT1, KT2, KT3"}, Điểm quá trình, Điểm thi). Không có tiêu đề thì chỉ chép Mã ĐTC, điểm quá trình, điểm thi. Ô trống giữ nguyên điểm cũ.
-          </p>
-          <textarea className="input" rows={5} value={pasted} onChange={event => setPasted(event.target.value)} aria-label="Vùng điểm chép từ Excel" />
-          <button type="button" className="btn-outline mt-2" disabled={!pasted.trim()} onClick={() => applyPaste()}>Điền vào bảng</button>
-          {!!problems.length && <ul role="alert" className="mt-2 list-disc pl-5 text-sm text-ictu-red">
+      {importing && !!initialRows.length && !archived && <section>
+        <p className="form-step"><span className="step-number">1</span>Tải file mẫu và điền điểm</p>
+        <div className="step-body"><a className="btn-outline" href={`/api/courses/${courseId}/roster?loai=diem`}>Tải file mẫu</a><span>Có sẵn danh sách lớp.</span></div>
+        <p className="form-step"><span className="step-number">2</span>Chọn file đã điền</p>
+        <div className="step-body">
+          <label className="btn-primary">Chọn file Excel<input type="file" accept=".xlsx" className="sr-only" aria-label="File điểm Excel" onChange={event => {
+            const file = event.target.files?.[0];
+            event.target.value = "";
+            if (file) readFile(file);
+          }} /></label>
+          <details className="basis-full"><summary className="text-link cursor-pointer">Dán trực tiếp từ Excel</summary>
+            <label className="label mt-2">Thứ tự cột khi không có dòng tiêu đề: Mã ĐTC, Quá trình, Thi. Ô trống giữ điểm cũ.
+              <textarea className="input mt-1" rows={5} value={pasted} onChange={event => setPasted(event.target.value)} aria-label="Vùng điểm chép từ Excel" /></label>
+            <button type="button" className="btn-outline mt-2" disabled={!pasted.trim()} onClick={() => applyPaste()}>Điền vào bảng</button></details>
+          {!!problems.length && <ul role="alert" className="import-errors basis-full">
             {problems.slice(0, 10).map(problem => <li key={problem}>{problem}</li>)}
             {problems.length > 10 && <li>Còn {problems.length - 10} dòng lỗi khác.</li>}
           </ul>}
         </div>
-        <h3>2. Kiểm tra bảng dưới rồi bấm Lưu điểm</h3>
+        <p className="form-step mb-3"><span className="step-number">3</span>Xem lại rồi bấm Lưu điểm</p>
       </section>}
       {stale && <p role="status" className="class-note">Chuyên cần đã đổi sau lần lưu trước. Bấm Lưu điểm để sinh viên thấy điểm mới.</p>}
       <div className="sheet-scroll">

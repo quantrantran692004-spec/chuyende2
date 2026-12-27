@@ -7,10 +7,6 @@
 /* Một dòng thay cho bảng trống ở trang Hôm nay. */
 .today-line { display:flex; flex-wrap:wrap; gap:4px 12px; margin-bottom:20px; padding:12px 16px; border:1px solid var(--grid); border-left:4px solid var(--blue); background:var(--surface); font-size:.9rem; }
 .today-line .text-link { min-height:0; padding:0; }
-/* Hai bước nhập điểm từ Excel. */
-.import-box { margin-bottom:16px; padding-bottom:4px; }
-.import-box h3 { margin:16px 0 6px; font-weight:700; color:var(--navy); }
-.import-box h3:first-child { margin-top:0; }
 /* Mục con của mục đang mở. */
 .sub-tabs { display:flex; flex-wrap:wrap; margin-bottom:16px; border:1px solid var(--grid); border-top:0; background:var(--surface); }
 .sub-tabs a { display:flex; align-items:center; gap:8px; min-height:40px; padding:8px 18px; font-size:.875rem; font-weight:500; color:var(--deep); }
@@ -192,12 +188,15 @@ select.mark:hover { border-color:var(--blue); }
 .photo-zoom .photo-pair { margin-block:14px; }
 .photo-zoom figure { flex:1; }
 @media (max-width:40rem) { .photo-pair figure { width:min(118px, 40vw); } }
-/* Điện thoại: bảy mục của lớp gọn trong hai hàng để thấy ngay khung mã QR. */
+/* Điện thoại: mỗi cấp mục một hàng, vuốt ngang; mục cuối bị cắt nửa chừng để biết là còn nữa. */
 @media (max-width:40rem) {
-  .class-tabs { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); }
-  .class-tabs a { position:relative; flex-direction:column; justify-content:center; gap:2px; min-height:56px; padding:6px 2px; font-size:.78rem; }
-  .sub-tabs { display:grid; grid-template-columns:1fr 1fr; }
-  .sub-tabs a { border:0; border-bottom:1px solid var(--rule); padding-inline:12px; }
-  .sub-tabs a:nth-child(2n) { border-left:1px solid var(--rule); }
+  .class-tabs, .sub-tabs { flex-wrap:nowrap; overflow-x:auto; scrollbar-width:none; }
+  .class-tabs::-webkit-scrollbar, .sub-tabs::-webkit-scrollbar { display:none; }
+  .class-tabs a { position:relative; flex:0 0 4.9rem; flex-direction:column; gap:2px; min-height:56px; padding:6px 2px; font-size:.78rem; }
   .class-tabs a b { position:absolute; top:2px; right:4px; }
+  .sub-tabs a { flex:none; min-height:44px; padding-inline:14px; white-space:nowrap; }
+  /* Bảng điểm, bảng chuyên cần: bỏ STT, mã và lớp, giữ cột tên đứng yên khi vuốt sang ô điểm. */
+  .sheet-scroll :is(.scores, .register) :is(thead tr:first-child th, tbody td:not([colspan])):is(:nth-child(1), :nth-child(2), :nth-child(4)) { display:none; }
+  .sheet-scroll :is(.scores, .register) .pin { min-width:7.5rem; max-width:9rem; white-space:normal; }
 }
+

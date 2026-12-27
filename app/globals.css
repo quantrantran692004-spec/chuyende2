@@ -470,6 +470,7 @@ a.pager-step:hover { background:var(--pale); }
 .open-row { cursor:pointer; }
 .open-row:hover td { background:var(--action-soft); }
 .row-actions { display:flex; align-items:center; justify-content:flex-end; gap:14px; white-space:nowrap; }
+.row-actions.from-start { justify-content:flex-start; }
 .table tbody .group-row th { position:static; background:#d5e6f3; color:var(--navy); font-size:.875rem; font-weight:700; text-align:left; }
 .table .group-row .text-link { margin-left:14px; font-size:.8125rem; }
 

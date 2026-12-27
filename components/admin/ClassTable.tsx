@@ -24,7 +24,7 @@ export function ClassTable({ rows, start, teachers, archived, mine }: { rows: Cl
       const href = "/giang-vien/lop/" + row.id;
       return <tr key={row.id} className="open-row" onClick={event => openRow(event, () => router.push(href))}>
           <td className="num" data-label="STT">{start + index + 1}</td>
-          <td><span className="copy-line"><Link className="text-link" prefetch={false} href={href}>{row.code}</Link><CopyButton value={row.code} what={"mã lớp " + row.code} /></span></td>
+          <td className="whitespace-nowrap"><span className="copy-line"><Link className="text-link" prefetch={false} href={href}>{row.code}</Link><CopyButton value={row.code} what={"mã lớp " + row.code} /></span></td>
           <td className={styles.wide}>{row.subject}</td>
           <td className="num" data-label="Học kỳ">{row.semester}</td>
           {!mine && <td data-label="Giảng viên">{archived ? row.lecturer ?? "—" : <PickLecturer courseId={row.id} code={row.code} lecturerId={row.lecturerId} lecturer={row.lecturer} teachers={teachers} />}</td>}
@@ -32,9 +32,9 @@ export function ClassTable({ rows, start, teachers, archived, mine }: { rows: Cl
             {!archived && <Link className="text-link ml-2" prefetch={false} href={href + "/them-sinh-vien"} aria-label={"Thêm sinh viên vào lớp " + row.code}>+ Thêm</Link>}
             {!!row.waiting && <Link className="chip chip-warn ml-2" prefetch={false} href={href + "/yeu-cau"}>{row.waiting} chờ duyệt</Link>}</td>
           <td className={"whitespace-nowrap " + styles.wide}>{row.schedule.length ? row.schedule.map(text => <span className="block" key={text}>{text}</span>).concat(archived ? [] : [<Link key="sua" className="text-link" prefetch={false} href={href + "/lich"}>Sửa lịch</Link>]) : archived ? "—" : <Link className="text-link" prefetch={false} href={href + "/lich"}>+ Thêm lịch</Link>}</td>
-          <td className={styles.wide}><span className="row-actions">
-            {row.openSession && <Link className="btn-primary" prefetch={false} href={"/giang-vien/buoi/" + row.openSession}>Buổi đang mở</Link>}
+          <td className={styles.wide}><span className="row-actions from-start">
             <Link className="btn-outline" prefetch={false} href={href} aria-label={(archived ? "Xem lớp " : "Vào lớp ") + row.code}>{archived ? "Xem lớp" : "Vào lớp"}</Link>
+            {row.openSession && <Link className="text-link" prefetch={false} href={"/giang-vien/buoi/" + row.openSession}>Buổi đang mở</Link>}
             {mine && !archived && !row.openSession && !!row.students && <Link className="text-link" prefetch={false} href={"/giang-vien/buoi/moi?course=" + row.id}>Tạo mã QR</Link>}
             {!mine && !archived && <Link className="text-link" prefetch={false} href={href + "/thiet-lap"}>Sửa lớp</Link>}
           </span></td>

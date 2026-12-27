@@ -51,7 +51,7 @@ export default async function ClassRollPage({ params, searchParams }: { params: 
       live={live && { id: live.id, title: live.title, closesAt: live.closes_at }} />}
     <Card className="mb-5" title={`Các buổi điểm danh (${list.length})`}>
       {!list.length ? <EmptyMessage>Chưa có buổi nào. Tạo mã QR ở trên để bắt đầu buổi đầu tiên.</EmptyMessage> :
-        <div className="table-scroll"><table className={"sheet " + styles.stack}>
+        <div className="table-scroll"><table className={`sheet ${styles.stack} ${styles.brief}`}>
           <thead><tr><th>STT</th><th>Buổi</th><th>Thời gian</th><th>Có mặt</th><th>Vắng</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
           <tbody>{list.map((session, index) => {
             const count = tally.get(session.id);
@@ -59,13 +59,13 @@ export default async function ClassRollPage({ params, searchParams }: { params: 
             const rate = count ? Math.round((count.present / count.total) * 100) : 0;
             return <tr key={session.id}>
               <td className="num" data-label="STT">{list.length - index}</td>
-              <td className={styles.wide}><Link href={`/giang-vien/buoi/${session.id}`} prefetch={false} className="text-link font-semibold">{session.title}</Link></td>
-              <td className="num" data-label="Thời gian">{formatDateTime(session.opens_at)}</td>
+              <td className={styles.main}><Link href={`/giang-vien/buoi/${session.id}`} prefetch={false} className="text-link font-semibold">{session.title}</Link></td>
+              <td className={"num " + styles.minor} data-label="Thời gian">{formatDateTime(session.opens_at)}</td>
               <td data-label="Có mặt">{count ? <span className="rate"><span className="rate-bar" aria-hidden="true"><i style={{ width: rate + "%" }} /></span>{count.present}/{count.total}
                 {!!count.suspect && <span className="chip chip-warn">{count.suspect} chờ duyệt</span>}</span> : "—"}</td>
-              <td className="num" data-label="Vắng">{count ? count.absent : "—"}</td>
+              <td className={"num " + styles.minor} data-label="Vắng">{count ? count.absent : "—"}</td>
               <td><StatusBadge status={state}>{CLASS_SESSION_STATUS_NAMES[state]}</StatusBadge></td>
-              <td className={styles.wide}><div className="row-edit">
+              <td className={styles.minor}><div className="row-edit">
                 <Link className="btn-outline" prefetch={false} href={`/giang-vien/buoi/${session.id}`}>{state === "open" ? "Vào buổi" : "Xem"}</Link>
                 {!course.archived && <SessionActions id={session.id} courseId={courseId} title={session.title} status={session.status} />}
                 {!course.archived && session.status === "draft" && <Remove kind="class_sessions" courseId={courseId} itemId={session.id} label="Xóa nháp" />}

@@ -29,6 +29,8 @@ export function AccountTable({ role, people, start, total, filters, sorting, siz
   const path = student ? "/quan-tri/sinh-vien" : "/quan-tri/giang-vien";
   const locked = filters.state === "locked";
   const showClass = student && !classSizes && !filters.lop;
+  /** Trang chưa vào lớp học phần thì ai cũng 0 lớp, không cần cột đó. */
+  const showCount = filters.state !== "noclass";
   const router = useRouter();
   const [picked, setPicked] = useState<Map<string, Picked>>(new Map());
   const [busy, setBusy] = useState(false);
@@ -148,14 +150,14 @@ export function AccountTable({ role, people, start, total, filters, sorting, siz
           {column("name", "Họ và tên")}
           {column("email", "Email")}
           {student ? showClass && column("class", "Lớp hành chính") : column("faculty", "Khoa")}
-          {student ? <><th>Lớp học phần</th><th>Thiết bị</th></> : <><th>Điện thoại</th><th>Lớp đang dạy</th></>}
+          {student ? <>{showCount && <th>Lớp học phần</th>}<th>Thiết bị</th></> : <><th>Điện thoại</th><th>Lớp đang dạy</th></>}
           {column("new", "Tài khoản")}
           <th>Thao tác</th>
         </tr></thead>
         <tbody>{people.map((p, i) => <Fragment key={p.id}>
           {classSizes && (i === 0 || (people[i - 1].className || NO_CLASS) !== (p.className || NO_CLASS)) && <tr className="group-row">
             <th colSpan={9}><span>{p.className ? "Lớp " + p.className : "Chưa ghi lớp hành chính"} ({classSizes[p.className || NO_CLASS]} sinh viên)</span>
-              <Link className="text-link" prefetch={false} href={path + queryString({ lop: p.className || NO_CLASS })}>Mở lớp này</Link></th>
+              <Link className="text-link" prefetch={false} href={path + queryString({ lop: p.className || NO_CLASS })}>Xem lớp này</Link></th>
           </tr>}
           <tr className="open-row" onClick={event => openRow(event, () => router.push(path + "/" + p.id))}>
           <td><input type="checkbox" aria-label={"Chọn " + p.name} checked={picked.has(p.id)} disabled={busy} onChange={e => toggle([p], e.target.checked)} /></td>
@@ -165,15 +167,15 @@ export function AccountTable({ role, people, start, total, filters, sorting, siz
           <td>{p.email && <span className="copy-line">{p.email}<CopyButton value={p.email} what={"email của " + p.name} /></span>}</td>
           {(showClass || !student) && <td>{(student ? p.className : p.faculty) || "—"}</td>}
           {student ? <>
-            <td>{p.classCount ? p.classCount + " lớp" : <span className="chip chip-warn">Chưa xếp lớp</span>}</td>
-            <td>{p.device ? <span className="chip">Đã gắn</span> : <span className="chip chip-muted">Chưa gắn</span>}</td>
+            {showCount && <td>{p.classCount ? p.classCount + " lớp" : "Chưa xếp lớp"}</td>}
+            <td>{p.device ? "Đã gắn" : "Chưa gắn"}</td>
           </> : <>
             <td>{p.phone || "—"}</td>
             <td><span className="cell-flow">{p.teaching.map(c => <Link key={c.id} className="chip" prefetch={false} href={"/giang-vien/lop/" + c.id}>{c.code}</Link>)}
               {p.classCount > p.teaching.length && <Link className="chip chip-muted" prefetch={false} href={"/giang-vien/lop?lecturer=" + p.id} aria-label={`Xem cả ${p.classCount} lớp của ${p.name}`}>+{p.classCount - p.teaching.length}</Link>}
               {!locked && <PickCourse lecturerId={p.id} name={p.name} courses={courses} />}</span></td>
           </>}
-          <td>{p.archived ? <span className="chip chip-muted">Đã khóa</span> : p.pending ? <span className="chip chip-warn">Mật khẩu tạm</span> : <span className="chip">Đang dùng</span>}</td>
+          <td>{p.archived ? "Đã khóa" : p.pending ? "Mật khẩu tạm" : "Đang dùng"}</td>
           <td><span className="row-actions">
             <Link className="text-link" prefetch={false} href={path + "/" + p.id} aria-label={"Sửa " + p.name}>Sửa</Link>
             <button type="button" className="text-link danger" disabled={busy} aria-label={"Xóa " + p.name} onClick={() => remove([short(p)])}>Xóa</button>

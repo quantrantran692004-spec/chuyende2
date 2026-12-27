@@ -51,6 +51,9 @@ export async function StudentToday({ user }: { user: UserProfile }) {
   const needsDevice = !device.data;
   const today = (schedules.data as any[]).filter(s => s.weekday === weekday);
   const coming = nextLesson(schedules.data as any[], weekday, now);
+  const marked = (id: string) => (marks.data as any[]).find(m => m.session_id === id);
+  /** Đã điểm danh hết các buổi đang mở thì không nhắc gắn máy hay quét nữa. */
+  const finished = active.length > 0 && active.every((s: any) => marked(s.id));
   const todo = [
     ...work.map(t => ({ key: t.id, at: t.due_at as string, kind: "Nộp bài", title: t.title as string, courseId: t.course_id as string, href: "/bai-tap/" + t.id })),
     ...(exams.data as any[]).map(e => ({ key: e.id, at: e.exam_at as string, kind: "Thi", title: `Phòng ${e.room}`, courseId: e.course_id as string, href: `/lop/${e.course_id}?tab=lich-thi` })),
@@ -70,15 +73,15 @@ export async function StudentToday({ user }: { user: UserProfile }) {
         <p>{WEEKDAY_NAMES[weekday]}, {formatDate(now)} · {user.full_name}</p>
         {active.length ? active.map((s: any) => {
           const c = findCourse(s.course_id);
-          const mark = (marks.data as any[]).find(m => m.session_id === s.id);
+          const mark = marked(s.id);
           return <div key={s.id} className={styles.heroSession}>
             <h1>{c?.subjects?.name}</h1>
             <p>{mark ? "Bạn đã điểm danh: " + ATTENDANCE_STATUS_NAMES[mark.status] : "Đang điểm danh"} · {c?.code} · {s.title} · {s.rooms?.name ?? "Chưa xếp phòng"} · đóng lúc {formatTime(s.closes_at)}</p>
           </div>;
         }) : <h1>Chưa có buổi điểm danh đang mở</h1>}
-        {needsDevice && <p>Gắn điện thoại hoặc laptop này trước khi quét lần đầu.</p>}
+        {needsDevice && !finished && <p>Gắn điện thoại hoặc laptop này trước khi quét lần đầu.</p>}
       </div>
-      {scan}
+      {!finished && scan}
     </section>
 
     {!courses.length ? <Card main title="Bạn chưa có lớp nào">

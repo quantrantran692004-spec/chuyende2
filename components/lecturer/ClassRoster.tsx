@@ -54,7 +54,7 @@ export function ClassRoster({ courseId, archived, students, start }: { courseId:
       <span role="status">{message}</span>
       {!!problems.length && <ul className="basis-full list-disc pl-5 text-sm text-ictu-red">{problems.map(text => <li key={text}>{text}</li>)}</ul>}
     </div>}
-    <div className="table-scroll"><table className={"sheet " + styles.stack}>
+    <div className="table-scroll"><table className={`sheet ${styles.stack} ${styles.brief}`}>
       <thead><tr>
         {!archived && <th><input type="checkbox" aria-label="Chọn cả trang" checked={students.every(s => picked.includes(s.id))}
           onChange={event => setPicked(event.target.checked ? students.map(s => s.id) : [])} /></th>}
@@ -68,13 +68,13 @@ export function ClassRoster({ courseId, archived, students, start }: { courseId:
             onChange={event => setPicked(old => event.target.checked ? [...old, student.id] : old.filter(id => id !== student.id))} /></td>}
           <td className="num" data-label="STT">{start + i + 1}</td>
           <td className="whitespace-nowrap">{student.code}{student.code && <CopyButton value={student.code} what={"mã của " + student.name} />}</td>
-          <th scope="row" className="whitespace-nowrap"><Link className="text-link" prefetch={false} href={profile}>{student.name}</Link></th>
-          <td className="num" data-label="Ngày sinh">{student.birthday}</td>
-          <td data-label="Lớp">{student.className}</td>
-          <td>{student.email && <span className="copy-line">{student.email}<CopyButton value={student.email} what={"email của " + student.name} /></span>}</td>
-          <td className="whitespace-nowrap" data-label="Tài khoản">{student.newAccount ? "Mật khẩu tạm" : "Đang dùng"}</td>
+          <th scope="row" className={"whitespace-nowrap " + styles.main}><Link className="text-link" prefetch={false} href={profile}>{student.name}</Link></th>
+          <td className={"num " + styles.minor} data-label="Ngày sinh">{student.birthday}</td>
+          <td className={styles.minor} data-label="Lớp">{student.className}</td>
+          <td className={styles.minor}>{student.email && <span className="copy-line">{student.email}<CopyButton value={student.email} what={"email của " + student.name} /></span>}</td>
+          <td className={"whitespace-nowrap " + styles.minor} data-label="Tài khoản">{student.newAccount ? "Mật khẩu tạm" : "Đang dùng"}</td>
           <td data-label="Vắng" className={over ? "num over" : "num"} title={over ? "Vắng quá 20%" : undefined}>{student.total ? `${student.absent}/${student.total}` : "—"}</td>
-          <td className={styles.wide}><span className="row-actions">
+          <td className={styles.minor}><span className="row-actions">
             <Link className="btn-outline" prefetch={false} href={profile} aria-label={(archived ? "Xem " : "Sửa ") + student.name}>{archived ? "Xem" : "Sửa"}</Link>
             {!archived && <Remove courseId={courseId} kind="enrollments" itemId={student.id} label="Gỡ khỏi lớp" />}
           </span></td>

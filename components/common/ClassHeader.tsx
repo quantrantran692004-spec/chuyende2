@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { PageTitle } from "@/components/common/PageParts";
+import { SwipeTabs } from "@/components/common/SwipeTabs";
 import { CLASS_MENU, classPageHref } from "@/lib/common/class-menu";
 import { loadClass } from "@/lib/common/load-class";
 
@@ -21,14 +22,14 @@ export async function ClassHeader({ id, page }: { id: string; page: string }) {
       actions={!course.archived && page !== "buoi" && <Link className="btn-primary" href={open ? "/giang-vien/buoi/" + open : "/giang-vien/lop/" + id}>
         {open ? "Mã QR đang mở" : "Tạo mã QR điểm danh"}
       </Link>} />
-    <nav className="tabs class-tabs" aria-label="Chức năng của lớp">
+    <SwipeTabs className="tabs class-tabs" label="Chức năng của lớp" current={current.key}>
       {groups.map(group => <Link key={group.key} href={classPageHref(id, group.items[0])} prefetch={false} aria-current={group === current ? "page" : undefined}>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d={group.icon} /></svg>
         <span>{group.label}</span>{badge(group.items.map(item => item.key))}
       </Link>)}
-    </nav>
-    {current.items.length > 1 && <nav className="sub-tabs" aria-label={"Mục con của " + current.label}>
+    </SwipeTabs>
+    {current.items.length > 1 && <SwipeTabs className="sub-tabs" label={"Mục con của " + current.label} current={page}>
       {current.items.map(item => <Link key={item.key} href={classPageHref(id, item)} prefetch={false} aria-current={item.key === page ? "page" : undefined}>{item.label}{badge([item.key])}</Link>)}
-    </nav>}
+    </SwipeTabs>}
   </>;
 }

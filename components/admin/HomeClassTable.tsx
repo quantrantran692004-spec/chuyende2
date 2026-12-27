@@ -30,7 +30,7 @@ export function NewHomeClass() {
   const router = useRouter();
   const box = useRef<HTMLDialogElement>(null);
   return <>
-    <button type="button" className="btn-primary" onClick={() => box.current?.showModal()}>+ Tạo lớp</button>
+    <button type="button" className="btn-primary" onClick={() => box.current?.showModal()}>+ Tạo lớp hành chính</button>
     <NameDialog box={box} title="Tạo lớp hành chính" label="Tiếp tục" note="Lớp có trong danh sách khi có sinh viên đầu tiên." initial="" onSave={name => { if (name) router.push(classHref(name)); }} />
   </>;
 }
@@ -70,7 +70,7 @@ export function HomeClassTable({ classes }: { classes: HomeClass[] }) {
           <td className="num" data-label="Chưa vào lớp học phần">{c.idle ? <Link className="text-link" prefetch={false} href={PATH + queryString({ lop: c.name, state: "noclass" })}>{c.idle}</Link> : 0}</td>
           <td className="num" data-label="Chưa đổi mật khẩu">{c.pending}</td>
           <td className={styles.wide}><span className="row-actions">
-            <Link className="btn-outline" prefetch={false} href={classHref(c.name)} aria-label={"Mở lớp " + c.name}>Mở lớp</Link>
+            <Link className="btn-outline" prefetch={false} href={classHref(c.name)} aria-label={"Xem lớp " + c.name}>Xem lớp</Link>
             <Link className="text-link" prefetch={false} href={PATH + "/them" + queryString({ lop: c.name })} aria-label={"Thêm sinh viên vào lớp " + c.name}>Thêm sinh viên</Link>
             <button type="button" className="text-link" disabled={busy} aria-label={"Đổi tên lớp " + c.name} onClick={() => { setRenaming(c.name); box.current?.showModal(); }}>Đổi tên</button>
             <button type="button" className="text-link danger" disabled={busy} aria-label={"Xóa lớp " + c.name}
