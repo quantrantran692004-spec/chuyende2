@@ -9,12 +9,11 @@ const myClasses:Entry = ["Lớp của tôi","/lop"];
 const timetable:Entry = ["Lịch","/thoi-khoa-bieu"];
 /** Quản trị xếp lịch trong từng lớp; trang lịch chung chỉ để tra phòng và giảng viên. */
 const ROOM_TIMES="Lịch theo phòng và giảng viên";
-const assistant:Entry = ["Trợ lý","/tro-ly-ai"];
 export const menus:Record<UserRole,Entry[]>={
   admin:[["Tổng quan","/quan-tri"],["Sinh viên","/quan-tri/sinh-vien"],["Giảng viên","/quan-tri/giang-vien"],
     allClasses,["Danh mục","/quan-tri/danh-muc"],["Hệ thống","/quan-tri/he-thong"]],
-  lecturer:[home,classes,timetable,assistant],
-  student:[home,myClasses,["Thời khóa biểu","/thoi-khoa-bieu"],["Bảng điểm","/ca-nhan/ket-qua"],assistant],
+  lecturer:[home,classes,timetable],
+  student:[home,myClasses,["Thời khóa biểu","/thoi-khoa-bieu"],["Bảng điểm","/ca-nhan/ket-qua"]],
 };
 
 const labels:Record<string,string>={
@@ -24,7 +23,7 @@ const labels:Record<string,string>={
   "/quan-tri/ai":"Cấu hình AI", "/quan-tri/nhat-ky":"Nhật ký quét mã", "/quan-tri/du-lieu-mau":"Dữ liệu mẫu", "/quan-tri/nhap":"Nhập Excel",
   "/quan-tri/thong-bao":"Gửi thông báo", "/quan-tri/chuyen-can":"Sinh viên vắng quá 20%", "/ca-nhan/ho-so":"Hồ sơ cá nhân", "/thong-bao":"Thông báo",
   "/ca-nhan/ket-qua":"Bảng điểm", "/ca-nhan/lich-thi":"Lịch thi", "/ca-nhan/thiet-bi":"Thiết bị điểm danh",
-  "/thoi-khoa-bieu":"Thời khóa biểu", "/tro-ly-ai":"Trợ lý", "/lop":"Lớp của tôi",
+  "/thoi-khoa-bieu":"Thời khóa biểu", "/lop":"Lớp của tôi",
   "/diem-danh/lich-su":"Chuyên cần cả kỳ", "/diem-danh/quet":"Quét mã QR", "/bai-tap":"Bài tập",
   "/giang-vien/lop":"Danh sách lớp", "/giang-vien/lop/moi":"Tạo lớp nhanh", "/giang-vien/buoi/moi":"Tạo buổi QR",
 };
@@ -53,7 +52,7 @@ const sections:Record<UserRole,[prefix:string,section:string][]>={
     ["/giang-vien/","/giang-vien/lop"],["/quan-tri/lop","/giang-vien/lop"],["/bai-tap","/giang-vien/lop"],
     ["/thoi-khoa-bieu","/giang-vien/lop"],["/ca-nhan/lich-thi","/giang-vien/lop"],
     ["/quan-tri/thong-bao","/quan-tri/he-thong"],["/quan-tri/ai","/quan-tri/he-thong"],
-    ["/quan-tri/du-lieu-mau","/quan-tri/he-thong"],["/quan-tri/nhat-ky","/quan-tri/he-thong"],["/quan-tri/nhap","/quan-tri"],["/quan-tri/chuyen-can","/quan-tri"],["/tro-ly-ai","/quan-tri"],
+    ["/quan-tri/du-lieu-mau","/quan-tri/he-thong"],["/quan-tri/nhat-ky","/quan-tri/he-thong"],["/quan-tri/nhap","/quan-tri"],["/quan-tri/chuyen-can","/quan-tri"],
   ],
   lecturer:[["/giang-vien/","/giang-vien/lop"],["/bai-tap","/giang-vien/lop"],["/ca-nhan/lich-thi","/thoi-khoa-bieu"]],
   student:[["/diem-danh/lich-su","/lop"],["/diem-danh","/trang-chu"],["/bai-tap","/lop"],["/ca-nhan/lich-thi","/thoi-khoa-bieu"]],
