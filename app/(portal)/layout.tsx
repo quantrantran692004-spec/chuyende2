@@ -16,9 +16,12 @@ export default async function PortalLayout({ children }: { children: React.React
   const supabase = await createServerSupabaseClient();
 
   // Đếm thông báo chưa đọc = thông báo gửi cho mình (hoặc gửi tất cả) trừ đi thông báo đã đọc
-  const [{ data: notifications }, { data: readNotifications }] = await Promise.all([
+  const [{ data: notifications }, { data: readNotifications }, teaching] = await Promise.all([
     supabase.from("notifications").select("id").or(`user_id.is.null,user_id.eq.${currentUser.id}`),
     supabase.from("notification_reads").select("notification_id"),
+    // Giảng viên vào thẳng lớp từ menu; nhiều hơn chừng này thì mở Danh sách lớp.
+    currentUser.role === "lecturer" ? supabase.from("courses").select("id,code,subjects(name)").eq("lecturer_id", currentUser.id).eq("archived", false)
+      .order("semester", { ascending: false }).order("code").limit(8) : null,
   ]);
   const readNotificationIds = new Set((readNotifications ?? []).map((row) => row.notification_id));
   const unreadNotificationCount = (notifications ?? []).filter((notification) => !readNotificationIds.has(notification.id)).length;
@@ -26,7 +29,8 @@ export default async function PortalLayout({ children }: { children: React.React
   return (
     <div className="flex min-h-screen flex-col">
       <NavigationProgress />
-      <PortalHeader currentUser={currentUser} unreadNotificationCount={unreadNotificationCount} />
+      <PortalHeader currentUser={currentUser} unreadNotificationCount={unreadNotificationCount}
+        classes={(teaching?.data as any[] | undefined)?.map(c => [`${c.code} · ${c.subjects?.name ?? ""}`, "/giang-vien/lop/" + c.id])} />
       <PortalNavigation key={currentUser.id} role={currentUser.role}>
         <main className="portal-content mx-auto w-full max-w-7xl flex-1 px-4 pb-6 sm:px-8 sm:pb-8">{children}</main>
       </PortalNavigation>

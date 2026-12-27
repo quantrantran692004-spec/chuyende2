@@ -29,9 +29,7 @@ export default async function CourseListPage({searchParams}:{searchParams:Promis
   const asked=await searchParams;
   const {q="",archive,semester="",lecturer=""}=asked;
   const administrator=user.role==="admin";
-  // Quản trị có thể có hàng nghìn lớp: có phân công, chia trang; giảng viên chỉ vài lớp: bảng gọn kèm lối mở nhanh.
-  const {page:current,size:chosen,from}=pageOf(asked);
-  const size=administrator?chosen:24;
+  const {page:current,size,from}=pageOf(asked);
   let query = db.from("courses").select("id, code, semester, capacity, lecturer_id, enrollments(count), subjects(name, credits), profiles!courses_lecturer_id_fkey(full_name), course_schedules(weekday,start_period,periods)",{count:"exact"}).order("semester",{ascending:false}).order("code");
   if (!administrator) query = query.eq("lecturer_id", user.id);
   else if (lecturer==="none") query = query.is("lecturer_id", null);
@@ -73,21 +71,18 @@ export default async function CourseListPage({searchParams}:{searchParams:Promis
   const counts=new Map<string,number>();
   for(const r of waiting.data||[]) counts.set(r.course_id,(counts.get(r.course_id)||0)+1);
   const people=teachers.map(t=>({value:t.id,label:`${t.full_name} (${t.email})`}));
-  const rows:ClassRow[]=administrator?courses.map(c=>({id:c.id,code:c.code,subject:c.subjects?.name??"",semester:c.semester,
+  const rows:ClassRow[]=courses.map(c=>({id:c.id,code:c.code,subject:c.subjects?.name??"",semester:c.semester,
     lecturerId:c.lecturer_id,lecturer:c.profiles?.full_name??null,students:c.enrollments[0]?.count??0,capacity:c.capacity,waiting:counts.get(c.id)??0,openSession:openSession.get(c.id),
-    schedule:slotsOf(c)})):[];
+    schedule:slotsOf(c)}));
   const params={q,semester,lecturer,archive:archive&&archive!=="0"?archive:""};
   return (
     <>
       <PageTitle
-        title={administrator ? "Lớp học phần" : "Lớp của tôi"}
-        actions={<div className="flex flex-wrap gap-2">
-          {administrator ? <>
-            <Link href="/quan-tri/nhap?loai=batchClass" className="btn-outline">Nhập từ Excel</Link>
-            <Link href="/quan-tri/lop" className="btn-primary">+ Tạo lớp</Link>
-          </> : <>
-            <Link href="/giang-vien/lop/moi" className="btn-primary">+ Tạo lớp nhanh</Link>
-          </>}
+        title={archive==="1" ? "Lớp đã lưu trữ" : "Lớp học phần"}
+        note={administrator ? undefined : "Bấm vào một lớp để quản lý sinh viên, điểm danh, bài tập, điểm, lịch và thông báo của lớp đó."}
+        actions={administrator && <div className="flex flex-wrap gap-2">
+          <Link href="/quan-tri/nhap?loai=batchClass" className="btn-outline">Nhập từ Excel</Link>
+          <Link href="/quan-tri/lop" className="btn-primary">+ Tạo lớp</Link>
         </div>}
       />
       <Form action="" className="filter-bar">
@@ -102,52 +97,18 @@ export default async function CourseListPage({searchParams}:{searchParams:Promis
         <button className="btn-outline shrink-0">Lọc</button>
         {(q||semester||lecturer||params.archive)&&<Link className="text-link" href="/giang-vien/lop">Xóa lọc</Link>}
       </Form>
-      {!!clashes.length && <p role="alert" className="mb-4 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">Có mã lớp đang trùng: {clashes.slice(0,5).map(group=>group.join(" và ")).join("; ")}{clashes.length>5&&` và ${clashes.length-5} nhóm khác`}. Mở một lớp, vào tab Thiết lập để đổi mã.</p>}
-      {courses.length && administrator ? (
-        <Card title={`${total.toLocaleString("vi-VN")} lớp`}>
-          <ClassTable rows={rows} start={from} teachers={people} archived={archive==="1"}/>
-        </Card>
-      ) : courses.length ? (
-        <Card main title={`Danh sách lớp (${total})`}>
-          <div className="table-scroll"><table className="sheet">
-            <thead><tr><th>STT</th><th>Mã lớp</th><th>Tên học phần</th><th>Học kỳ</th><th>Số TC</th><th>Sĩ số</th><th>Lịch học</th><th>Xin vào lớp</th><th>Mở nhanh</th><th>Điểm danh</th></tr></thead>
-            <tbody>{courses.map((course: any, index) => {
-              const open = openSession.get(course.id);
-              const students = course.enrollments[0]?.count ?? 0;
-              const href = `/giang-vien/lop/${course.id}`;
-              const waitingHere = counts.get(course.id);
-              return <tr key={course.id}>
-                <td className="num">{from + index + 1}</td>
-                <td className="whitespace-nowrap"><Link className="text-link" prefetch={false} href={href}>{course.code}</Link></td>
-                <td>{course.subjects?.name}</td>
-                <td className="num">{course.semester}</td>
-                <td className="num">{course.subjects?.credits}</td>
-                <td className="num">{students}/{course.capacity}</td>
-                <td className="whitespace-nowrap">{slotsOf(course).map(text => <span className="block" key={text}>{text}</span>)}
-                  {!course.course_schedules.length && (archive==="1" ? "—" : <Link className="text-link" prefetch={false} href={href+"/lich"}>+ Thêm lịch</Link>)}</td>
-                <td className="num">{waitingHere ? <Link className="text-link" prefetch={false} href={href+"/sinh-vien"}>{waitingHere} chờ duyệt</Link> : 0}</td>
-                <td><span className="quick" role="navigation" aria-label={"Mở nhanh trong lớp " + course.code}>
-                  <Link className="text-link" prefetch={false} href={href+"/sinh-vien"}>Sổ lớp</Link>
-                  {archive!=="1" && <><Link className="text-link" prefetch={false} href={href+"/diem"}>Sổ điểm</Link>
-                    <Link className="text-link" prefetch={false} href={"/bai-tap?course="+course.id}>Bài tập</Link>
-                    <Link className="text-link" prefetch={false} href={href+"/lich"}>Lịch</Link></>}
-                  <Link className="text-link" prefetch={false} href={href+"/thiet-lap"}>Sửa lớp</Link>
-                </span></td>
-                <td className="num">{archive==="1" ? <Link className="btn-outline" prefetch={false} href={href}>Xem lớp</Link>
-                  : <Link className="btn-primary" prefetch={false} href={open ? `/giang-vien/buoi/${open}` : students ? `/giang-vien/buoi/moi?course=${course.id}` : href+"/sinh-vien"}>
-                    {open ? "Vào bảng QR" : students ? "Mở điểm danh" : "Thêm sinh viên"}
-                  </Link>}</td>
-              </tr>;
-            })}</tbody>
-          </table></div>
+      {!!clashes.length && <p role="alert" className="mb-4 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">Có mã lớp đang trùng: {clashes.slice(0,5).map(group=>group.join(" và ")).join("; ")}{clashes.length>5&&` và ${clashes.length-5} nhóm khác`}. Mở một lớp, vào mục Thông tin lớp để đổi mã.</p>}
+      {courses.length ? (
+        <Card main={!administrator} title={`${total.toLocaleString("vi-VN")} lớp`}>
+          <ClassTable rows={rows} start={from} teachers={people} archived={archive==="1"} mine={!administrator}/>
         </Card>
       ) : (
         <Card>
-          <EmptyMessage>{administrator?"Không có lớp phù hợp. Đổi bộ lọc hoặc bấm Tạo lớp.":"Chưa có lớp. Bấm Tạo lớp nhanh hoặc nhờ quản trị phân công."}</EmptyMessage>
+          <EmptyMessage>{administrator?"Không có lớp phù hợp. Đổi bộ lọc hoặc bấm Tạo lớp.":q||semester||params.archive?"Không có lớp phù hợp. Đổi bộ lọc.":"Bạn chưa được phân công lớp nào. Quản trị tạo lớp và phân công, lớp sẽ hiện ngay tại đây."}</EmptyMessage>
         </Card>
       )}
       {!courses.length&&current>1 ? <p className="mt-4"><Link className="text-link" href="/giang-vien/lop">Về trang đầu</Link></p>
-        : <Pager path="/giang-vien/lop" params={params} page={current} size={size} total={administrator||total>size?total:0}/>}
+        : <Pager path="/giang-vien/lop" params={params} page={current} size={size} total={total}/>}
     </>
   );
 }

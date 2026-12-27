@@ -1,4 +1,4 @@
-/** Trang: /lop/<mã lớp> — một lớp của sinh viên, mỗi mục một tab: điểm danh, bài tập, điểm, lịch. */
+/** Trang: /lop/<mã lớp> — một lớp của sinh viên, mỗi mục một tab: điểm danh, bài tập, điểm, lịch học, lịch thi. */
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { SendLeave } from "@/components/common/LeaveForms";
@@ -13,7 +13,7 @@ import { LEAVE_PREFIX, parseLeave } from "@/lib/common/leave";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin-client";
 import { createServerSupabaseClient } from "@/lib/supabase/server-client";
 
-const TABS = ["diem-danh", "bai-tap", "diem", "lich"] as const;
+const TABS = ["diem-danh", "bai-tap", "diem", "lich", "lich-thi"] as const;
 
 export default async function MyClass({ params, searchParams }: {
   params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string }>;
@@ -57,7 +57,7 @@ export default async function MyClass({ params, searchParams }: {
   const scored = work.filter(t => t.answer?.score != null);
   // Đơn gửi sau cùng của mỗi buổi là đơn đang có hiệu lực.
   const leaves = new Map(requests.data.map(r => [parseLeave(r.content)?.attendanceId, r]));
-  const tabLabels = { "diem-danh": "Điểm danh", "bai-tap": `Bài tập (${work.length})`, diem: "Điểm", lich: "Lịch" };
+  const tabLabels = { "diem-danh": "Điểm danh", "bai-tap": `Bài tập (${work.length})`, diem: "Điểm", lich: "Lịch học", "lich-thi": "Lịch thi" };
   const score = grade.data as any;
   const tests = testScores(score);
 
@@ -139,21 +139,20 @@ export default async function MyClass({ params, searchParams }: {
       </table></div> : <EmptyMessage>Giảng viên chưa nhập điểm.</EmptyMessage>}
     </Card>}
 
-    {tab === "lich" && <div className="grid items-start gap-5 lg:grid-cols-2">
-      <Card main title="Lịch học hằng tuần" headerRight={<Link className="text-link" href="/thoi-khoa-bieu">Thời khóa biểu</Link>}>
+    {tab === "lich" && <Card main title="Lịch học hằng tuần" headerRight={<Link className="text-link" href="/thoi-khoa-bieu">Thời khóa biểu</Link>}>
         {schedules.data.length ? <table className={"sheet " + styles.stack}>
           <thead><tr><th>Thứ</th><th>Tiết</th><th>Phòng</th></tr></thead>
           <tbody>{(schedules.data as any[]).map(s => <tr key={s.id}>
             <td data-label="Thứ">{WEEKDAY_NAMES[s.weekday]}</td><td data-label="Tiết">{s.start_period}–{s.start_period + s.periods - 1}</td><td data-label="Phòng">{s.rooms?.name ?? "Chưa xếp phòng"}</td>
           </tr>)}</tbody>
         </table> : <EmptyMessage>Chưa có lịch học.</EmptyMessage>}
-      </Card>
-      <Card title="Lịch thi">
+    </Card>}
+
+    {tab === "lich-thi" && <Card main title="Lịch thi">
         {exams.data.length ? <table className={"sheet " + styles.stack}>
           <thead><tr><th>Thời gian</th><th>Phòng</th><th>Hình thức</th></tr></thead>
           <tbody>{exams.data.map(e => <tr key={e.id}><td data-label="Thời gian">{formatDateTime(e.exam_at)}</td><td data-label="Phòng">{e.room}</td><td data-label="Hình thức">{e.form}</td></tr>)}</tbody>
         </table> : <EmptyMessage>Chưa có lịch thi.</EmptyMessage>}
-      </Card>
-    </div>}
+    </Card>}
   </>;
 }

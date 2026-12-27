@@ -33,7 +33,7 @@ async function freeSubjectCode(code:string,selfId?:string) {
   const subjects=await fetchAll<{id:string;code:string;name:string}>((from,to)=>
     createAdminSupabaseClient().from("subjects").select("id,code,name").order("id").range(from,to));
   const self=subjects.find(s=>s.id===selfId);
-  // Mã "QR-..." do tạo lớp nhanh sinh ra: giữ nguyên khi chỉ sửa tên hay tín chỉ.
+  // Mã "QR-..." tự sinh khi nhập lớp từ Excel: giữ nguyên khi chỉ sửa tên hay tín chỉ.
   if(self && self.code===code) return code;
   const taken=subjects.find(s=>s.id!==selfId&&codeKey(s.code)===codeKey(code));
   if(taken) throw new HttpError(409,`Mã học phần ${taken.code} đã dùng cho "${taken.name}".`);
@@ -79,7 +79,7 @@ export async function POST(request: Request) {
       for(let i=0;i<payload.length;i+=step) {
         const chunk=await Promise.all(payload.slice(i,i+step).map(async row=>{
           try {
-            if (!["student","lecturer","enroll","batchClass","roster","newStudent","reissue","archive","deleteAccount"].includes(row?.action)) throw new HttpError(400,"Sai loại dữ liệu.");
+            if (!["student","lecturer","enroll","batchClass","roster","newStudent","reissue","archive","deleteAccount","removeFromClass"].includes(row?.action)) throw new HttpError(400,"Sai loại dữ liệu.");
             const response=await handle(schoolAction.parse(row),actor);
             return {ok:response.ok,message:(await response.json()).message};
           } catch(error) {return {ok:false,message:(await createErrorResponse(error).json()).message};}
@@ -106,7 +106,7 @@ async function rejectClash(...args:Parameters<typeof findClash>) {
   if(clash) throw new HttpError(409,clash);
 }
 
-/** Học phần sinh ra khi tạo lớp nhanh và chỉ lớp này dùng, nên sửa tên không ảnh hưởng lớp khác. */
+/** Học phần tự sinh cùng lớp (mã "QR-...") và chỉ lớp này dùng, nên sửa tên không ảnh hưởng lớp khác. */
 async function ownSubject(db:ReturnType<typeof createAdminSupabaseClient>,subjectId:string,code:string) {
   if(!code.startsWith("QR-")) return false;
   const used=await db.from("courses").select("id",{head:true,count:"exact"}).eq("subject_id",subjectId);
@@ -335,7 +335,7 @@ async function handle(input:ReturnType<typeof schoolAction.parse>,actor:Actor) {
       if(!current.data!.archived && (current.data!.lecturer_id!==teacher.data.id || newTerm!==current.data!.semester))
         await rejectClash(db,{courseId:input.courseId,semester:newTerm,lecturerId:teacher.data.id,newTerm:newTerm!==current.data!.semester});
       check((await db.from("courses").update({code:free.code,lecturer_id:teacher.data.id,capacity:input.capacity,
-        ...(input.semester?{semester:free.semester}:{}),...(input.subjectId?{subject_id:input.subjectId}:{})}).eq("id",input.courseId).select("id").single()).error);
+        ...(input.semester?{semester:free.semester}:{}),...(input.subjectId?{subject_id:input.subjectId}:{}),...(input.roomId!==undefined?{room_id:input.roomId||null}:{})}).eq("id",input.courseId).select("id").single()).error);
       return ok("Đã cập nhật lớp và phân công.");
     }
     if (input.action === "submit") {
@@ -354,14 +354,6 @@ async function handle(input:ReturnType<typeof schoolAction.parse>,actor:Actor) {
       return ok("Đã lưu bài nộp.");
     }
 
-    if (input.action === "quick") {
-      if (actor.role !== "lecturer") throw new HttpError(403,"Chỉ giảng viên tạo lớp nhanh.");
-      const free=await freeCourseCode(input.code,input.semester);
-      const result = await db.rpc("quick_class", {p_teacher:actor.id,p_code:free.code,p_name:input.name,
-        p_term:free.semester,p_room:input.roomId || null,p_credits:input.credits});
-      check(result.error);
-      return Response.json({ message:"Đã tạo lớp.", courseId:result.data });
-    }
     if ("courseId" in input) {
       const { data, error } = await db.from("courses").select("lecturer_id, capacity, archived").eq("id", input.courseId).maybeSingle();
       check(error);
@@ -386,13 +378,18 @@ async function handle(input:ReturnType<typeof schoolAction.parse>,actor:Actor) {
         const old=course.data as any;
         const free=await freeCourseCode(input.code,input.semester,input.courseId);
         if(free.semester!==old.semester) await rejectClash(db,{courseId:input.courseId,semester:free.semester,lecturerId:old.lecturer_id,newTerm:true});
-        const newName=input.name??old.subjects.name, newCredits=input.credits??old.subjects.credits;
-        const renamed=newName!==old.subjects.name||newCredits!==old.subjects.credits;
+        const switched=!!input.subjectId&&input.subjectId!==old.subject_id;
+        const chosen=switched?await db.from("subjects").select("code,name,credits").eq("id",input.subjectId!).maybeSingle():null;
+        check(chosen?.error??null);
+        if(switched && (!chosen!.data || chosen!.data.code.startsWith("QR-"))) throw new HttpError(409,"Học phần đã chọn không có trong danh mục chung. Hãy tải lại trang rồi chọn lại.");
+        // Đổi sang học phần khác thì tên và tín chỉ lấy theo danh mục, bỏ qua ô đổi tên.
+        const newName=chosen?.data?.name??input.name??old.subjects.name, newCredits=chosen?.data?.credits??input.credits??old.subjects.credits;
+        const renamed=!switched&&(newName!==old.subjects.name||newCredits!==old.subjects.credits);
         if(renamed && !(await ownSubject(db,old.subject_id,old.subjects.code)))
           throw new HttpError(409,"Học phần này thuộc danh mục chung nên chỉ quản trị sửa được tên và số tín chỉ.");
         return audited(db,actor,{action:"classEdit",courseId:input.courseId,
           detail:`${old.code} · ${old.semester} · sĩ số ${old.capacity} · ${old.subjects.name} (${old.subjects.credits} tín chỉ) → ${free.code} · ${free.semester} · sĩ số ${input.capacity} · ${newName} (${newCredits} tín chỉ)`},async()=>{
-          let saving=db.from("courses").update({code:free.code,semester:free.semester,capacity:input.capacity,room_id:input.roomId||null}).eq("id",input.courseId).eq("archived",false);
+          let saving=db.from("courses").update({code:free.code,semester:free.semester,capacity:input.capacity,room_id:input.roomId||null,...(switched?{subject_id:input.subjectId}:{})}).eq("id",input.courseId).eq("archived",false);
           if(actor.role==="lecturer") saving=saving.eq("lecturer_id",actor.id);
           check((await saving.select("id").single()).error);
           if(renamed) check((await db.from("subjects").update({name:newName,credits:newCredits}).eq("id",old.subject_id).select("id").single()).error);

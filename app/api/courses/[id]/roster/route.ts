@@ -1,6 +1,7 @@
 /**
  * GET /api/courses/<mã lớp>/roster            danh sách lớp (gửi được cho cả lớp: không có mật khẩu, ngày sinh, số điện thoại)
- * GET /api/courses/<mã lớp>/roster?loai=diem  bảng điểm của lớp
+ * GET /api/courses/<mã lớp>/roster?loai=diem     bảng điểm của lớp
+ * GET /api/courses/<mã lớp>/roster?loai=bai-tap  tình hình nộp bài và điểm từng bài
  */
 import { createErrorResponse, HttpError, requireUserForApi } from "@/lib/auth/current-user";
 import { fetchAll } from "@/lib/common/fetch-all";
@@ -27,7 +28,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     const label = `${course.code} · ${(course as any).subjects?.name ?? ""}`;
     const note = `Học kỳ ${course.semester} · ${students.length} sinh viên`;
 
-    if (new URL(request.url).searchParams.get("loai") === "diem") {
+    const kind = new URL(request.url).searchParams.get("loai");
+    if (kind === "diem") {
       const full = await hasColumn(db, "grades", "test_scores");
       const grades = await fetchAll((from, to) => db.from("grades")
         .select("*").eq("course_id", id).order("student_id").range(from, to));
@@ -41,6 +43,19 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
           return [i + 1, s.student_code, s.full_name, s.class_name,
             ...(full ? [grade?.attendance_score ?? null, ...[0, 1, 2].map(n => grade?.test_scores?.[n] ?? null)] : []),
             grade?.process_score ?? null, grade?.exam_score ?? null, grade?.total_score ?? null];
+        }) });
+    }
+    if (kind === "bai-tap") {
+      const tasks = await fetchAll((from, to) => db.from("assignments")
+        .select("id,title,due_at,submissions(*)").eq("course_id", id).order("due_at").order("id").range(from, to));
+      const answers = tasks.map(task => new Map((task.submissions as any[]).map(answer => [answer.student_id, answer])));
+      return xlsxResponse("bai-tap-" + name, { title: "Bài tập lớp " + label, note: `${note} · ${tasks.length} bài`,
+        center: [1, 2, ...Array.from({ length: tasks.length + 1 }, (_, i) => i + 5)],
+        headers: ["STT", "Mã ĐTC", "Họ tên", "Lớp hành chính", ...tasks.map((task, i) => `Bài ${i + 1}: ${task.title}`), "Số bài đã nộp"],
+        rows: students.map((s, i) => {
+          const mine = answers.map(byStudent => byStudent.get(s.id));
+          return [i + 1, s.student_code, s.full_name, s.class_name,
+            ...mine.map(answer => !answer ? "Chưa nộp" : answer.score ?? "Đã nộp"), mine.filter(Boolean).length];
         }) });
     }
     return xlsxResponse("danh-sach-lop-" + name, { title: "Danh sách lớp " + label, note, center: [1, 2],
