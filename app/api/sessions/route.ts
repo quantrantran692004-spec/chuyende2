@@ -6,6 +6,7 @@
  */
 import { randomBytes } from "node:crypto";
 import { createErrorResponse, HttpError, requireUserForApi } from "@/lib/auth/current-user";
+import { closeExpiredSessions } from "@/lib/attendance/class-session-access";
 import { createClassSessionSchema } from "@/lib/common/validation-schemas";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin-client";
 
@@ -54,6 +55,7 @@ export async function POST(request: Request) {
     if (error?.code === "P0001") throw new HttpError(409,"Lớp đã có buổi đang mở. Hãy vào bảng điểm danh của buổi đó.");
     if (error) throw error;
 
+    if (formData.openImmediately) await closeExpiredSessions(adminDatabase, formData.courseId, newSession.id);
     return Response.json({ id: newSession.id });
   } catch (error) {
     return createErrorResponse(error);

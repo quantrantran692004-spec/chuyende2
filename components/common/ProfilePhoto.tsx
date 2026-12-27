@@ -10,10 +10,10 @@ export function ProfilePhoto({id,photo,editable=false}:{id:string;photo?:string|
   useEffect(()=>{
     if(photo!==undefined)return;
     const details=ref.current?.closest("details");
+    const read=()=>{if(!details||details.open)createBrowserSupabaseClient().from("profile_photos").select("photo").eq("user_id",id).maybeSingle().then(({data})=>setLoaded(data?.photo))};
+    read(); // Không nằm trong khung thu gọn thì tải ngay.
     if(!details)return;
-    const read=()=>{if(details.open)createBrowserSupabaseClient().from("profile_photos").select("photo").eq("user_id",id).maybeSingle().then(({data})=>setLoaded(data?.photo))};
     details.addEventListener("toggle",read);
-    read();
     return ()=>details.removeEventListener("toggle",read);
   },[photo,id]);
   const [message,setMessage] = useState("");

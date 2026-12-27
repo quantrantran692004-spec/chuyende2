@@ -45,7 +45,7 @@ export const schoolAction = z.discriminatedUnion("action", [
   z.object({ action: z.literal("enroll"), courseId: id, studentCode, email }),
   z.object({ action: z.literal("subject"), code: name, name, credits: z.coerce.number().int().min(1).max(10) }),
   z.object({ action: z.literal("course"), code: name, semester: name, lecturerId: id, roomId: id, subjectId: id, capacity: z.coerce.number().int().min(1).max(1000) }),
-  z.object({ action: z.literal("schedule"), itemId:id.optional(), courseId: id, roomId: id, weekday: z.coerce.number().int().min(2).max(8), start: z.coerce.number().int().min(1).max(15), periods: z.coerce.number().int().min(1).max(6) }),
+  z.object({ action: z.literal("schedule"), itemId:id.optional(), courseId: id, roomId: z.union([id,z.literal("")]), weekday: z.coerce.number().int().min(2).max(8), start: z.coerce.number().int().min(1).max(15), periods: z.coerce.number().int().min(1).max(6) }),
   z.object({ action: z.literal("exam"), itemId:id.optional(), courseId: id, examAt: due, room: name, form: name }),
   z.object({ action: z.literal("removeSchedule"), courseId: id, itemId: id }),
   z.object({ action: z.literal("removeExam"), courseId: id, itemId: id }),

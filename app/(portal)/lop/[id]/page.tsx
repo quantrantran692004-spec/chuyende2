@@ -6,6 +6,7 @@ import { requireUserForPage } from "@/lib/auth/current-user";
 import { isOverAbsence } from "@/lib/common/absence";
 import { formatDateTime, WEEKDAY_NAMES } from "@/lib/common/format-display";
 import { ATTENDANCE_STATUS_NAMES } from "@/lib/common/labels";
+import { createAdminSupabaseClient } from "@/lib/supabase/admin-client";
 import { createServerSupabaseClient } from "@/lib/supabase/server-client";
 
 export default async function MyClass({ params }: { params: Promise<{ id: string }> }) {
@@ -14,11 +15,14 @@ export default async function MyClass({ params }: { params: Promise<{ id: string
   const db = await createServerSupabaseClient();
   const [member, found] = await Promise.all([
     db.from("enrollments").select("course_id").eq("student_id", user.id).eq("course_id", id).maybeSingle(),
-    db.from("courses").select("code,semester,subjects(name,credits),profiles!courses_lecturer_id_fkey(full_name)").eq("id", id).maybeSingle(),
+    db.from("courses").select("code,semester,subjects(name,credits)").eq("id", id).maybeSingle(),
   ]);
   if (member.error || found.error) throw member.error || found.error;
   if (!member.data || !found.data) notFound();
   const course = found.data as any;
+  // RLS không cho sinh viên đọc hồ sơ giảng viên; đã chắc là người trong lớp nên máy chủ lấy riêng cái tên.
+  const lecturer = await createAdminSupabaseClient().from("courses").select("profiles!courses_lecturer_id_fkey(full_name)").eq("id", id).maybeSingle();
+  course.profiles = (lecturer.data as any)?.profiles;
   const [marks, tasks, grade, schedules, exams] = await Promise.all([
     db.from("attendance").select("id,status,class_sessions!inner(title,opens_at,status,course_id)").eq("student_id", user.id)
       .eq("class_sessions.course_id", id).eq("class_sessions.status", "closed").limit(1000),

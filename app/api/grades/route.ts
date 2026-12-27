@@ -14,9 +14,11 @@ export async function PUT(request: Request) {
     const gradeData = saveGradesSchema.parse(await request.json());
     const adminDatabase = createAdminSupabaseClient();
 
-    const { data: course } = await adminDatabase.from("courses").select("lecturer_id").eq("id", gradeData.courseId).maybeSingle();
+    const { data: course } = await adminDatabase.from("courses").select("lecturer_id, archived").eq("id", gradeData.courseId).maybeSingle();
     if (!course) throw new HttpError(404, "Không tìm thấy lớp");
     if (currentUser.role !== "admin" && course.lecturer_id !== currentUser.id) throw new HttpError(403, "Đây không phải lớp của bạn");
+
+    if (course.archived) throw new HttpError(409, "Lớp đã lưu trữ. Khôi phục lớp trước khi sửa điểm.");
 
     // Chỉ lưu điểm cho sinh viên thật sự có tên trong lớp
     const { data: enrollments } = await adminDatabase.from("enrollments").select("student_id").eq("course_id", gradeData.courseId);

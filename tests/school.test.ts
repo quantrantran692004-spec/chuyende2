@@ -12,6 +12,8 @@ vi.mock("@/lib/auth/current-user", () => ({
 }));
 vi.mock("@/lib/supabase/admin-client", () => ({createAdminSupabaseClient: () => mocks.db}));
 import { POST } from "@/app/api/school/route";
+import { absenceTally } from "@/lib/common/absence";
+import { findClash } from "@/lib/common/schedule-clash";
 import { vietnamInput } from "@/lib/common/school";
 
 const courseId = "12345678-1111-4222-8888-123456789abc";
@@ -159,6 +161,33 @@ describe("Nhập hàng loạt và xin vào lớp",()=>{
   });
 });
 
+describe("Trùng lịch",()=>{
+  const slot=(more:object={},course:object={})=>({id:"s1",course_id:"other",weekday:2,start_period:1,periods:3,room_id:"r1",...more,
+    courses:{code:"CU-01",semester:"HK1",lecturer_id:"other-teacher",...course}});
+  const db=(rows:unknown[])=>({from:()=>({select(){return this},eq(){return this},in(){return this},order(){return this},range:async()=>({data:rows})})}) as any;
+  const wanted=(more:object={})=>({courseId:"mine",semester:"hk1",lecturerId:"teacher",slots:[{weekday:2,start_period:3,periods:2,room_id:"r1",...more}]});
+  it("báo tên lớp khi trùng phòng hoặc giảng viên, bỏ qua học kỳ khác và tiết kề nhau",async()=>{
+    expect(await findClash(db([slot()]),wanted())).toContain("CU-01");
+    expect(await findClash(db([slot({room_id:"r2"},{lecturer_id:"teacher"})]),wanted())).toContain("Giảng viên đã dạy");
+    expect(await findClash(db([slot({},{semester:"HK2"})]),wanted())).toBeNull();
+    expect(await findClash(db([slot()]),wanted({start_period:4}))).toBeNull();
+  });
+  it("lớp chưa phân công hoặc chưa xếp phòng không bị coi là trùng nhau",async()=>{
+    expect(await findClash(db([slot({room_id:null},{lecturer_id:null})]),{...wanted({room_id:null}),lecturerId:null})).toBeNull();
+  });
+  it("đổi giảng viên chỉ xét lịch của giảng viên mới",async()=>{
+    const rows=[slot({id:"mine",course_id:"mine"}),slot()];
+    expect(await findClash(db(rows),{courseId:"mine",semester:"HK1",lecturerId:"teacher"})).toBeNull();
+    expect(await findClash(db(rows),{courseId:"mine",semester:"HK1",lecturerId:"other-teacher"})).toContain("CU-01");
+  });
+});
+
+it("đếm vắng theo số buổi sinh viên thật sự thuộc lớp",()=>{
+  const tally=absenceTally([{student_id:"muon",status:"absent"},{student_id:"cu",status:"absent"},{student_id:"cu",status:"present"},{student_id:"cu",status:"excused"}]);
+  expect(tally.get("muon")).toEqual({absent:1,total:1});
+  expect(tally.get("cu")).toEqual({absent:1,total:3});
+});
+
 describe("Phân công trực tiếp từ danh sách lớp",()=>{
   const lecturerId="f919f659-80fc-4d63-9837-a514cd372537";
   const input={action:"assignLecturer",courseId,lecturerId};
@@ -171,7 +200,8 @@ describe("Phân công trực tiếp từ danh sách lớp",()=>{
     mocks.actor.role="admin";
     const teacher=result({id:lecturerId,full_name:"GV mẫu"});
     const course={...result({code:"DEMO"}),update:vi.fn().mockReturnThis()};
-    mocks.db.from.mockReturnValueOnce(teacher).mockReturnValueOnce(course);
+    const slots={select:vi.fn().mockReturnThis(),eq:vi.fn().mockReturnThis(),in:vi.fn().mockReturnThis(),order:vi.fn().mockReturnThis(),range:async()=>({data:[]})};
+    mocks.db.from.mockReturnValueOnce(teacher).mockReturnValueOnce(result({semester:"HK1"})).mockReturnValueOnce(slots).mockReturnValueOnce(course);
     const response=await request(input);
     expect(response.status).toBe(200);
     expect(teacher.eq).toHaveBeenCalledWith("role","lecturer");

@@ -23,11 +23,11 @@ export default async function ClassTimes({params}: {params: Promise<{id:string}>
 
           {!schedules.data.length && <EmptyMessage>Chưa có lịch học.</EmptyMessage>}
           {schedules.data.map((s:any) => <div key={s.id} className="list-row">
-            <span>{WEEKDAY_NAMES[s.weekday]}, tiết {s.start_period}–{s.start_period+s.periods-1} / {s.rooms?.name}</span>
+            <span>{WEEKDAY_NAMES[s.weekday]}, tiết {s.start_period}–{s.start_period+s.periods-1} / {s.rooms?.name ?? "Chưa xếp phòng"}</span>
             <details><summary className="text-link cursor-pointer">Sửa</summary><SchoolForm action="schedule" label="Lưu lịch">
               {courseField}<input type="hidden" name="itemId" value={s.id}/>
               <label>Ngày học<select name="weekday" className="input" defaultValue={s.weekday}>{WEEKDAY_NAMES.slice(2).map((day,i)=><option key={day} value={i+2}>{day}</option>)}</select></label>
-              <label>Phòng<select name="roomId" className="input" defaultValue={s.room_id}>{rooms.data.map(r=><option key={r.id} value={r.id}>{r.name}</option>)}</select></label>
+              <label>Phòng<select name="roomId" className="input" defaultValue={s.room_id ?? ""}><option value="">Chưa xếp phòng</option>{rooms.data.map(r=><option key={r.id} value={r.id}>{r.name}</option>)}</select></label>
               <label>Tiết đầu<input required name="start" className="input" type="number" min={1} max={15} defaultValue={s.start_period}/></label>
               <label>Số tiết<input required name="periods" className="input" type="number" min={1} max={6} defaultValue={s.periods}/></label>
             </SchoolForm></details>
@@ -37,7 +37,7 @@ export default async function ClassTimes({params}: {params: Promise<{id:string}>
             <SchoolForm action="schedule" label="Thêm lịch học" secondary>
             {courseField}
             <label>Ngày học<select name="weekday" className="input">{WEEKDAY_NAMES.slice(2).map((day,i) => <option key={day} value={i+2}>{day}</option>)}</select></label>
-            <label>Phòng<select className="input" name="roomId" defaultValue={course.room_id} required>{rooms.data.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}</select></label>
+            <label>Phòng<select className="input" name="roomId" defaultValue={course.room_id ?? ""}><option value="">Chưa xếp phòng</option>{rooms.data.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}</select></label>
             <label>Tiết bắt đầu<input type="number" min={1} max={15} className="input" name="start" required /></label>
             <label>Số tiết<input type="number" min={1} max={6} className="input" name="periods" required /></label>
           </SchoolForm>
