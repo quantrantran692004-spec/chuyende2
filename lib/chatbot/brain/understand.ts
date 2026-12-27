@@ -189,7 +189,7 @@ const ASKING = "ve may|bang cach|cach nao|tai_sao|sao|lam_sao|the_nao|khong|chua
 
 /** Trả lời một tình huống; có số liệu đi kèm thì tra luôn, thiếu lớp thì chỉ trả lời, không hỏi ngược. */
 async function reply(item: Situation, now: Read, world: World, memory: Memory): Promise<Reading> {
-  const said: Said = { text: item.text, links: item.links, choices: item.choices }, skill = item.run ? skillOf(item.run) : undefined;
+  const said: Said = { text: item.text, links: item.links, choices: item.choices, fact: true }, skill = item.run ? skillOf(item.run) : undefined;
   if (!skill?.roles.includes(world.role)) return { kind: "say", said };
   const reading = await fill(skill, {}, now, world, memory);
   return reading.kind === "run" ? { ...reading, note: item.text, said } : { kind: "say", said: { ...said, text: item.text.replace(/\s*[^.\n]*:$/, "") } };

@@ -5,7 +5,7 @@
 import { z } from "zod";
 import { createErrorResponse, HttpError, requireUserForApi } from "@/lib/auth/current-user";
 import { loadAiSettings, personalSettings } from "@/lib/chatbot/ai-settings";
-import { listModels, PROVIDER_NAMES, providerOfKey, UNKNOWN_KEY } from "@/lib/chatbot/model";
+import { listModels, PROVIDER_NAMES, providerOfKey, unknownKey } from "@/lib/chatbot/model";
 
 const input = z.object({ apiKey: z.string().trim().min(16).max(500).optional(), shared: z.boolean().optional() });
 
@@ -15,7 +15,7 @@ export async function POST(request: Request) {
     const { apiKey, shared } = input.parse(await request.json()), user = await requireUserForApi(shared ? ["admin"] : undefined);
     const saved = apiKey ? null : shared ? await loadAiSettings() : await personalSettings(user.id);
     const provider = apiKey ? providerOfKey(apiKey) : saved?.provider, key = apiKey ?? saved?.apiKey;
-    if (apiKey && !provider) throw new HttpError(400, UNKNOWN_KEY);
+    if (apiKey && !provider) throw new HttpError(400, unknownKey(apiKey));
     if (!provider || !key) throw new HttpError(400, "Chưa có key nào được lưu.");
     return Response.json({ provider, name: PROVIDER_NAMES[provider], models: await listModels(provider, key), model: saved?.model }, { headers: { "cache-control": "no-store" } });
   } catch (error) { return createErrorResponse(error); }

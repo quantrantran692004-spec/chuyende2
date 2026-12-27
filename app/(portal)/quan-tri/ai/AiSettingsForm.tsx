@@ -1,6 +1,6 @@
 /**
  * File: app/(portal)/quan-tri/ai/AiSettingsForm.tsx
- * Mục đích: gắn key AI dự phòng cho cả trường. Máy chủ gọi thử được mới lưu; bỏ trống ô key = giữ key cũ.
+ * Mục đích: gắn key AI cho cả trường. Máy chủ gọi thử được mới lưu; bỏ trống ô key = giữ key cũ.
  */
 "use client";
 

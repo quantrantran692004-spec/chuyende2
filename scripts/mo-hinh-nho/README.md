@@ -1,8 +1,8 @@
 # Tìm câu gần nghĩa bằng E5
 
-Bộ luật tiếng Việt xử lý trước. Nếu còn một câu chưa hiểu, không phải câu trả lời cho bước đang hỏi dở và dài từ 3 từ tới 400 ký tự, máy chủ chạy [multilingual-e5-small](https://huggingface.co/Xenova/multilingual-e5-small) bằng ONNX Runtime Web (WASM). Không tải trọng số về trình duyệt và không gửi câu hỏi đến Hugging Face.
+Bộ luật tiếng Việt xử lý trước. Có gắn key AI thì câu hỏi và câu chưa hiểu gửi tới AI đó trước; key lỗi, hết lượt hoặc không có key thì mới tới E5. Nếu còn một câu chưa hiểu, không phải câu trả lời cho bước đang hỏi dở và dài từ 3 từ tới 400 ký tự, máy chủ chạy [multilingual-e5-small](https://huggingface.co/Xenova/multilingual-e5-small) bằng ONNX Runtime Web (WASM). Không tải trọng số về trình duyệt và không gửi câu hỏi đến Hugging Face.
 
-Mô hình so câu hỏi với các câu mẫu theo vai trò. Các mẫu giao việc chỉ dùng để phát hiện khả năng nhầm với lệnh. Khi độ tương đồng từ 0,915 và hơn ý đứng sau ít nhất 0,026, trợ lý có thể trả lời bằng nội dung hướng dẫn sẵn có. E5 không được gọi công cụ, kể cả tra cứu. Nếu chưa chắc, trợ lý giữ cơ chế dùng key dự phòng nếu có hoặc gợi ý để người dùng chọn. Khi thiếu tệp, chỉ mục lỗi hoặc WASM không chạy được, trợ lý bỏ qua E5 và thử lại sau một phút.
+Mô hình so câu hỏi với các câu mẫu theo vai trò. Các mẫu giao việc chỉ dùng để phát hiện khả năng nhầm với lệnh. Khi độ tương đồng từ 0,915 và hơn ý đứng sau ít nhất 0,026, trợ lý có thể trả lời bằng nội dung hướng dẫn sẵn có. E5 không được gọi công cụ, kể cả tra cứu. Nếu chưa chắc, trợ lý gợi ý để người dùng chọn. Khi thiếu tệp, chỉ mục lỗi hoặc WASM không chạy được, trợ lý bỏ qua E5 và thử lại sau một phút.
 
 ## Chạy trên máy
 

@@ -12,11 +12,18 @@ import { createAdminSupabaseClient } from "@/lib/supabase/admin-client";
 const COOKIE = "tro-ly-key";
 const COOKIE_OPTIONS = { httpOnly: true, sameSite: "lax" as const, secure: process.env.NODE_ENV === "production", path: "/api/chat" };
 
+/**
+ * Cột provider của bảng ai_settings chỉ nhận vài tên đã khai báo, trong đó có "openai_compatible".
+ * Grok lưu dưới tên này nên không phải sửa cơ sở dữ liệu.
+ */
+export const providerColumn = (provider: AiProviderName) => provider === "xai" ? "openai_compatible" : provider;
+export const providerOfRow = (row: { provider: string; model: string }) => (row.provider === "openai_compatible" && row.model.startsWith("grok-") ? "xai" : row.provider) as AiProviderName;
+
 /** Key chung của trường. */
 export async function loadAiSettings(): Promise<AiSettings | null> {
   const { data, error } = await createAdminSupabaseClient().from("ai_settings").select("provider,model,api_key_enc").eq("id", 1).maybeSingle();
   if (error) throw error;
-  return data && { provider: data.provider as AiProviderName, model: data.model, apiKey: decryptText(data.api_key_enc) };
+  return data && { provider: providerOfRow(data as { provider: string; model: string }), model: data.model, apiKey: decryptText(data.api_key_enc) };
 }
 
 export async function personalSettings(userId: string): Promise<AiSettings | null> {

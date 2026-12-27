@@ -19,7 +19,7 @@ import { createBrowserSupabaseClient } from "@/lib/supabase/browser-client";
 
 type Item = { id: number } & (
   | { kind: "user"; text: string }
-  | { kind: "answer"; text: string; links: Link[]; choices?: string[]; upload?: "student" | "lecturer"; fresh?: boolean }
+  | { kind: "answer"; text: string; links: Link[]; choices?: string[]; upload?: "student" | "lecturer"; fresh?: boolean; by?: string }
   | { kind: "error"; text: string; question: string }
   | { kind: "confirm"; confirmation: Confirmation; stale?: boolean });
 
@@ -126,7 +126,7 @@ export function Assistant({ role }: { role: UserRole }) {
       if (event.type === "step") setSteps(current => current?.at(-1) === event.label ? current : [...(current ?? []), event.label]);
       else if (event.type === "confirm") cards.push({ id: nextId.current++, kind: "confirm", confirmation: event });
       else if (event.type === "changed") router.refresh();
-      else if (event.type === "done") { memory.current = event.memory; replaces = !!event.replaces; heldList.current = event.keepList ? list : undefined; final = { id: nextId.current++, kind: "answer", text: event.text, links: event.links.filter(link => !event.text.includes(`](${link.href})`)), choices: event.choices, upload: event.upload, fresh: true }; }
+      else if (event.type === "done") { memory.current = event.memory; replaces = !!event.replaces; heldList.current = event.keepList ? list : undefined; final = { id: nextId.current++, kind: "answer", text: event.text, links: event.links.filter(link => !event.text.includes(`](${link.href})`)), choices: event.choices, upload: event.upload, fresh: true, by: event.by }; }
       else final = failed(event.message);
     };
     let received = false;
@@ -196,6 +196,7 @@ export function Assistant({ role }: { role: UserRole }) {
                 <button type="button" className="btn-primary" disabled={busy} onClick={() => picker.current?.click()}>Chọn file danh sách</button>
                 <button type="button" className="btn-outline" onClick={() => void downloadSample(item.upload!)}>Tải file mẫu</button></div>}
               {item.fresh && item.choices && item.choices.length > 0 && <div className={styles.choices}>{item.choices.map(text => <button key={text} type="button" disabled={busy} onClick={() => pick(text)}>{text}</button>)}</div>}
+              {item.by && <p className={styles.muted}>{item.by}</p>}
             </div>)}
         {steps && <div className={styles.steps} role="status">{steps.length ? steps.map((step, index) => <span key={index} data-now={index === steps.length - 1 || undefined}>{step}{index === steps.length - 1 ? "…" : ""}</span>) : <span data-now>Đang đọc yêu cầu…</span>}</div>}
       </div>
@@ -208,7 +209,7 @@ export function Assistant({ role }: { role: UserRole }) {
           onKeyDown={event => { if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); void ask(draft); } }} />
         <button className="btn-primary" aria-label="Gửi" title="Gửi" disabled={busy || (!draft.trim() && !file)}><Icon name="send" /></button>
       </form>
-      <small>{keys && keys.source !== "none" ? `Trợ lý chạy ngay trong web. Câu chưa hiểu mới gửi tới ${keys.provider} bằng key dự phòng.` : "Trợ lý chạy ngay trong web, không gửi dữ liệu ra ngoài."}</small></>}
+      <small>{keys && keys.source !== "none" ? `Việc quen trợ lý tự làm trong web. Câu hỏi gửi tới ${keys.provider}, lỗi thì trợ lý tự trả lời.` : "Trợ lý chạy ngay trong web, không gửi dữ liệu ra ngoài."}</small></>}
   </section>}
   </>;
 }

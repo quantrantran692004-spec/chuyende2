@@ -6,7 +6,7 @@
 import { z } from "zod";
 import { createErrorResponse, HttpError, requireUserForApi } from "@/lib/auth/current-user";
 import { clearPersonalSettings, personalSettings, savePersonalSettings, settingsFor } from "@/lib/chatbot/ai-settings";
-import { PROVIDER_NAMES, providerOfKey, SUGGESTED_MODELS, tryKey, UNKNOWN_KEY } from "@/lib/chatbot/model";
+import { PROVIDER_NAMES, providerOfKey, SUGGESTED_MODELS, tryKey, unknownKey } from "@/lib/chatbot/model";
 
 const keySchema = z.object({ apiKey: z.string().trim().min(16).max(500).optional(), model: z.string().trim().max(100).optional() });
 
@@ -30,7 +30,7 @@ export async function POST(request: Request) {
     const { model } = input.data, apiKey = input.data.apiKey ?? (await personalSettings(user.id))?.apiKey; // bỏ trống key: chỉ đổi model
     if (!apiKey) throw new HttpError(400, "Hãy dán key vào ô trên.");
     const provider = providerOfKey(apiKey);
-    if (!provider) throw new HttpError(400, UNKNOWN_KEY);
+    if (!provider) throw new HttpError(400, unknownKey(apiKey));
     const settings = { provider, model: model || SUGGESTED_MODELS[provider], apiKey };
     await tryKey(settings);
     await savePersonalSettings(user.id, settings);

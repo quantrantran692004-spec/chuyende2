@@ -25,7 +25,8 @@ import { runAgent, toolsFor } from "@/lib/chatbot/agent";
 import type { AgentEvent } from "@/lib/chatbot/hands";
 import { matchClasses, matchPeople, matchSessions, pickOne } from "@/lib/chatbot/context";
 import { alternate } from "@/lib/chatbot/history";
-import { explainFailure, listModels, openSession, providerOfKey, type ToolCall } from "@/lib/chatbot/model";
+import { providerColumn, providerOfRow } from "@/lib/chatbot/ai-settings";
+import { type AiProviderName, explainFailure, listModels, openSession, providerOfKey, restKey, type ToolCall, unknownKey, whyResting } from "@/lib/chatbot/model";
 import { cleanArgs, NEW_PASSWORD, number, rows as rowsField, text, vietnamTime } from "@/lib/chatbot/tool";
 
 beforeEach(() => {
@@ -168,7 +169,7 @@ describe("vòng làm việc", () => {
 
 describe("nói chuyện với từng nhà cung cấp", () => {
   const tool = { name: "xem", description: "Xem", parameters: { type: "object" as const, properties: { lop: { type: "string", description: "" } }, required: [] } };
-  const talk = async (provider: "openai" | "anthropic" | "gemini", replies: any[]) => {
+  const talk = async (provider: AiProviderName, replies: any[]) => {
     const sent: { url: string; body: any; headers: any }[] = [];
     vi.stubGlobal("fetch", vi.fn(async (url: string, init: any) => { sent.push({ url, body: JSON.parse(init.body), headers: init.headers }); return Response.json(replies.shift()); }));
     const session = openSession({ provider, model: "m", apiKey: "bi-mat" }, "Hướng dẫn", [tool], [{ role: "user", content: "Hỏi" }]);
@@ -185,6 +186,32 @@ describe("nói chuyện với từng nhà cung cấp", () => {
     const sent = await talk("openai", [{ output: [thought, call] }, { output: [{ type: "message", content: [{ type: "output_text", text: "Có 3." }] }] }]);
     expect(sent[1].body.input).toEqual([{ role: "user", content: "Hỏi" }, thought, call, { type: "function_call_output", call_id: "c1", output: '{"so":3}' }]);
     expect(sent[0].body.store).toBe(false);
+  });
+  it("Grok: hướng dẫn nằm ở lượt system, không lưu hội thoại, gửi lại nguyên phần suy nghĩ", async () => {
+    const thought = { type: "reasoning", id: "r", encrypted_content: "e" }, call = { type: "function_call", call_id: "c1", name: "xem", arguments: '{"lop":"A"}' };
+    const sent = await talk("xai", [{ output: [thought, call] }, { output: [{ type: "message", content: [{ type: "output_text", text: "Có 3." }] }] }]);
+    expect(sent[0].url).toBe("https://api.grok.com/v1/responses");
+    expect(sent[0].body).not.toHaveProperty("instructions");
+    expect(sent[0].body.store).toBe(false);
+    expect(sent[1].body.input).toEqual([{ role: "system", content: "Hướng dẫn" }, { role: "user", content: "Hỏi" }, thought, call, { type: "function_call_output", call_id: "c1", output: '{"so":3}' }]);
+  });
+  it("Grok: nhận key, lưu không cần sửa cơ sở dữ liệu, không lẫn với dòng cũ và với Groq", () => {
+    expect(providerOfKey("xai-abc")).toBe("xai");
+    expect(providerOfRow({ provider: providerColumn("xai"), model: "grok-4.3" })).toBe("xai");
+    expect(providerOfRow({ provider: "openai_compatible", model: "llama" })).toBe("openai_compatible");
+    expect(providerOfKey("gsk_abc")).toBeNull();
+    expect(unknownKey("gsk_abc")).toContain("không phải Grok");
+  });
+  it("key hết tiền hoặc sai thì nghỉ ít phút, dùng lại được sau đó; lỗi của riêng một câu thì không nghỉ", () => {
+    vi.useFakeTimers();
+    const settings = { provider: "xai" as const, model: "grok-4.3", apiKey: "xai-nghi" };
+    restKey(settings, explainFailure(400, "bad request"));
+    expect(whyResting(settings)).toBeUndefined();
+    restKey(settings, explainFailure(403, "Your team has used all available credits or reached its monthly spending limit"));
+    expect(whyResting(settings)).toContain("hết tiền");
+    vi.advanceTimersByTime(5 * 60_000 + 1);
+    expect(whyResting(settings)).toBeUndefined();
+    expect(explainFailure(400, "Incorrect API key provided: xa***z").message).toContain("không đúng");
   });
   it("Claude", async () => {
     const content = [{ type: "thinking", thinking: "", signature: "s" }, { type: "tool_use", id: "t1", name: "xem", input: { lop: "A" } }];
@@ -208,6 +235,8 @@ describe("nói chuyện với từng nhà cung cấp", () => {
     const answer = (body: object) => vi.stubGlobal("fetch", vi.fn(async (url: string) => { urls.push(url); return Response.json(body); }));
     answer({ data: [["gpt-6.3-astra", 9, null], ["gpt-6-luna", 5, null], ["gpt-4o", 1, "2020-01-14"], ["gpt-5.1", 2, "2999-04-01"], ["gpt-realtime-3", 8, null], ["text-embedding-4", 3, null], ["gpt-6-luna-2026-09-01", 5, null]].map(([id, created, shutdown_date]) => ({ id, created, shutdown_date })) });
     expect(await listModels("openai", "bi-mat")).toEqual([{ id: "gpt-6-luna", label: "gpt-6-luna (nên dùng)" }, { id: "gpt-6.3-astra", label: "gpt-6.3-astra" }, { id: "gpt-5.1", label: "gpt-5.1, ngừng 01/04/2999" }]);
+    answer({ data: [["grok-4.7", 9], ["grok-4.3", 5], ["grok-4.20-multi-agent-0309", 4], ["grok-imagine-image", 8]].map(([id, created]) => ({ id, created })) });
+    expect((await listModels("xai", "bi-mat")).map(m => m.id)).toEqual(["grok-4.3", "grok-4.7"]);
     answer({ data: [{ id: "claude-opus-5-6", display_name: "Claude Opus 5.6", lifecycle: "active", retires_at: null }, { id: "claude-haiku-5-5", display_name: "Claude Haiku 5.5", lifecycle: "active", retires_at: null }] });
     expect((await listModels("anthropic", "bi-mat")).map(m => m.id)).toEqual(["claude-haiku-5-5", "claude-opus-5-6"]);
     answer({ models: [{ name: "models/gemini-3.8-flash", displayName: "Gemini 3.8 Flash", supportedGenerationMethods: ["generateContent"] }, { name: "models/gemini-3.8-flash-image", supportedGenerationMethods: ["generateContent"] }, { name: "models/gemini-embedding-2", supportedGenerationMethods: ["embedContent"] }] });

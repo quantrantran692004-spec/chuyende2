@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 type Found = { name: string; models: { id: string; label: string }[]; model?: string };
 
 /** Chỗ tạo key của từng nhà cung cấp, theo tài liệu của họ. */
-const KEY_PAGES = [["Gemini", "https://aistudio.google.com/apikey"], ["OpenAI", "https://platform.openai.com/api-keys"], ["Claude", "https://platform.claude.com/keys/api-keys"]];
+const KEY_PAGES = [["Grok", "https://console.x.ai/team/default/api-keys"], ["Gemini", "https://aistudio.google.com/apikey"], ["OpenAI", "https://platform.openai.com/api-keys"], ["Claude", "https://platform.claude.com/keys/api-keys"]];
 const SHORTEST_KEY = 16;
 
 /**
@@ -35,7 +35,7 @@ export function KeyFields({ saved, shared, label }: { /** 4 ký tự cuối củ
   return <>
     <label className="label">{label}
       <input className="input mt-2" name="apiKey" type="password" autoComplete="off" spellCheck={false} required={!saved} minLength={SHORTEST_KEY} maxLength={500}
-        placeholder={saved ? `Đang dùng key …${saved}, bỏ trống để giữ` : "Dán key Gemini, OpenAI hoặc Claude"} onChange={event => { const value = event.target.value.trim(); clearTimeout(typing.current); typing.current = setTimeout(() => void look(value), 400); }} />
+        placeholder={saved ? `Đang dùng key …${saved}, bỏ trống để giữ` : "Dán key Grok, Gemini, OpenAI hoặc Claude"} onChange={event => { const value = event.target.value.trim(); clearTimeout(typing.current); typing.current = setTimeout(() => void look(value), 400); }} />
     </label>
     {note && <p role="status">{note}</p>}
     {found && <label className="label">Model của {found.name}

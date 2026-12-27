@@ -1,4 +1,4 @@
-/** Vòng làm việc khi dùng key AI (dự phòng cho bộ não tự chạy ở brain/): mô hình chọn công cụ, máy chủ chạy, trả kết quả lại, tới khi có câu trả lời. */
+/** Vòng làm việc khi có key AI (việc quen do bộ não ở brain/ làm; key lỗi thì brain/ trả lời thay): mô hình chọn công cụ, máy chủ chạy, trả kết quả lại, tới khi có câu trả lời. */
 import { HttpError, ROLE_NAMES } from "@/lib/auth/current-user";
 import { linkLines } from "@/lib/chatbot/actions";
 import type { AssistantContext } from "@/lib/chatbot/context";
@@ -7,10 +7,13 @@ import { type ChatMessage, type ModelSession, openSession, type AiSettings, type
 import { readTools } from "@/lib/chatbot/read-tools";
 import type { Link, Tool } from "@/lib/chatbot/tool";
 import { writeTools } from "@/lib/chatbot/write-tools";
+import { menus } from "@/lib/common/portal-navigation";
 import { formatDate, formatTime, getVietnameseWeekday, WEEKDAY_NAMES } from "@/lib/common/format-display";
 
 const MAX_ROUNDS = 10;
-const DEADLINE_MS = 52_000;
+const DEADLINE_MS = 45_000;
+/** Một lượt AI chậm hơn thế này thì bỏ, để trợ lý trong web còn kịp trả lời thay. */
+const ROUND_MS = 20_000;
 
 export const toolsFor = (role: AssistantContext["user"]["role"]) => [...readTools, ...writeTools].filter(tool => tool.roles.includes(role));
 
@@ -42,7 +45,10 @@ export function systemPrompt(role: AssistantContext["user"]["role"]) {
     "Cách trả lời",
     "- Trả lời thẳng kết quả trước, ngắn gọn, giọng thân thiện. Không kể đã dùng công cụ nào, không nhắc tên công cụ, tên trường dữ liệu hay id.",
     "- Danh sách thì mỗi người hoặc mục một dòng bắt đầu bằng '- '. Không dùng bảng, tiêu đề hay biểu tượng cảm xúc. Có thể in đậm bằng **...**.",
-    "- Đường dẫn trong web viết [tên](/duong-dan), chỉ dùng đường dẫn mà công cụ trả về.",
+    "- Đường dẫn trong web viết [tên](/duong-dan), chỉ dùng đường dẫn do công cụ hoặc ghi chú đưa ra, hoặc trong danh sách trang dưới đây.",
+    "",
+    "Các trang của người này",
+    ...menus[role].flatMap(section => section.items ?? [[section.label, section.href]]).map(([label, href]) => `- [${label}](${href})`),
   ].join("\n");
 }
 
@@ -53,21 +59,24 @@ async function situation(ctx: AssistantContext) {
 }
 
 export async function runAgent(ctx: AssistantContext, settings: AiSettings, history: ChatMessage[], emit: (event: AgentEvent) => void,
-  open: typeof openSession = openSession): Promise<{ text: string; links: Link[] }> {
+  open: typeof openSession = openSession, notes: string[] = []): Promise<{ text: string; links: Link[] }> {
   const tools = toolsFor(ctx.user.role), byName = new Map(tools.map(tool => [tool.name, tool]));
   const last = history.at(-1)!;
   const session: ModelSession = open(settings, systemPrompt(ctx.user.role), tools.map(specOf),
-    [...history.slice(0, -1), { role: "user", content: `${await situation(ctx)}\n\n${last.content}` }]);
+    [...history.slice(0, -1), { role: "user", content: [await situation(ctx), notes.length ? `[Ghi chú của web về câu gần giống câu này, có thể không khớp hẳn; đúng ý thì trả lời theo, đừng nói trái: ${notes.join("\n")}]` : "", last.content].filter(Boolean).join("\n\n") }]);
   const signal = AbortSignal.timeout(DEADLINE_MS), started = Date.now();
   const hands = new Hands(ctx, tools, emit);
   for (let round = 0; round < MAX_ROUNDS; round++) {
     let turn;
-    try { turn = await session.next(signal); }
+    try { turn = await session.next(AbortSignal.any([signal, AbortSignal.timeout(ROUND_MS)])); }
     catch (error) {
-      if (hands.busy && error instanceof HttpError) return hands.partial(error.message);
+      if (hands.busy) return hands.partial(error instanceof HttpError ? error.message : "AI bị ngắt giữa chừng.");
       throw error;
     }
-    if (!turn.calls.length) return turn.text.trim() ? { text: turn.text.trim(), links: hands.allLinks } : hands.partial(hands.busy ? "" : "Mình chưa hiểu ý bạn. Bạn nói rõ hơn được không?");
+    if (!turn.calls.length) {
+      if (!turn.text.trim() && !hands.busy) throw new HttpError(502, "AI không trả lời câu này.");
+      return turn.text.trim() ? { text: turn.text.trim(), links: hands.allLinks } : hands.partial("");
+    }
     if (Date.now() - started > DEADLINE_MS) break;
     // Tra cứu thì chạy cùng lúc; thay đổi dữ liệu thì theo đúng thứ tự mô hình đưa ra.
     const readsOnly = turn.calls.every(call => byName.get(call.name)?.kind === "read");

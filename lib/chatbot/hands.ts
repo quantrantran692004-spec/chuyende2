@@ -13,7 +13,7 @@ export type AgentEvent =
   | { type: "step"; label: string }
   | { type: "confirm"; token: string; title: string; details: string[]; danger: boolean; passwordFor?: string; accounts?: AccountBatch }
   | { type: "changed" }
-  | { type: "done"; text: string; links: Link[]; /** Câu trả lời bấm sẵn. */ choices?: string[]; upload?: "student" | "lecturer"; keepList?: boolean; replaces?: boolean; /** Mạch chuyện đang dở, trình duyệt gửi lại ở câu sau. */ memory?: unknown }
+  | { type: "done"; text: string; links: Link[]; /** Câu trả lời bấm sẵn. */ choices?: string[]; upload?: "student" | "lecturer"; keepList?: boolean; replaces?: boolean; /** Ai trả lời, khi không phải trợ lý trong web. */ by?: string; /** Mạch chuyện đang dở, trình duyệt gửi lại ở câu sau. */ memory?: unknown }
   | { type: "error"; message: string };
 
 const MAX_TOOL_CALLS = 30;

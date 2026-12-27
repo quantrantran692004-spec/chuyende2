@@ -18,16 +18,16 @@ export function KeySettings({ status, isAdmin, onChange, onClose }: { status: Ke
       const response = await fetch("/api/chat/key", { method, headers: { "content-type": "application/json" }, body: body && JSON.stringify(body) });
       const answer = await response.json();
       if (response.ok) onChange(answer);
-      setMessage({ ok: response.ok, text: response.ok ? method === "POST" ? "Key dùng được, đã lưu làm dự phòng." : "Đã bỏ key riêng." : answer.message ?? "Không lưu được." });
+      setMessage({ ok: response.ok, text: response.ok ? method === "POST" ? "Key dùng được, đã lưu." : "Đã bỏ key riêng." : answer.message ?? "Không lưu được." });
       return response.ok;
     } catch { setMessage({ ok: false, text: "Mất kết nối. Hãy thử lại." }); return false; }
     finally { setBusy(false); }
   }
 
   return <div className={styles.keys}>
-    <p>Trợ lý chạy ngay trong web, không cần key. Có key thì câu nào trợ lý chưa hiểu mới hỏi tới AI bên ngoài.</p>
-    <p>{!status ? "Đang kiểm tra key…" : status.source === "none" ? "Hiện chưa gắn key dự phòng." :
-      <>Key dự phòng: <strong>{status.source === "personal" ? `key riêng của bạn (…${status.last4})` : "key chung của trường"}</strong>: {status.provider}, {status.model}.</>}</p>
+    <p>Có key thì câu hỏi do AI bên ngoài trả lời. Key lỗi hoặc hết lượt thì trợ lý trong web tự trả lời.</p>
+    <p>{!status ? "Đang kiểm tra key…" : status.source === "none" ? "Hiện chưa gắn key, trợ lý tự trả lời." :
+      <>Đang dùng <strong>{status.source === "personal" ? `key riêng của bạn (…${status.last4})` : "key chung của trường"}</strong>: {status.provider}, {status.model}.</>}</p>
     <form onSubmit={async event => {
       event.preventDefault();
       const form = event.currentTarget, data = new FormData(form);

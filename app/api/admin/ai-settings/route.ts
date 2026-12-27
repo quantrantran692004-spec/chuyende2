@@ -6,7 +6,8 @@
  */
 import { createErrorResponse, HttpError, requireUserForApi } from "@/lib/auth/current-user";
 import { decryptText, encryptText } from "@/lib/chatbot/encryption";
-import { type AiProviderName, providerOfKey, SUGGESTED_MODELS, tryKey, UNKNOWN_KEY } from "@/lib/chatbot/model";
+import { providerColumn, providerOfRow } from "@/lib/chatbot/ai-settings";
+import { providerOfKey, SUGGESTED_MODELS, tryKey, unknownKey } from "@/lib/chatbot/model";
 import { aiSettingsSchema } from "@/lib/common/validation-schemas";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin-client";
 
@@ -16,18 +17,18 @@ export async function POST(request: Request) {
     const formData = aiSettingsSchema.parse(await request.json());
     const adminDatabase = createAdminSupabaseClient();
 
-    const { data: currentSettings } = await adminDatabase.from("ai_settings").select("provider, api_key_enc, api_key_last4").eq("id", 1).maybeSingle();
+    const { data: currentSettings } = await adminDatabase.from("ai_settings").select("provider, model, api_key_enc, api_key_last4").eq("id", 1).maybeSingle();
     const newApiKey = formData.apiKey;
     if (!newApiKey && !currentSettings) throw new HttpError(400, "Hãy dán key vào ô API key.");
-    const provider = newApiKey ? providerOfKey(newApiKey) : currentSettings!.provider as AiProviderName;
-    if (!provider) throw new HttpError(400, UNKNOWN_KEY);
+    const provider = newApiKey ? providerOfKey(newApiKey) : providerOfRow(currentSettings!);
+    if (!provider) throw new HttpError(400, unknownKey(newApiKey!));
     const model = formData.model ?? SUGGESTED_MODELS[provider];
     // Key hoặc model không dùng được thì báo ngay, không ghi đè cấu hình đang chạy.
     const sample = await tryKey({ provider, model, apiKey: newApiKey ?? decryptText(currentSettings!.api_key_enc) });
 
     const settingsRow = {
       id: 1,
-      provider,
+      provider: providerColumn(provider),
       model,
       base_url: null,
       // Có key mới thì mã hoá key mới, không thì giữ key cũ

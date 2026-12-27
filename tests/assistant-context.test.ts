@@ -28,6 +28,18 @@ it("giữ hồ sơ qua câu hỏi xen ngang rồi nhận nốt email", async () 
   });
 });
 
+it("có key AI: câu hỏi và câu cần suy nghĩ nhường cho AI kèm ghi chú, việc quen và câu xã giao thì tự làm", async () => {
+  const send = async (text: string, memory: Memory = {}) => { const backup = { notes: [] as string[] }; return { turn: await think(ctx, text, memory, () => {}, backup), notes: backup.notes }; };
+  const rule = await send("vắng bao nhiêu buổi thì bị cấm thi vậy");
+  expect(rule.turn).toBeNull();
+  expect(rule.notes[0]).toContain("20%");
+  expect((await send("viết giúp tôi vài lời nhắc các bạn hay nghỉ học")).turn).toBeNull();
+  expect((await send("abc xyz qwe rty uio")).turn).toBeNull();
+  expect((await send("chào bạn")).turn?.text).toContain("Chào bạn");
+  expect((await send("tạo 1 tk giảng viên Nguyễn Văn An")).turn?.memory.ask?.skill).toBe("tao_giang_vien");
+  expect((await ask("vắng bao nhiêu buổi thì bị cấm thi vậy")).text).toContain("20%");
+});
+
 it("hủy bỏ cả việc tiếp theo, lệnh tạo mới không dùng tên cũ", async () => {
   const step = await ask("tạo 1 tk giảng viên Nguyễn Văn An");
   const cancelled = await ask("hủy", { ...step.memory, next: ["tạo tk gv"] });

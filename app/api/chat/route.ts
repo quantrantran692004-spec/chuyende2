@@ -11,6 +11,7 @@ import { hidePasswords } from "@/lib/chatbot/brain/people";
 import { AssistantContext, classOfPage } from "@/lib/chatbot/context";
 import type { AgentEvent } from "@/lib/chatbot/hands";
 import { mayUseKey, recentMessages, recordQuestion, saveAnswer } from "@/lib/chatbot/history";
+import { PROVIDER_NAMES, restKey, whyResting } from "@/lib/chatbot/model";
 import { chatQuestionSchema } from "@/lib/common/validation-schemas";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin-client";
 import { createServerSupabaseClient } from "@/lib/supabase/server-client";
@@ -26,17 +27,27 @@ const memorySchema = z.object({
 });
 const MAX_MEMORY = 60_000;
 
-/** Bộ não trong web làm trước. Câu nào chưa hiểu mới chuyển cho key AI, nếu có gắn. */
+/**
+ * Việc quen thì bộ não trong web làm ngay. Câu hỏi và câu chưa hiểu thì lần lượt: AI ngoài (nếu gắn key), mô hình nhỏ E5 trong web, bộ luật.
+ * Tầng trên lỗi, hết lượt hay quá chậm thì tầng dưới trả lời thay. Chỉ người sửa được key mới thấy lý do.
+ */
 async function respond(ctx: AssistantContext, message: string, questionId: string, memory: Memory, emit: (event: AgentEvent) => void, list?: string) {
-  const ai = await settingsFor(ctx.user.id), own = await think(ctx, message, memory, emit, !!ai, list);
-  if (own) return own;
-  const guess = async (note: string) => { const turn = (await think(ctx, message, memory, emit))!; return { ...turn, text: turn.text + note }; };
-  if (!ai || !await mayUseKey(ctx.user, hidePasswords(message), questionId, ai.personal)) return await guess("");
-  try { return { ...await runAgent(ctx, ai.settings, await recentMessages(ctx.user.id), emit), choices: undefined, memory: { last: memory.last } }; }
-  catch (error) {
-    // Lỗi chỉ ném ra khi mô hình chưa làm gì; key hỏng thì trợ lý vẫn phải trả lời được.
-    if (!(error instanceof HttpError)) throw error;
-    return await guess(`\n\nKey AI dự phòng không dùng được: ${error.message}`);
+  const ai = await settingsFor(ctx.user.id).catch(() => null), backup = ai ? { notes: [] as string[] } : undefined;
+  const own = await think(ctx, message, memory, emit, backup, list);
+  if (own || !ai) return own!;
+  const name = PROVIDER_NAMES[ai.settings.provider];
+  const alone = async (why?: string) => ({ ...(await think(ctx, message, memory, emit))!, ...(why && (ctx.isAdmin || ai.personal) ? { by: `${name} chưa trả lời được nên trợ lý tự trả lời. ${why}` } : {}) });
+  const tired = whyResting(ai.settings);
+  if (tired) return await alone(tired);
+  try {
+    if (!await mayUseKey(ctx.user, hidePasswords(message), questionId, ai.personal)) return await alone("Đã hết số câu dùng key trong giờ này.");
+    const answer = await runAgent(ctx, ai.settings, await recentMessages(ctx.user.id), emit, undefined, backup!.notes);
+    return { ...answer, choices: undefined, memory: { last: memory.last }, by: `${name} trả lời` };
+  } catch (error) {
+    // Lỗi chỉ ném ra khi AI chưa thay đổi gì, nên trả lời lại từ đầu là an toàn.
+    restKey(ai.settings, error);
+    console.warn("Trợ lý: AI ngoài lỗi, bộ não trong web trả lời thay.", error instanceof HttpError ? error.message : error instanceof Error ? error.name : "");
+    return await alone(error instanceof HttpError ? error.message : "Lỗi khi gọi AI.");
   }
 }
 

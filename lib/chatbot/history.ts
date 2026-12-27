@@ -3,7 +3,7 @@ import { HttpError, type UserProfile } from "@/lib/auth/current-user";
 import type { ChatMessage } from "@/lib/chatbot/model";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin-client";
 
-/** Số câu mỗi giờ. `any`: mọi câu, bộ não trong web tự trả lời nên chỉ chặn lạm dụng. Còn lại là số câu trong giờ mà quá đó thì không dùng key dự phòng nữa. */
+/** Số câu mỗi giờ. `any`: mọi câu, bộ não trong web tự trả lời nên chỉ chặn lạm dụng. Còn lại là số câu trong giờ mà quá đó thì không dùng key AI nữa. */
 export const HOURLY_LIMIT = { any: 300, shared: 20, staff: 100 };
 
 async function askedThisHour(userId: string) {
@@ -20,7 +20,7 @@ export async function recordQuestion(user: UserProfile, question: string): Promi
   return data.id;
 }
 
-/** Câu bộ não chưa hiểu có được chuyển cho key dự phòng không. Sinh viên dùng key chung thì giữ chỗ bằng hàm trong cơ sở dữ liệu để gửi dồn dập cũng không vượt. */
+/** Câu này có được gửi cho AI ngoài không. Sinh viên dùng key chung thì giữ chỗ bằng hàm trong cơ sở dữ liệu để gửi dồn dập cũng không vượt. */
 export async function mayUseKey(user: UserProfile, question: string, questionId: string, personalKey: boolean): Promise<boolean> {
   if (user.role !== "student" || personalKey) return await askedThisHour(user.id) <= HOURLY_LIMIT.staff;
   const db = createAdminSupabaseClient();

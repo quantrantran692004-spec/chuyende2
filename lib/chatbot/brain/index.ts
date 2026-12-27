@@ -1,6 +1,6 @@
 /**
  * Bộ não tự chạy của trợ lý: hiểu câu tiếng Việt bằng luật và dữ liệu thật, rồi làm việc bằng đúng bộ công cụ mà mô hình AI dùng.
- * Chạy trọn trong máy chủ web, không cần key, không gửi dữ liệu ra ngoài. Trả về null khi chưa hiểu để nơi gọi dùng key dự phòng.
+ * Chạy trọn trong máy chủ web, không cần key, không gửi dữ liệu ra ngoài. Có `backup` (đang gắn key AI) thì trả về null với câu hỏi và câu chưa hiểu, để AI trả lời trước.
  *
  * understand.ts hiểu câu → index.ts (file này) làm việc → answers.ts viết câu trả lời.
  */
@@ -8,7 +8,7 @@ import { toolsFor } from "@/lib/chatbot/agent";
 import { answer, plainError } from "@/lib/chatbot/brain/answers";
 import { semanticHelp } from "@/lib/chatbot/brain/semantic";
 import { samples } from "@/lib/chatbot/brain/guide";
-import { type Memory, type Option, type Reading, READ_ONLY, understand, VAGUE, type World } from "@/lib/chatbot/brain/understand";
+import { type Memory, type Option, type Reading, READ_ONLY, understand, type World } from "@/lib/chatbot/brain/understand";
 import { readList } from "@/lib/chatbot/brain/list";
 import { clauses } from "@/lib/chatbot/brain/clauses";
 import type { Query, Skill } from "@/lib/chatbot/brain/skills";
@@ -16,6 +16,7 @@ import { Ambiguous, type AssistantContext, key, type Person } from "@/lib/chatbo
 import { type AgentEvent, Hands, type Used } from "@/lib/chatbot/hands";
 import type { Link } from "@/lib/chatbot/tool";
 import { fetchAll } from "@/lib/common/fetch-all";
+import { plain } from "@/lib/common/list-search";
 
 export type { Memory } from "@/lib/chatbot/brain/understand";
 export type Turn = { text: string; links: Link[]; choices?: string[]; memory: Memory; /** Kèm nút chọn file danh sách và tải file mẫu. */ upload?: "student" | "lecturer"; /** Còn hỏi thêm về danh sách vừa gửi: trình duyệt gửi lại danh sách ở câu sau. */ keepList?: boolean; /** Việc vừa giao được sửa lại nên thẻ chưa bấm trước đó hết dùng. */ replaces?: boolean };
@@ -67,7 +68,7 @@ async function worldOf(ctx: AssistantContext): Promise<World> {
 /* ---------- Làm việc ---------- */
 
 /** Một việc sau khi chạy: câu trả lời, hoặc cần hỏi lại vì nhiều mục cùng khớp. */
-type Outcome = { text: string; links?: Link[]; choices?: string[]; ask?: Memory["ask"]; quiet?: boolean; /** Bị từ chối: lý do, để trả lời khi người dùng hỏi "sao không được?". */ why?: string };
+type Outcome = { text: string; links?: Link[]; choices?: string[]; ask?: Memory["ask"]; quiet?: boolean; /** Tên cần tìm trông không giống tên riêng hay mã, có lẽ câu bị hiểu nhầm. */ odd?: boolean; /** Bị từ chối: lý do, để trả lời khi người dùng hỏi "sao không được?". */ why?: string };
 
 const REQUEST_KINDS = ["vao_lop", "xin_phep_vang", "doi_may", "quet_nghi_ngo", "ngoai_danh_sach"];
 /** "học kỳ 1 2026-2027", "HK1 (2026-2027)" và "ky 1" đều đưa về cùng một dạng. */
@@ -100,7 +101,7 @@ function askWhich(skill: Skill, args: Record<string, any>, error: Ambiguous): Ou
     const [code, term] = label.split(" · ");
     return { label, value: slot === "chon" ? { dat: { chon: value } } : skill.id === "xin_vao_lop" ? { dat: { ma_lop: code, hoc_ky: term } } : value };
   });
-  return known && field ? { text, choices: options.map(option => option.label), ask: { skill: skill.id, args: { ...args, "?": asked }, field, options } } : { text: text + "\n" + options.map(option => "- " + option.label).join("\n") };
+  return known && field ? { text, odd: !!error.missing && !!asked && !/[\d\p{Lu}]/u.test(asked), choices: options.map(option => option.label), ask: { skill: skill.id, args: { ...args, "?": asked }, field, options } } : { text: text + "\n" + options.map(option => "- " + option.label).join("\n") };
 }
 
 function wrote({ output, failed }: Used): Outcome {
@@ -154,11 +155,18 @@ async function withList(ctx: AssistantContext, text: string, list: string | unde
   return { text: [plan.note, wrote(used).text].filter(Boolean).join("\n\n"), links: hands.allLinks, memory: { last: { ...last, lop: plan.lop ?? last?.lop } } };
 }
 
-export async function think(ctx: AssistantContext, text: string, memory: Memory, emit: (event: AgentEvent) => void, backup = false, list?: string): Promise<Turn | null> {
+/** `notes`: câu trả lời có sẵn của web cho câu vừa nhường, để AI ngoài trả lời đúng theo web này. */
+export type Backup = { notes: string[] };
+/** Câu ngắn hơn thế này ("quên mật khẩu") thì câu có sẵn đã đủ, không chờ AI ngoài. */
+const SHORT = 4;
+/** Câu cần suy nghĩ hoặc viết lách: AI ngoài làm tốt hơn hẳn bộ luật, kể cả khi bộ luật nhận ra một việc gần giống. */
+const THINKING = /(?:^| )(?:so sanh|nhan xet|danh gia|phan tich|de xuat|goi y|du doan|(?:viet|soan) (?:giup|ho|cho|dum|gium))(?= |$)/;
+
+export async function think(ctx: AssistantContext, text: string, memory: Memory, emit: (event: AgentEvent) => void, backup?: Backup, list?: string): Promise<Turn | null> {
   if (list || memory.ask?.skill === "danh_sach") {
     const turn = await withList(ctx, text, list, memory, emit);
     if (typeof turn !== "string") return turn;
-    text = turn; memory = { last: memory.last }; backup = false;
+    text = turn; memory = { last: memory.last }; backup = undefined;
   }
   const world = await worldOf(ctx), hands = new Hands(ctx, toolsFor(ctx.user.role), emit, true);
   const first = await understand(text, world, memory);
@@ -175,19 +183,24 @@ export async function think(ctx: AssistantContext, text: string, memory: Memory,
   for (let index = 0; waiting.length && index < 6; index++) {
     const part = waiting[0], reading: Reading = index === 0 && parts.length === 1 ? first : await understand(part, world, state);
     waiting = waiting.slice(1);
+    if (backup && !said.length && !memory.ask && parts.length === 1 && THINKING.test(plain(part))) return null;
     if (reading.kind === "unknown") {
+      if (!said.length && backup) return null;
       const help = !memory.ask && parts.length === 1 && !waiting.length
         ? await semanticHelp(part.trim(), world.role, reading.asks) : undefined;
       if (help?.answer) {
         const { text, links = [], choices } = help.answer;
         return { text, links, choices, memory: { last: state.last } };
       }
-      if (!said.length && backup) return null;
       const near = [...new Set([...(help?.asks ?? reading.asks), ...reading.near.map(skill => skill.say)])].slice(0, 5);
       said.push(near.length ? `Mình chưa chắc hiểu đúng câu "${clip(part)}". Có phải bạn cần một trong các ý này?` : `Câu "${clip(part)}" mình chưa có dữ liệu để trả lời đúng, nên không đoán bừa. Bạn thử nói rõ việc cần làm kèm tên lớp hoặc tên người, hoặc chọn một việc mình làm được ngay:`);
       return done(near.length ? near : samples(world.role));
     }
     if (reading.kind === "say") {
+      if (backup && reading.said.fact && !memory.ask && parts.length === 1 && part.trim().split(/\s+/).length >= SHORT) {
+        backup.notes.push([reading.said.text, ...(reading.said.links ?? []).map(item => `[${item.label}](${item.href})`)].join("\n"));
+        return null;
+      }
       said.push(reading.said.text);
       for (const item of reading.said.links ?? []) links.set(item.href, item);
       state = { last: state.last };
@@ -199,12 +212,13 @@ export async function think(ctx: AssistantContext, text: string, memory: Memory,
       state = { last: { ...state.last, lop: idIn(reading.args.lop) ?? state.last?.lop } };
       return done(reading.options?.slice(0, MAX_CHOICES).map(option => option.label), { ask: { skill: reading.skill.id, args: reading.args, field: reading.field, options: reading.options, again: reading.again }, next: waiting });
     }
-    // Câu dài mà chỉ khớp ở tên lớp hoặc tên người: để mô hình AI đọc kỹ hơn nếu có key dự phòng.
-    if (backup && !said.length && VAGUE.has(reading.skill.id) && reading.q.s.words.length > 14) return null;
+    // Câu hỏi dài thường có nhiều ý hơn điều bộ luật bắt được: để mô hình AI đọc kỹ hơn nếu có gắn key.
+    if (backup && !said.length && READ_ONLY.has(reading.skill.tool) && reading.q.s.words.length > 14) return null;
     const { skill, args, classes = [args.lop] } = reading, results: Outcome[] = [];
     if (reading.fixes) { replaces = true; if (skill.direct) said.push("Việc vừa làm trước đó vẫn còn, mình làm thêm theo ý mới. Không cần cái cũ thì nhắn mình xóa."); }
     for (const lop of classes) {
       const own = lop === undefined ? args : { ...args, lop }, result = await perform(skill, own, reading.q, hands, ctx, world);
+      if (backup && result.odd && !said.length && !results.length) return null;
       results.push(result);
       for (const item of result.links ?? []) links.set(item.href, item);
       if (result.ask) { said.push(...results.slice(0, -1).map(item => item.text), result.text); state = remember(state, skill, own); return done(result.choices, { ask: result.ask, next: waiting }); }

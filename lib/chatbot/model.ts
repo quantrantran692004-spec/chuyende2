@@ -1,5 +1,5 @@
 /**
- * Gọi OpenAI, Anthropic Claude hoặc Google Gemini theo cùng một kiểu: gửi hội thoại kèm danh sách công cụ,
+ * Gọi Grok, OpenAI, Anthropic Claude hoặc Google Gemini theo cùng một kiểu: gửi hội thoại kèm danh sách công cụ,
  * nhận về câu trả lời và các công cụ mô hình muốn dùng. Chỉ chạy ở máy chủ.
  *
  * Mỗi nhà cung cấp bắt gửi lại nguyên văn lượt trước của mô hình (kể cả phần suy nghĩ đã ký),
@@ -7,7 +7,7 @@
  */
 import { HttpError } from "@/lib/auth/current-user";
 
-export type AiProviderName = "openai" | "anthropic" | "gemini";
+export type AiProviderName = "xai" | "openai" | "anthropic" | "gemini";
 export type AiSettings = { provider: AiProviderName; model: string; apiKey: string };
 export type ChatMessage = { role: "user" | "assistant"; content: string };
 export type ToolSpec = { name: string; description: string; parameters: { type: "object"; properties: Record<string, unknown>; required: string[] } };
@@ -16,10 +16,11 @@ export type ToolOutput = { call: ToolCall; output: unknown; failed?: boolean };
 export type Turn = { text: string; calls: ToolCall[] };
 export type ModelSession = { next(signal: AbortSignal): Promise<Turn>; addResults(results: ToolOutput[]): void };
 
-export const PROVIDER_NAMES: Record<AiProviderName, string> = { openai: "OpenAI", anthropic: "Anthropic Claude", gemini: "Google Gemini" };
+export const PROVIDER_NAMES: Record<AiProviderName, string> = { xai: "Grok", openai: "OpenAI", anthropic: "Anthropic Claude", gemini: "Google Gemini" };
 
-/** Model gợi ý; cũng là model dự phòng khi model đã lưu bị nhà cung cấp ngừng. */
+/** Model gợi ý; cũng là model thay thế khi model đã lưu bị nhà cung cấp ngừng. */
 export const SUGGESTED_MODELS: Record<AiProviderName, string> = {
+  xai: "grok-4.3",
   openai: "gpt-6-luna",
   anthropic: "claude-haiku-5-5",
   gemini: "gemini-3.8-flash",
@@ -27,26 +28,31 @@ export const SUGGESTED_MODELS: Record<AiProviderName, string> = {
 
 /** Đoán nhà cung cấp từ dạng key để người dùng chỉ cần dán key. Key Gemini tạo từ 28/5/2026 mở đầu bằng "AQ.", key cũ bằng "AIza". */
 export function providerOfKey(key: string): AiProviderName | null {
+  if (key.startsWith("xai-")) return "xai";
   if (key.startsWith("sk-ant-")) return "anthropic";
   if (key.startsWith("sk-")) return "openai";
   if (/^(AIza|AQ\.)/.test(key)) return "gemini";
   return null;
 }
 
-export const UNKNOWN_KEY = "Chưa nhận ra key này. Dùng được key của OpenAI (sk-…), Claude (sk-ant-…) hoặc Gemini (AQ.… hoặc AIza…).";
+/** Groq là công ty khác, tên gần giống nên hay lấy nhầm key. */
+export const unknownKey = (key: string) => key.startsWith("gsk_")
+  ? "Đây là key của Groq, tên gần giống nhưng không phải Grok. Key Grok bắt đầu bằng xai-, tạo ở console.x.ai."
+  : "Chưa nhận ra key này. Dùng được key của Grok (xai-…), OpenAI (sk-…), Claude (sk-ant-…) hoặc Gemini (AQ.… hoặc AIza…).";
 
 /** Gồm cả phần suy nghĩ của mô hình, nên không đặt sát độ dài câu trả lời. */
 const MAX_OUTPUT_TOKENS = 8000;
 
 class ProviderError extends HttpError {
-  constructor(message: string, public kind: "model" | "encrypted" | "retry" | "other" = "other") { super(502, message); }
+  constructor(message: string, public kind: "model" | "encrypted" | "retry" | "key" | "other" = "other") { super(502, message); }
 }
 
 /** Không bao giờ đưa nguyên văn lỗi ra ngoài: có nhà cung cấp nhắc lại một phần key trong đó. */
 export function explainFailure(status: number, body: string) {
-  if (status === 401 || status === 403 || /api[_ ]key[_ ](not valid|invalid)|API_KEY_INVALID/i.test(body))
-    return new ProviderError("Key AI không đúng hoặc đã bị khóa. Hãy gắn key khác.");
-  if (/insufficient_quota|credit balance|billing/i.test(body)) return new ProviderError("Key AI đã hết tiền hoặc hết hạn mức. Hãy nạp thêm hoặc gắn key khác.");
+  // Có nhà cung cấp báo hết tiền bằng mã 403, nên phải xét trước key sai.
+  if (status === 402 || /insufficient_quota|credit balance|billing|\bcredits\b|spending limit/i.test(body)) return new ProviderError("Key AI đã hết tiền hoặc hết hạn mức. Hãy nạp thêm hoặc gắn key khác.", "key");
+  if (status === 401 || status === 403 || /api[_ ]key[_ ](not valid|invalid)|(incorrect|invalid) api key|API_KEY_INVALID/i.test(body))
+    return new ProviderError("Key AI không đúng hoặc đã bị khóa. Hãy gắn key khác.", "key");
   if (status === 404 || /model_not_found|model.{0,80}(does not exist|not found|no longer available)/i.test(body))
     return new ProviderError("Model AI đã lưu không còn dùng được. Hãy chọn model khác ở phần gắn key.", "model");
   if (status === 400 && /encrypted/i.test(body)) return new ProviderError("Model AI này không hỗ trợ.", "encrypted");
@@ -65,11 +71,24 @@ async function call(url: string, headers: Record<string, string>, signal: AbortS
       if (failure.kind !== "retry" || attempt) throw failure;
     } catch (error) {
       if (error instanceof HttpError) throw error;
-      if (signal.aborted) throw new HttpError(504, "AI trả lời quá lâu. Hãy thử lại hoặc chia nhỏ yêu cầu.");
-      if (attempt) throw new HttpError(502, "Không kết nối được nhà cung cấp AI. Hãy thử lại.");
+      if (signal.aborted) throw new ProviderError("AI trả lời quá lâu. Hãy thử lại hoặc chia nhỏ yêu cầu.", "retry");
+      if (attempt) throw new ProviderError("Không kết nối được nhà cung cấp AI. Hãy thử lại.", "retry");
     }
     await new Promise(resolve => setTimeout(resolve, 1500));
   }
+}
+
+/** Key vừa lỗi thì nghỉ một lúc để các câu sau được trả lời ngay, không phải chờ nó lỗi lại. Mỗi máy chủ tự nhớ. */
+const resting = new Map<string, { until: number; reason: string }>();
+export function restKey(settings: AiSettings, error: unknown) {
+  if (!(error instanceof ProviderError) || (error.kind !== "key" && error.kind !== "retry")) return;
+  resting.set(settings.apiKey, { until: Date.now() + (error.kind === "key" ? 5 : 1) * 60_000, reason: error.message });
+}
+/** Lý do key đang nghỉ, hoặc undefined khi dùng được. */
+export function whyResting(settings: AiSettings) {
+  const rest = resting.get(settings.apiKey);
+  if (rest && rest.until > Date.now()) return rest.reason;
+  resting.delete(settings.apiKey);
 }
 
 const post = (url: string, headers: Record<string, string>, body: unknown, signal: AbortSignal) => call(url, headers, signal, body);
@@ -77,8 +96,12 @@ const post = (url: string, headers: Record<string, string>, body: unknown, signa
 export type ModelChoice = { id: string; label: string };
 type Listed = { id: string; name?: string; ends?: string | null; gone?: boolean };
 
+const XAI = "https://api.grok.com/v1";
+
 /** Hỏi nhà cung cấp xem key này gọi được những model nào. */
 const LISTS: Record<AiProviderName, (key: string, signal: AbortSignal) => Promise<Listed[]>> = {
+  xai: async (key, signal) => ((await call(XAI + "/models", { authorization: "Bearer " + key }, signal)).data as any[])
+    .sort((a, b) => b.created - a.created).map(m => ({ id: m.id })),
   openai: async (key, signal) => ((await call("https://api.openai.com/v1/models", { authorization: "Bearer " + key }, signal)).data as any[])
     .sort((a, b) => b.created - a.created).map(m => ({ id: m.id, ends: m.shutdown_date })),
   anthropic: async (key, signal) => ((await call("https://api.anthropic.com/v1/models?limit=1000", { "x-api-key": key, "anthropic-version": "2023-06-01" }, signal)).data as any[])
@@ -86,9 +109,9 @@ const LISTS: Record<AiProviderName, (key: string, signal: AbortSignal) => Promis
   gemini: async (key, signal) => ((await call("https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000", { "x-goog-api-key": key }, signal)).models as any[])
     .filter(m => m.supportedGenerationMethods?.includes("generateContent")).map(m => ({ id: m.name.replace(/^models\//, ""), name: m.displayName })),
 };
-const CHAT_MODELS: Record<AiProviderName, RegExp> = { openai: /^(gpt-|o\d)/, anthropic: /^claude-/, gemini: /^gemini-/ };
+const CHAT_MODELS: Record<AiProviderName, RegExp> = { xai: /^grok-\d/, openai: /^(gpt-|o\d)/, anthropic: /^claude-/, gemini: /^gemini-/ };
 /** Model làm ảnh, giọng nói, tìm kiếm… và các bản đóng băng theo ngày: không dùng cho trợ lý. */
-const OTHER_MODELS = /audio|realtime|transcri|tts|image|live|search|embed|moderation|instruct|codex|research|robotics|computer|preview|-exp|-latest|chat-|-\d{4}-\d{2}-\d{2}$|-\d{4}$|-00\d$/;
+const OTHER_MODELS = /multi-agent|audio|realtime|transcri|tts|image|live|search|embed|moderation|instruct|codex|research|robotics|computer|preview|-exp|-latest|chat-|-\d{4}-\d{2}-\d{2}$|-\d{4}$|-00\d$/;
 
 export async function listModels(provider: AiProviderName, apiKey: string): Promise<ModelChoice[]> {
   const now = new Date().toISOString(), best = SUGGESTED_MODELS[provider];
@@ -100,7 +123,7 @@ export async function listModels(provider: AiProviderName, apiKey: string): Prom
 
 export function openSession(settings: AiSettings, system: string, tools: ToolSpec[], history: ChatMessage[]): ModelSession {
   let model = settings.model;
-  const adapter = { openai, anthropic, gemini }[settings.provider];
+  const adapter = { xai, openai, anthropic, gemini }[settings.provider];
   if (!adapter) throw new HttpError(400, "Nhà cung cấp AI đã lưu không còn được hỗ trợ. Hãy gắn lại key.");
   const session = adapter(settings.apiKey, system, tools, history);
   return {
@@ -126,18 +149,19 @@ type Adapter = (key: string, system: string, tools: ToolSpec[], history: ChatMes
 
 const parseArgs = (text: string) => { try { return JSON.parse(text || "{}"); } catch { return null; } };
 
-/** Dùng Responses API: Chat Completions không cho model suy luận gọi công cụ. */
-const openai: Adapter = (key, system, tools, history) => {
-  let input: any[] = history.map(({ role, content }) => ({ role, content }));
+/** Dùng Responses API: Chat Completions không cho model suy luận của OpenAI gọi công cụ, còn Grok thì đã ngừng phát triển. */
+const responses = (grok: boolean): Adapter => (key, system, tools, history) => {
+  // Tài liệu Grok đặt phần hướng dẫn thành lượt "system", không nhắc tới "instructions".
+  let input: any[] = [...(grok ? [{ role: "system", content: system }] : []), ...history.map(({ role, content }) => ({ role, content }))];
   let keepReasoning = true;
   return {
     async next(model, signal) {
-      const thinks = /^(gpt-([5-9]|\d\d)|o\d)/.test(model);
-      const ask = () => post("https://api.openai.com/v1/responses", { authorization: "Bearer " + key }, {
-        model, instructions: system, input, store: false, max_output_tokens: MAX_OUTPUT_TOKENS,
-        tools: tools.map(tool => ({ type: "function", strict: false, ...tool })),
+      const thinks = (grok ? /^grok-(4\.[3-9]|[5-9])(?!\d)/ : /^(gpt-([5-9]|\d\d)|o\d)/).test(model);
+      const ask = () => post((grok ? XAI : "https://api.openai.com/v1") + "/responses", { authorization: "Bearer " + key }, {
+        model, ...(grok ? {} : { instructions: system }), input, store: false, max_output_tokens: MAX_OUTPUT_TOKENS,
+        tools: tools.map(tool => ({ type: "function", ...(grok ? {} : { strict: false }), ...tool })),
         ...(thinks ? { reasoning: { effort: "low" } } : {}),
-        // Không lưu hội thoại ở OpenAI nên phải tự mang theo phần suy nghĩ đã mã hóa.
+        // Không lưu hội thoại ở nhà cung cấp nên phải tự mang theo phần suy nghĩ đã mã hóa.
         ...(thinks && keepReasoning ? { include: ["reasoning.encrypted_content"] } : {}),
       }, signal);
       let answer: any;
@@ -160,6 +184,8 @@ const openai: Adapter = (key, system, tools, history) => {
     },
   };
 };
+
+const xai = responses(true), openai = responses(false);
 
 const anthropic: Adapter = (key, system, tools, history) => {
   const messages: any[] = history.map(({ role, content }) => ({ role, content }));
@@ -216,5 +242,6 @@ const gemini: Adapter = (key, system, tools, history) => {
 export async function tryKey(settings: AiSettings) {
   const tool: ToolSpec = { name: "xem_gio", description: "Xem giờ hiện tại.", parameters: { type: "object", properties: { mui_gio: { type: "string", description: "Múi giờ" } }, required: [] } };
   const turn = await openSession(settings, "Trả lời thật ngắn bằng tiếng Việt.", [tool], [{ role: "user", content: "Chào bạn, bạn sẵn sàng chưa?" }]).next(AbortSignal.timeout(30000));
+  resting.delete(settings.apiKey); // vừa nạp thêm tiền thì dùng lại được ngay
   return turn.text.slice(0, 200) || "Sẵn sàng.";
 }

@@ -6,7 +6,7 @@ import { EVERYONE, STAFF } from "@/lib/chatbot/tool";
 import { classPageHref, classPages } from "@/lib/common/class-menu";
 import { formatDate, formatTime, getVietnameseWeekday, WEEKDAY_NAMES } from "@/lib/common/format-display";
 
-export type Said = { text: string; links?: { label: string; href: string }[]; choices?: string[]; /** Kèm nút chọn file danh sách và tải file mẫu cho loại tài khoản này. */ upload?: "student" | "lecturer" };
+export type Said = { text: string; links?: { label: string; href: string }[]; choices?: string[]; /** Câu trả lời soạn sẵn cho một câu hỏi: có AI ngoài thì để AI trả lời, dùng câu này làm ghi chú. */ fact?: true; /** Kèm nút chọn file danh sách và tải file mẫu cho loại tài khoản này. */ upload?: "student" | "lecturer" };
 
 /** Trang trong web, theo chữ người dùng hay gọi. */
 const PAGES: [roles: UserRole[], words: string, label: string, href: string][] = [
@@ -44,8 +44,8 @@ const ANSWERS: [roles: UserRole[], on: (h: (source: string) => boolean) => boole
   [STAFF, h => h("khong co dien_thoai|khong mang dien_thoai|het pin|quen dien_thoai|hong dien_thoai|khong quet duoc|chua co tai_khoan"), "Bạn nhắn: “Ghi Lan có mặt buổi hôm nay lớp CS101”, hoặc bấm ghi tay trong Bảng điểm danh của buổi. Người chưa có tài khoản thì gửi yêu cầu ngoài danh sách từ trang quét, bạn duyệt sau."],
   [STAFF, h => h("nhap|import|them") && h("excel|file") && h("sinh_vien|danh_sach|lop|diem"), "Gửi thẳng file Excel vào đây (bấm biểu tượng kẹp giấy) hoặc dán danh sách, mỗi dòng một người. Mình kiểm tra từng dòng, báo dòng sai, rồi tạo tài khoản, thêm vào lớp hoặc nhập điểm theo đúng câu bạn nhắn kèm.", [{ label: "Danh sách lớp", href: "/giang-vien/lop" }]],
   [["lecturer"], h => h("(?:tao|mo|lap|them)(?: (?:cho|toi|mot|1|moi|them|giup|cai|gium|minh|em|dum))* (?:lop|\\{lop\\})") && !h("gia_han|phut|si_so|qr|diem_danh|bai|bai_tap|lich|lich_hoc|lich_thi|thong_bao|buoi|sinh_vien|\\{nguoi\\}|phong|\\{email\\}|lai|\\S*\\d{6,}|tai_khoan|diem|thi|vao|ban"), "Lớp học phần do quản trị tạo và giao cho bạn. Khi đã có lớp, bạn quản lý toàn bộ: sinh viên, điểm danh, điểm, bài tập, lịch, thông báo.", [{ label: "Lớp của tôi", href: "/giang-vien/lop" }]],
-  [["admin"], h => h("key|api|openai|gemini|claude|chatgpt|gpt") , "Mình chạy được ngay trong web, không cần key. Key chỉ là dự phòng cho câu mình chưa hiểu; dán key của OpenAI, Claude hoặc Gemini ở Cấu hình AI.", [{ label: "Cấu hình AI", href: "/quan-tri/ai" }]],
-  [EVERYONE, h => h("key|api|openai|gemini|claude|chatgpt|gpt"), "Mình chạy được ngay trong web, không cần key. Key chỉ là dự phòng cho câu mình chưa hiểu; muốn gắn thì bấm biểu tượng chìa khóa ở trên."],
+  [["admin"], h => h("key|api|grok|openai|gemini|claude|chatgpt|gpt") , "Mình chạy được ngay trong web, không cần key. Có key thì câu hỏi do AI ngoài trả lời, key lỗi hay hết lượt thì mình tự trả lời; dán key của Grok, OpenAI, Claude hoặc Gemini ở Cấu hình AI.", [{ label: "Cấu hình AI", href: "/quan-tri/ai" }]],
+  [EVERYONE, h => h("key|api|grok|openai|gemini|claude|chatgpt|gpt"), "Mình chạy được ngay trong web, không cần key. Có key thì câu hỏi do AI ngoài trả lời, key lỗi hay hết lượt thì mình tự trả lời; muốn gắn thì bấm biểu tượng chìa khóa ở trên."],
   [["admin"], h => h("du_lieu mau"), "Dữ liệu mẫu chỉ dùng để chạy thử khi cơ sở dữ liệu còn trống, nên mình chỉ mở trang cho bạn.", [{ label: "Dữ liệu mẫu", href: "/quan-tri/du-lieu-mau" }]],
   [["lecturer"], h => h("mo_khoa|khoa|dinh chi") && h("tai_khoan") && !h("khoa_"), "Khóa và mở khóa tài khoản là việc của quản trị. Bạn có thể gỡ sinh viên khỏi lớp mình dạy."],
   [["student"], h => h("(?:sua|doi|cap nhat)") && h("ngay_sinh|ho ten|ten|ma sinh_vien|email|sdt_|ho_so|thong tin|lop hanh chinh") && !h("bai|lop"), "Thông tin hồ sơ do giảng viên hoặc quản trị sửa, bạn nhắn thầy cô phụ trách lớp. Bạn tự đổi được ảnh và mật khẩu.", [{ label: "Hồ sơ cá nhân", href: "/ca-nhan/ho-so" }]],
@@ -93,7 +93,7 @@ export function guide(q: Query, options: { lop?: string; picked?: string }): Sai
     return { text: "Ảnh lúc quét nằm cạnh ảnh hồ sơ trong trang Duyệt điểm danh, bạn so rồi bấm duyệt hoặc từ chối tại đó.", links: [options.lop ? { label: review.label, href: classPageHref(options.lop, review) } : { label: review.label, href: "/giang-vien/duyet" }] };
   const known = !talks && ANSWERS.find(([roles, on]) => roles.includes(role) && on(h));
   // Câu giao việc rõ ràng thì để việc đó chạy; chỉ trả lời quy định khi hỏi cách làm, hỏi vì sao, hoặc không có việc nào khớp.
-  if (known && (how || !options.picked || h("tai_sao|quy dinh|cong thuc|cach tinh|tinh(?: \\S+){0,3} (?:the_nao|ra sao|lam_sao)|la gi|key|du_lieu mau|(?:bao_nhieu|may)(?: buoi)? (?:thi_?|la|moi|se)(?: bi)? cam|bao_nhieu(?: buoi)? thi_? bi|thi_?(?: \\S+){0,4} (?:the_nao|lam_sao|sao)") || ALWAYS.has(known[2]))) return { text: known[2], links: known[3] };
+  if (known && (how || !options.picked || h("tai_sao|quy dinh|cong thuc|cach tinh|tinh(?: \\S+){0,3} (?:the_nao|ra sao|lam_sao)|la gi|key|du_lieu mau|(?:bao_nhieu|may)(?: buoi)? (?:thi_?|la|moi|se)(?: bi)? cam|bao_nhieu(?: buoi)? thi_? bi|thi_?(?: \\S+){0,4} (?:the_nao|lam_sao|sao)") || ALWAYS.has(known[2]))) return { text: known[2], links: known[3], fact: true };
 
   const opening = role === "admin" && h("(?:trang thai|tinh trang|kiem_tra|xem) he thong") || h("(?:mo|vao|den|chuyen den|chuyen sang|dua toi (?:den|toi)|di den|cho toi (?:vao|den))(?: \\S+)? (?:trang|muc|phan|menu|tab)|link|duong dan|o_dau|cho_? nao|trang nao|muc nao") && (h("trang|muc|link|duong dan|menu|tab") || !h("(?:hoc|thi|day|lop|phong)(?: \\{lop\\})? o_dau"));
   if (opening) {
