@@ -45,13 +45,15 @@ async function read(text: string, world: World, fixTypos = false): Promise<Read>
       peopleMarks = [...peopleMarks, ...more].sort((a, b) => a.from - b.from);
     }
   }
-  const marks = [...classMarks, ...peopleMarks].sort((a, b) => a.from - b.from), s = new Sentence(text, words, marks, fixTypos);
+  const marks = [...classMarks, ...peopleMarks].sort((a, b) => a.from - b.from), typed = new Sentence(text, words, marks), fixed = new Sentence(text, words, marks, true);
+  // Sửa lỗi gõ ngay khi nhờ vậy mà ghép được cụm quen thuộc ("diem dnah" → điểm danh); còn lại chỉ sửa khi câu gốc không hiểu được.
+  const compounds = (s: Sentence) => s.t.split(" ").filter(word => /[a-z]_[a-z]/.test(word)).length, s = fixTypos || compounds(fixed) > compounds(typed) ? fixed : typed;
   return { words, marks, s, q: { s, head: headOf(s.t), role: world.role, now: world.now, rooms: world.rooms } };
 }
 
 /** Chỉ tải danh sách người khi câu có vẻ nhắc tới ai đó. */
 function mayNamePerson(words: Word[]) {
-  return words.some((word, index) => word.entity?.kind === "email" || /^[a-z]{2,5}\d{5,}$/.test(word.text) || (index > 0 && /^\p{Lu}\p{Ll}/u.test(word.raw))
+  return words.some((word, index) => word.entity?.kind === "email" || /^[a-z]{2,5}\d{5,}$/.test(word.text) || /^\p{Lu}\p{Ll}/u.test(word.raw)
     || /^(ban|sv|vien|em|cho|cua|ten|nguoi|co|thay|gv|bn|tim|khoa|xoa|go|sua|ghi|va|diem|duyet|mk|pass|khau|lan|thi|vang|nghi)$/.test(word.text) || /^\d/.test(word.text)) && words.length > 1;
 }
 
@@ -104,10 +106,13 @@ export async function understand(text: string, world: World, memory: Memory = {}
   if (skill && !VAGUE.has(skill.id)) return await fill(skill, {}, now, world, memory);
   // Không luật nào chắc chắn: so với các câu mẫu. Chỉ tự làm khi rất giống và là việc tra cứu.
   const near = nearest(now.s.t, world.role);
-  if (near[0] && near[0].score >= (skill ? 0.72 : 0.6) && near[0].score - (near[1]?.score ?? 0) >= 0.08 && READ_ONLY.has(near[0].skill.tool) && !ASKED_IF_DONE.test(now.q.head)) return await fill(near[0].skill, {}, now, world, memory);
+  if (near[0] && near[0].score >= (skill ? 0.72 : 0.6) && near[0].score - (near[1]?.score ?? 0) >= 0.08 && READ_ONLY.has(near[0].skill.tool) && keepsNames(near[0].skill, now) && !ASKED_IF_DONE.test(now.q.head)) return await fill(near[0].skill, {}, now, world, memory);
   if (skill) return await fill(skill, {}, now, world, memory);
   return { kind: "unknown", near: near.filter(item => item.score >= 0.22).slice(0, 3).map(item => item.skill) };
 }
+
+/** Câu có nhắc tới người mà việc này không dùng tới người thì chắc chắn chưa đúng ý. */
+const keepsNames = (skill: Skill, now: Read) => !now.marks.some(mark => mark.entity.kind === "nguoi") || Object.values(skill.fields ?? {}).some(field => /nguoi|giang_vien/.test(field.kind));
 
 const firstClass = (now: Read, world: World) => {
   const found = now.marks.find(mark => mark.entity.kind === "lop")?.entity.found as ClassInfo[] | undefined;

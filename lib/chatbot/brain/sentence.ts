@@ -14,7 +14,7 @@ export type Mark = { from: number; to: number; entity: Entity };
 const SHORT: Record<string, string> = {
   dd: "diem danh", sv: "sinh vien", svien: "sinh vien", hs: "sinh vien", hsinh: "sinh vien", gv: "giang vien", gvien: "giang vien", ko: "khong", k: "khong", kh: "khong", hok: "khong", hong: "khong", khg: "khong", kg: "khong", hem: "khong",
   dc: "duoc", dk: "duoc", duocj: "duoc", bnh: "bao nhieu", bnhieu: "bao nhieu", nhiu: "nhieu", nh: "nhieu", ng: "nguoi", ngta: "nguoi", r: "roi", ruj: "roi", lm: "lam", vs: "voi", ntn: "nhu the nao", trc: "truoc", hnay: "hom nay", hqua: "hom qua",
-  mn: "moi nguoi", tkb: "thoi khoa bieu", bt: "bai tap", btvn: "bai tap", btl: "bai tap", kt: "kiem tra", ktra: "kiem tra", gk: "giua ky", ck: "cuoi ky", qt: "qua trinh", cc: "chuyen can", sdt: "so dien thoai", dt: "dien thoai",
+  mn: "moi nguoi", tkb: "thoi khoa bieu", bt: "bai tap", btvn: "bai tap", btl: "bai tap", kt: "kiem tra", ktra: "kiem tra", gk: "giua ky", ck: "cuoi ky", qt: "qua trinh", cc: "chuyen can", sdt: "sdt_", dt: "dien thoai",
   mk: "mat khau", pass: "mat khau", password: "mat khau", pw: "mat khau", tk: "tai khoan", acc: "tai khoan", account: "tai khoan", tb: "thong bao", ds: "danh sach", list: "danh sach", hp: "hoc phan", hk: "hoc ky", ki: "ky", hki: "hoc ky",
   add: "them", del: "xoa", delete: "xoa", remove: "xoa", edit: "sua", update: "sua", export: "xuat", download: "tai", down: "tai", import: "nhap", xls: "excel", xlsx: "excel", exel: "excel", exell: "excel", ecxel: "excel", show: "xem", check: "kiem tra", open: "mo", close: "dong",
   qrcode: "qr", mqr: "ma qr", stt: "trang thai", tc: "tin chi", ph: "phut", phuts: "phut", min: "phut", minutes: "phut", cn: "chu nhat", zup: "giup", dum: "giup", gium: "giup", j: "gi", z: "vay", v: "vay", dag: "dang", nha: "nhe", nghj: "nghi",
@@ -23,13 +23,13 @@ const SHORT: Record<string, string> = {
 
 /** Chữ có dấu khác nghĩa hẳn khi bỏ dấu; chỉ dùng được khi người dùng có gõ dấu. */
 const TONED: Record<string, string> = {
-  "thì": "thi_", "máy": "thiet bi", "đó": "do_", "đấy": "do_", "ấy": "do_", "này": "nay_", "đây": "day_", "thầy": "giang vien", "cô": "giang vien", "chờ": "cho_", "đợi": "cho_", "chiếu": "chieu_", "mày": "ban", "tớ": "toi", "tui": "toi",
+  "thì": "thi_", "vàng": "vang_", "tối": "toi_", "đã": "da", "máy": "thiet bi", "đó": "do_", "đấy": "do_", "ấy": "do_", "này": "nay_", "đây": "day_", "thầy": "giang vien", "cô": "giang vien", "chờ": "cho_", "đợi": "cho_", "chiếu": "chieu_", "mày": "ban", "tớ": "toi", "tui": "toi",
   "đâu": "dau_", "ví": "vi_", "bảo": "bao_", "đề": "de_", "đồng": "dong_", "thôi": "thoi_", "sổ": "so_", "chỉ": "chi_", "đỗ": "do__", "nốt": "not_", "dùng": "dung_", "đừng": "dung", "đúng": "dung__", "bận": "ban_", "nhưng": "nhung_",
 };
 
 /** Cụm nhiều từ gộp thành một, để "điểm danh" không lẫn với "điểm". Cụm dài đứng trước. */
 const PHRASES: [words: string, token: string][] = [
-  ["lop hoc phan", "lop"], ["lop tin chi", "lop"], ["thoi khoa bieu", "lich_hoc"], ["lich giang day", "lich_hoc"], ["so dien thoai", "dien_thoai"], ["dien thoai", "dien_thoai"], ["bao gio", "khi_nao"], ["khi nao", "khi_nao"], ["luc nao", "khi_nao"], ["may gio", "may_gio"],
+  ["lop hoc phan", "lop"], ["lop tin chi", "lop"], ["thoi khoa bieu", "lich_hoc"], ["lich giang day", "lich_hoc"], ["so dien thoai", "sdt_"], ["so dt", "sdt_"], ["thoi tiet", "thoi_tiet"], ["dien thoai", "dien_thoai"], ["bao gio", "khi_nao"], ["khi nao", "khi_nao"], ["luc nao", "khi_nao"], ["may gio", "may_gio"],
   ["diem danh", "diem_danh"], ["sinh vien", "sinh_vien"], ["hoc sinh", "sinh_vien"], ["hoc vien", "sinh_vien"], ["giang vien", "giang_vien"], ["giao vien", "giang_vien"], ["thay co", "giang_vien"], ["hoc phan", "hoc_phan"], ["mon hoc", "mon"], ["hoc ky", "hoc_ky"], ["hoc ki", "hoc_ky"],
   ["ky hoc", "hoc_ky"], ["ki hoc", "hoc_ky"], ["hoc ky", "hoc_ky"], ["lich thi", "lich_thi"], ["lich hoc", "lich_hoc"], ["lich day", "lich_hoc"], ["thong bao", "thong_bao"], ["bai tap", "bai_tap"], ["mat khau", "mat_khau"], ["tai khoan", "tai_khoan"], ["thiet bi", "thiet_bi"],
   ["chuyen can", "chuyen_can"], ["kiem tra", "kiem_tra"], ["qua trinh", "qua_trinh"], ["giua ky", "qua_trinh"], ["cuoi ky", "cuoi_ky"], ["co mat", "co_mat"], ["co phep", "co_phep"], ["khong phep", "khong_phep"], ["xin phep", "xin_phep"], ["danh sach", "danh_sach"], ["luu tru", "luu_tru"],
@@ -39,12 +39,12 @@ const PHRASES: [words: string, token: string][] = [
   ["ban do", "ban do_"], ["ban ay", "ban do_"], ["nguoi do", "ban do_"], ["nguoi ay", "ban do_"], ["em do", "ban do_"], ["em ay", "ban do_"], ["sinh_vien do", "ban do_"], ["sinh_vien nay", "ban do_"], ["ban nay", "ban do_"], ["ban nay_", "ban do_"], ["em nay", "ban do_"], ["sinh_vien do_", "ban do_"], ["sinh_vien nay_", "ban do_"], ["em nay_", "ban do_"], ["lop do", "lop do_"], ["lop ay", "lop do_"], ["lop day", "lop do_"], ["lop tren", "lop do_"], ["lop vua roi", "lop do_"], ["lop nay", "lop nay_"], ["lop hien tai", "lop nay_"], ["mon nay", "lop nay_"], ["mon nay_", "lop nay_"], ["buoi do", "buoi do_"], ["buoi ay", "buoi do_"], ["buoi nay", "buoi nay_"], ["bai do", "bai do_"], ["bai nay", "bai nay_"],
   ["o dau", "o_dau"], ["o dau_", "o_dau"], ["lam sao", "lam_sao"], ["lam the nao", "lam_sao"], ["nhu the nao", "the_nao"], ["the nao", "the_nao"], ["vi sao", "tai_sao"], ["tai sao", "tai_sao"], ["huong dan", "huong_dan"], ["ngay sinh", "ngay_sinh"], ["sinh ngay", "ngay_sinh"], ["dia chi", "dia_chi"], ["dang nhap", "dang_nhap"], ["dang xuat", "dang_xuat"], ["dang ky", "dang_ky"], ["dang ki", "dang_ky"],
   ["du lieu", "du_lieu"], ["tham gia", "vao"], ["ghi danh", "vao"], ["vang mat", "vang"], ["nghi hoc", "vang"], ["cup hoc", "vang"], ["bo hoc", "vang"], ["tron hoc", "vang"], ["bung hoc", "vang"], ["bo tiet", "vang"], ["khong di hoc", "vang"], ["khong den lop", "vang"], ["khong toi lop", "vang"], ["khong co_mat", "vang"], ["khong diem_danh", "vang"], ["di hoc du", "du_buoi"], ["di hoc day du", "du_buoi"], ["khong vang buoi nao", "du_buoi"], ["khong nghi buoi nao", "du_buoi"], ["chua vang buoi nao", "du_buoi"], ["chua nghi buoi nao", "du_buoi"], ["du buoi", "du_buoi"], ["day du", "du_buoi"], ["di hoc", "di_hoc"],
-  ["phan cong", "phan_cong"], ["phu trach", "phu_trach"], ["toi da", "toi_da"], ["mac dinh", "mac_dinh"], ["trung binh", "trung_binh"], ["xep loai", "xep_loai"], ["khong phai", "khong_phai"], ["ket thuc", "ket_thuc"], ["bat dau", "bat_dau"], ["cap lai", "cap_lai"], ["dat lai", "cap_lai"], ["reset", "cap_lai"], ["mo khoa", "mo_khoa"], ["gan nhat", "gan_nhat"], ["moi nhat", "gan_nhat"], ["vua roi", "gan_nhat"], ["gan day", "gan_day"], ["sap toi", "sap_toi"], ["sap den", "sap_toi"], ["tuan sau", "tuan_sau"], ["tuan toi", "tuan_sau"], ["tuan nay", "tuan_nay"], ["tuan nay_", "tuan_nay"], ["ten ma", "ten ma"],
+  ["phan cong", "phan_cong"], ["phu trach", "phu_trach"], ["toi da", "toi_da"], ["toi_ da", "toi_da"], ["toi_ thieu", "toi thieu"], ["mac dinh", "mac_dinh"], ["trung binh", "trung_binh"], ["xep loai", "xep_loai"], ["khong phai", "khong_phai"], ["ket thuc", "ket_thuc"], ["bat dau", "bat_dau"], ["cap lai", "cap_lai"], ["dat lai", "cap_lai"], ["reset", "cap_lai"], ["mo khoa", "mo_khoa"], ["gan nhat", "gan_nhat"], ["moi nhat", "gan_nhat"], ["vua roi", "gan_nhat"], ["gan day", "gan_day"], ["sap toi", "sap_toi"], ["sap den", "sap_toi"], ["tuan sau", "tuan_sau"], ["tuan toi", "tuan_sau"], ["tuan nay", "tuan_nay"], ["tuan nay_", "tuan_nay"], ["ten ma", "ten ma"],
 ];
 const PHRASE_LIST = PHRASES.map(([words, token]) => ({ words: words.split(" "), token })).sort((a, b) => b.words.length - a.words.length);
 
 /** Từ hay dùng trong câu giao việc; chữ gõ nhầm một ký tự được sửa về đây khi câu chưa hiểu được. */
-const VOCABULARY = new Set(("lop sinh vien giang danh sach diem buoi hoc vang nghi quet diem mo tao them xoa sua doi chuyen gui thong bao bai tap nop han giao cham duyet chap nhan tu choi yeu cau don xin phep lich thi phong tiet thu tuan ngay thang hom nay ngay mai qua mat khau tai khoan khoa cap lai "
+export const VOCABULARY = new Set(("lop sinh vien giang danh sach diem buoi hoc vang nghi quet diem mo tao them xoa sua doi chuyen gui thong bao bai tap nop han giao cham duyet chap nhan tu choi yeu cau don xin phep lich thi phong tiet thu tuan ngay thang hom nay ngay mai qua mat khau tai khoan khoa cap lai "
   + "thiet dien thoai may luu tru khoi phuc chot dong ket thuc gia keo dai xem kiem tra tim kiem liet dem bao nhieu nguoi ban nao chua roi khong duoc excel xuat file bang trinh chuyen can cuoi giua trung binh cao thap nhat ho so thong tin email ngay sinh hoc ky phan tin chi si so toi truong tat ca moi trang quan ly cau hinh "
   + "nhat noi dung tieu de ly nhac nho muon can giup minh toi cho cua trong voi roi sau truoc huong dan cach lam sao nhu the").split(" "));
 
@@ -135,6 +135,7 @@ function canonical(plainWords: Word[], marks: Mark[], fixTypos: boolean): Word[]
     if (text === word.text && !word.entity) {
       const before = words.at(-1)?.text ?? "", after = plainWords[index + 1]?.text ?? "";
       if (lower === "tao" && (accented || /^(cho|cua|bao|giup|voi|la|gium)$/.test(before))) text = "toi";
+      else if (word.text === "sao" && !words.length) text = "tai_sao";
       else if (lower === "khoa" && accented) text = "khoa_";
       else if (lower === "bn") text = /^(co|la|duoc|tong|het|mat|vang|nghi|trong)$/.test(before) ? "bao nhieu" : "ban";
       else if (lower === "tb" && /^(diem)$/.test(before)) text = "trung binh";
@@ -142,13 +143,15 @@ function canonical(plainWords: Word[], marks: Mark[], fixTypos: boolean): Word[]
       else if (word.text === "dk" && /^(vao|lop|mon|hoc)$/.test(after)) text = "dang ky";
       else if (word.text === "ho") text = !after || /^(toi|minh|cai|di|nhe|em|t|voi)$/.test(after) ? "giup" : "ho";
       else if (Object.hasOwn(SHORT, word.text)) text = SHORT[word.text];
-      else if (fixTypos) text = repair(word.text);
+      else if (fixTypos && plain(word.raw) === word.raw.toLowerCase()) text = repair(word.text);
     }
     // Một chữ viết tắt thành nhiều từ: các từ đều trỏ về cùng một chỗ trong câu gốc.
     for (const piece of text.split(" ")) words.push({ ...word, text: piece });
   }
   for (let index = 0; index < words.length; index++) for (const { words: phrase, token } of PHRASE_LIST) {
     if (!phrase.every((piece, offset) => words[index + offset]?.text === piece)) continue;
+    // "tôi đã gửi" gõ không dấu trùng với "tối đa": chỉ là "tối đa" khi theo sau là con số hoặc lớp.
+    if (token === "toi_da" && !/^(\d.*|la|len|thanh|xuong|lop|cua|\{lop\})?$/.test(words[index + 2]?.text ?? "")) continue;
     const first = words[index], last = words[index + phrase.length - 1];
     const merged = token.split(" ").map((text, i, all) => all.length === phrase.length ? { ...words[index + i], text } : { text, raw: "", start: first.start, end: last.end });
     words.splice(index, phrase.length, ...merged);
@@ -160,9 +163,11 @@ function canonical(plainWords: Word[], marks: Mark[], fixTypos: boolean): Word[]
   return words;
 }
 
+/** Tiếng thường gặp nhưng không thuộc việc nào; đừng sửa thành từ gần giống. */
+const ORDINARY = new Set("dich tieng tho van chuyen truyen cuoi nhac phim bong hang tien luong mua ban xong song long duong chan tay mat mau trang sach sang thanh chinh nhin thay nghe hieu biet hoi dap giai phuong trinh kinh te chinh quoc viet trung quan nguyen hoang tran pham dang huynh ngoc thanh phuong thuy linh trang dung tuan cuong hung khanh".split(" "));
 /** Sửa chữ gõ nhầm: hai từ dính nhau, hoặc sai một ký tự và chỉ có đúng một từ gần nhất. */
 function repair(word: string): string {
-  if (word.length < 4 || VOCABULARY.has(word) || !/^[a-z]+$/.test(word)) return word;
+  if (word.length < 4 || VOCABULARY.has(word) || ORDINARY.has(word) || !/^[a-z]+$/.test(word)) return word;
   for (let cut = 2; cut < word.length - 1; cut++) if (VOCABULARY.has(word.slice(0, cut)) && VOCABULARY.has(word.slice(cut))) return word.slice(0, cut) + " " + word.slice(cut);
   const near = [...VOCABULARY].filter(known => known.length >= 3 && oneApart(word, known));
   return near.length === 1 ? near[0] : near.find(known => known[0] === word[0] && known.length === word.length) ?? near.find(known => known[0] === word[0]) ?? word;

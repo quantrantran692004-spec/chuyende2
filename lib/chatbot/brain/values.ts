@@ -32,7 +32,7 @@ export function weekdays(s: Sentence): number[] {
 /** Thứ cần xem lịch, kể cả "hôm nay", "mai". */
 export function weekdayAsked(s: Sentence, now: Date): number | undefined {
   const today = getVietnameseWeekday(now), later = (days: number) => (today - 2 + days + 7) % 7 + 2;
-  if (s.has("hom_nay|bay gio|hien tai|sang nay_?|chieu nay_?|toi nay_?")) return today;
+  if (s.has("hom_nay|bay gio|hien tai|sang nay_?|chieu nay_?|toi_? nay_?")) return today;
   if (s.has("hom_qua")) return later(-1);
   if (s.has("ngay kia|mot nua|ngay mot")) return later(2);
   if (s.has("ngay_mai|mai|sang mai|chieu mai")) return later(1);
@@ -52,10 +52,10 @@ export function dateIn(s: Sentence, now: Date, past = false): string | undefined
     const year = Number(today.slice(0, 4)), found = valid(year, +short[2], +short[1]);
     return found && !past && found < today ? valid(year + 1, +short[2], +short[1]) : found;
   }
-  if (s.has("hom_nay|toi nay_?|chieu nay_?|sang nay_?")) return today;
+  if (s.has("hom_nay|toi_? nay_?|chieu nay_?|sang nay_?")) return today;
   if (s.has("hom_qua")) return dayOf(now, -1);
   if (s.has("ngay kia|ngay mot")) return dayOf(now, 2);
-  if (s.has("ngay_mai|sang mai|chieu mai|toi mai|mai")) return dayOf(now, 1);
+  if (s.has("ngay_mai|sang mai|chieu mai|toi_? mai|mai")) return dayOf(now, 1);
   const ahead = s.find(w(`(?:trong|sau|them|con)? ?(?<v>${NUM}) (?<unit>ngay|tuan)(?: nua| toi| sau)?`));
   if (ahead && !past && s.has(/(sau|trong|nua|toi) ?/)) return dayOf(now, toNumber(ahead.match.groups!.v)! * (ahead.match.groups!.unit === "tuan" ? 7 : 1));
   const day = weekdays(s)[0];
@@ -83,7 +83,7 @@ export function timeIn(s: Sentence): string | undefined {
   if (!match) return s.has("nua dem") ? "23:59" : undefined;
   let hour = +match[1];
   const minute = match[3] ? 30 : +(match[2] ?? 0);
-  if (hour < 12 && s.has("chieu|toi nay_?|toi mai|toi")) if (s.has("chieu") || (hour >= 5 && /(gio|h|\d) toi(?= |$)|toi (nay|mai)/.test(s.t))) hour += 12;
+  if (hour < 12 && s.has("chieu|toi_|toi nay_?|toi mai|toi")) if (s.has("chieu") || (hour >= 5 && /(gio|h|\d) toi_?(?= |$)|toi_? (nay|mai)|(?<![^ ])toi_(?= |$)/.test(s.t))) hour += 12;
   return hour > 23 || minute > 59 ? hour === 24 ? "23:59" : undefined : `${pad(hour)}:${pad(minute)}`;
 }
 

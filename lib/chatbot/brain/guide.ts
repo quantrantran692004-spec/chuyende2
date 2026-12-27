@@ -37,12 +37,12 @@ const ANSWERS: [roles: UserRole[], on: (h: (source: string) => boolean) => boole
   [STAFF, h => h("khong co dien_thoai|khong mang dien_thoai|het pin|quen dien_thoai|hong dien_thoai|khong quet duoc|chua co tai_khoan"), "Bạn nhắn: “Ghi Lan có mặt buổi hôm nay lớp CS101”, hoặc bấm ghi tay trong Bảng điểm danh của buổi. Người chưa có tài khoản thì gửi yêu cầu ngoài danh sách từ trang quét, bạn duyệt sau."],
   [STAFF, h => h("nhap|import|them") && h("excel|file") && h("sinh_vien|danh_sach|lop|diem"), "Danh sách sinh viên: vào lớp, mở **Thêm sinh viên**, tải file mẫu, điền rồi tải lên. Điểm: mở **Sổ điểm** của lớp rồi dán từ Excel vào bảng. Mình không đọc được file đính kèm trong chat.", [{ label: "Danh sách lớp", href: "/giang-vien/lop" }]],
   [STAFF, h => h("mat_khau") && h("excel|file|ca lop|danh_sach|tat_ca|hang loat|xuat"), "Trong Danh sách sinh viên có nút **Xuất file kèm mật khẩu**: web đặt mật khẩu tạm mới cho những người chưa đổi mật khẩu và tải file về.", [{ label: "Danh sách lớp", href: "/giang-vien/lop" }]],
-  [["lecturer"], h => h("(?:tao|mo|lap|them)(?: \\S+){0,3} (?:lop|\\{lop\\})") && !h("qr|diem_danh|bai|lich|buoi|sinh_vien|\\{nguoi\\}|phong|\\{email\\}"), "Lớp học phần do quản trị tạo và giao cho bạn. Khi đã có lớp, bạn quản lý toàn bộ: sinh viên, điểm danh, điểm, bài tập, lịch, thông báo.", [{ label: "Lớp của tôi", href: "/giang-vien/lop" }]],
+  [["lecturer"], h => h("(?:tao|mo|lap|them)(?: \\S+){0,3} (?:lop|\\{lop\\})") && !h("qr|diem_danh|bai|bai_tap|lich|lich_hoc|lich_thi|thong_bao|buoi|sinh_vien|\\{nguoi\\}|phong|\\{email\\}|lai|\\S*\\d{6,}|tai_khoan|diem|thi|vao|ban"), "Lớp học phần do quản trị tạo và giao cho bạn. Khi đã có lớp, bạn quản lý toàn bộ: sinh viên, điểm danh, điểm, bài tập, lịch, thông báo.", [{ label: "Lớp của tôi", href: "/giang-vien/lop" }]],
   [["admin"], h => h("key|api|openai|gemini|claude|chatgpt|gpt") , "Mình chạy được ngay trong web, không cần key. Key chỉ là dự phòng cho câu mình chưa hiểu; dán key của OpenAI, Claude hoặc Gemini ở Cấu hình AI.", [{ label: "Cấu hình AI", href: "/quan-tri/ai" }]],
   [EVERYONE, h => h("key|api|openai|gemini|claude|chatgpt|gpt"), "Mình chạy được ngay trong web, không cần key. Key chỉ là dự phòng cho câu mình chưa hiểu; muốn gắn thì bấm biểu tượng chìa khóa ở trên."],
   [["admin"], h => h("du_lieu mau"), "Dữ liệu mẫu chỉ dùng để chạy thử khi cơ sở dữ liệu còn trống, nên mình chỉ mở trang cho bạn.", [{ label: "Dữ liệu mẫu", href: "/quan-tri/du-lieu-mau" }]],
-  [STAFF, h => h("mo_khoa|khoa|dinh chi") && h("tai_khoan") && !h("khoa_"), "Khóa và mở khóa tài khoản là việc của quản trị. Bạn có thể gỡ sinh viên khỏi lớp mình dạy."],
-  [["student"], h => h("(?:sua|doi|cap nhat)") && h("ngay_sinh|ho ten|ten|ma sinh_vien|email|dien_thoai|ho_so|thong tin|lop hanh chinh") && !h("bai|lop"), "Thông tin hồ sơ do giảng viên hoặc quản trị sửa, bạn nhắn thầy cô phụ trách lớp. Bạn tự đổi được ảnh và mật khẩu.", [{ label: "Hồ sơ cá nhân", href: "/ca-nhan/ho-so" }]],
+  [["lecturer"], h => h("mo_khoa|khoa|dinh chi") && h("tai_khoan") && !h("khoa_"), "Khóa và mở khóa tài khoản là việc của quản trị. Bạn có thể gỡ sinh viên khỏi lớp mình dạy."],
+  [["student"], h => h("(?:sua|doi|cap nhat)") && h("ngay_sinh|ho ten|ten|ma sinh_vien|email|sdt_|ho_so|thong tin|lop hanh chinh") && !h("bai|lop"), "Thông tin hồ sơ do giảng viên hoặc quản trị sửa, bạn nhắn thầy cô phụ trách lớp. Bạn tự đổi được ảnh và mật khẩu.", [{ label: "Hồ sơ cá nhân", href: "/ca-nhan/ho-so" }]],
   [["student"], h => h("(?:sua|nhap|doi|nang|xin|cho)(?: \\S+){0,3} diem") && !h("diem_danh|xem"), "Điểm do giảng viên nhập, mình không sửa được. Thấy sai thì bạn liên hệ giảng viên của lớp."],
   [["student"], h => h("tao|mo|chot|xoa|sua|ghi") && h("qr|buoi|diem_danh|co_mat") && !h("xem"), "Việc này chỉ giảng viên của lớp làm được. Bạn vào điểm danh bằng cách quét mã ở lớp.", [{ label: "Quét mã QR", href: "/diem-danh/quet" }]],
 ];
@@ -72,9 +72,10 @@ export function guide(q: Query, options: { lop?: string; picked?: string }): Sai
   if (/^(?:xac nhan|dong_y|lam di|co|u|uh|yes|dung__?|duyet|chap_nhan)(?: di| nhe| luon)?$/.test(t)) return { text: "Nếu có thẻ xác nhận ở trên thì bạn bấm **Xác nhận** ngay trên thẻ nhé. Việc cần xác nhận mình không tự làm khi chỉ nhắn chữ." };
 
   const how = asksHow(q);
-  const known = ANSWERS.find(([roles, on]) => roles.includes(role) && on(h));
+  const talks = /^(?:gui_thong_bao|thong_bao_truong|sua_thong_bao|sua_thong_bao_truong|giao_bai|nop_bai)$/.test(options.picked ?? "") && !how;
+  const known = !talks && ANSWERS.find(([roles, on]) => roles.includes(role) && on(h));
   // Câu giao việc rõ ràng thì để việc đó chạy; chỉ trả lời quy định khi hỏi cách làm, hỏi vì sao, hoặc không có việc nào khớp.
-  if (known && (how || !options.picked || h("tai_sao|quy dinh|cong thuc|cach tinh|la gi|key|du_lieu mau") || ALWAYS.has(known[2]))) return { text: known[2], links: known[3] };
+  if (known && (how || !options.picked || h("tai_sao|quy dinh|cong thuc|cach tinh|tinh(?: \\S+){0,3} (?:the_nao|ra sao|lam_sao)|la gi|key|du_lieu mau|bao_nhieu(?: buoi)? thi_? bi|thi_?(?: \\S+){0,4} (?:the_nao|lam_sao|sao)") || ALWAYS.has(known[2]))) return { text: known[2], links: known[3] };
 
   const opening = h("(?:mo|vao|den|chuyen den|chuyen sang|dua toi (?:den|toi)|di den|cho toi (?:vao|den))(?: \\S+)? (?:trang|muc|phan|menu|tab)|link|duong dan|o_dau|cho_? nao|trang nao|muc nao") && !h("(?:hoc|thi|day|lop|phong) o_dau");
   if (opening) {

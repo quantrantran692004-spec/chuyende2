@@ -1,6 +1,6 @@
 /** Nhận ra tên lớp và tên người trong câu bằng cách đối chiếu với dữ liệu thật mà người đang hỏi được xem. */
 import { type ClassInfo, key, matchClasses, type Person } from "@/lib/chatbot/context";
-import { type Mark, oneApart, type Word } from "@/lib/chatbot/brain/sentence";
+import { type Mark, oneApart, VOCABULARY, type Word } from "@/lib/chatbot/brain/sentence";
 import { plain } from "@/lib/common/list-search";
 
 const words = (text: string) => plain(text).split(/[^a-z0-9]+/).filter(Boolean);
@@ -26,7 +26,7 @@ export function markClasses(list: Word[], classes: ClassInfo[]): Mark[] {
     const name = key(part.map(word => word.raw).join("")), found = codes.get(name) ?? (name.length > 3 ? subjects.get(name) : undefined) ?? (leads(from) || size === 1 ? initials.get(name) : undefined);
     if (!found || (!/\d/.test(name) && name.length < 3 && !leads(from))) continue;
     // Mã lớp toàn chữ thường gặp ("TIN") thì phải đứng sau chữ "lớp".
-    if (size === 1 && !/\d/.test(name) && !leads(from) && part[0].raw !== part[0].raw.toUpperCase() && !initials.has(name)) continue;
+    if (size === 1 && !/\d/.test(name) && !leads(from) && part[0].raw !== part[0].raw.toUpperCase() && (!initials.has(name) || VOCABULARY.has(name))) continue;
     marks.push({ from, to: from + size, entity: { kind: "lop", found } });
     break;
   }
@@ -57,7 +57,7 @@ export function markClasses(list: Word[], classes: ClassInfo[]): Mark[] {
 /** Đứng ngay trước tên người. */
 const LEAD = new Set("ban sv vien em cho cua ten nguoi co thay chi anh gv bn sinhvien va voi giup".split(" "));
 /** Tên riêng trùng với từ thường: một mình thì chỉ nhận khi viết hoa hoặc có từ dẫn. */
-const COMMON = new Set("thi khoa diem nghi vang hoc mai nam anh hai ba tu bay chin muoi sang chieu toan tin hang ky long dung hien thu tuan nhat dat trang viet hieu minh tien phong quet lop bai ngay co don may buoi ban em nhe di la an binh son ha luong chinh sau".split(" "));
+const COMMON = new Set("bao thi khoa diem nghi vang hoc mai nam anh hai ba tu bay chin muoi sang chieu toan tin hang ky long dung hien thu tuan nhat dat trang viet hieu minh tien phong quet lop bai ngay co don may buoi ban em nhe di la an binh son ha luong chinh sau".split(" "));
 
 /** Người được nhắc trong câu, chỉ trong danh sách đưa vào. */
 export function markPeople(list: Word[], people: Person[], taken: Mark[] = []): Mark[] {
@@ -79,7 +79,12 @@ export function markPeople(list: Word[], people: Person[], taken: Mark[] = []): 
     if (!found.length && size >= 2) found = named.filter(({ parts }) => parts.at(-1) === asked.at(-1) && inOrder(parts, asked));
     if (!found.length) continue;
     if (size === 1) {
-      const { raw, text } = part[0], before = list[from - 1]?.text, capital = raw[0] !== raw[0].toLowerCase() && from > 0;
+      const { raw, text } = part[0], before = list[from - 1]?.text, next = list[from + 1]?.text ?? "";
+      if ((text === "bao" && /^(nhieu|gio|cao|lau)$/.test(next)) || (text === "minh" && before === "cua" && !/^M/.test(raw))) continue;
+      // Đầu câu ai cũng viết hoa: chỉ coi là tên khi viết đúng dấu và theo sau là chuyện của người đó.
+      const opens = from === 0 && raw[0] !== raw[0].toLowerCase() && !/^(mai|anh|nam|hai|ba|em|ban|ngay|thu|co|xem|tim|mo|tao)$/.test(text) && found.some(({ person }) => person.full_name.normalize("NFC").split(/\s+/).includes(raw))
+        && /^(vang|nghi|co|duoc|hoc|quen|mat|la|di|khong|chua|da|bi|hom|buoi|diem|doi|xin|nop|den|\d.*|thi|dang)$/.test(next);
+      const capital = opens || (raw[0] !== raw[0].toLowerCase() && from > 0);
       const listed = (before === "," || before === "va") && marks.some(mark => mark.to === from - 1 || mark.to >= from - 3);
       if (!(LEAD.has(before ?? "") || capital || listed) || (COMMON.has(text) && !capital && !listed && !/^(ban|sv|vien|em)$/.test(before ?? ""))) continue;
       // Người dùng có gõ dấu thì ưu tiên người đúng dấu.

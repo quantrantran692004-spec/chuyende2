@@ -229,7 +229,7 @@ export const skills: Skill[] = [
   },
   {
     id: "doi_ten_buoi", tool: "buoi_diem_danh", roles: STAFF, say: "Đổi tên buổi gần nhất lớp … thành …", args: { viec: "doi_ten" },
-    on: h => h("doi|sua|dat") && h("ten") && h("buoi|phien"), fields: { lop, buoi: { kind: "chu", take: q => { const cut = q.s.find(/^(?<v>.*?) (?:thanh|sang|la) /); return cut ? sessionBefore(q, cut.to) : sessionAsked(q); } }, ten_moi: words("Tên mới của buổi là gì?", target) },
+    on: h => h("doi|sua|dat|cap_lai") && h("ten") && h("buoi|phien"), fields: { lop, buoi: { kind: "chu", take: q => { const cut = q.s.find(/^(?<v>.*?) (?:thanh|sang|la) /); return cut ? sessionBefore(q, cut.to) : sessionAsked(q); } }, ten_moi: words("Tên mới của buổi là gì?", target) },
   },
   {
     id: "xoa_buoi", tool: "buoi_diem_danh", roles: STAFF, say: "Xóa buổi điểm danh gần nhất lớp …", args: { viec: "xoa" },
@@ -251,7 +251,7 @@ export const skills: Skill[] = [
   /* ---------- Duyệt yêu cầu ---------- */
   {
     id: "duyet_yeu_cau", tool: "duyet_yeu_cau", roles: STAFF, say: "Duyệt đơn xin phép của …", page: CLASS_PAGE("yeu-cau", "Yêu cầu của lớp"), args: q => ({ chap_nhan: !refusing(q) }),
-    on: h => (h("duyet|chap_nhan|dong_y|tu_choi|bac|khong duyet") && !h("cho_duyet .*(?:khong|nao|gi)|co .* khong|ai|bao_nhieu|may (?:don|yeu cau|nguoi|ban)|nao|gi|danh_sach|xem|chua|can duyet|phai duyet")) || (h("cho") && h("\\{nguoi\\}") && h("vao lop|vao \\{lop\\}|doi (?:thiet_bi|may|dien_thoai)") && !h("them")),
+    on: h => (h("duyet|chap_nhan|dong_y|tu_choi|bac|khong duyet") && !h("cho_duyet .*(?:khong|nao|gi)|co .* khong|ai|bao_nhieu|may (?:don|yeu cau|nguoi|ban)|nao|gi|danh_sach|xem|chua|can duyet|phai duyet|bi tu_choi|nhat_ky")) || (h("cho") && h("\\{nguoi\\}") && h("doi (?:thiet_bi|may|dien_thoai)") && !h("them")),
     fields: {
       loai: { kind: "chon", ask: "Duyệt loại yêu cầu nào?", need: true, options: KINDS, take: q => requestKind(q) ?? (q.s.has("tat_ca|het|moi") ? "tat_ca" : undefined) }, lop, sinh_vien: { kind: "nhieu_nguoi" },
       ly_do: { ...reason("Lý do từ chối là gì? Sinh viên sẽ đọc được."), need: (_args, q) => refusing(q) },
@@ -259,13 +259,13 @@ export const skills: Skill[] = [
   },
   {
     id: "viec_cho", tool: "viec_cho_xu_ly", roles: STAFF, say: "Có việc nào đang chờ tôi duyệt?", fields: { lop: anyClass },
-    on: h => h("cho_duyet|can duyet|phai duyet|chua duyet|chua xu ly|can xu ly|viec can lam|viec gi can|phai lam gi|ton dong|yeu cau (?:nao|moi|gi)|don (?:nao|moi|gi)|don xin|co (?:don|yeu cau)|ai xin|ai (?:muon )?doi (?:may|thiet_bi)|viec (?:nao|gi)") && !h("sua|ghi|danh dau|chuyen") || h("(?:xem|danh_sach|liet ke|may|bao_nhieu) (?:cac |nhung )?(?:don|yeu cau|luot quet nghi_ngo)|quet nghi_ngo|(?:hom_nay )?(?:can|phai) lam gi"),
+    on: h => h("cho_duyet|can duyet|phai duyet|chua duyet|chua xu ly|can xu ly|viec can lam|viec gi can|phai lam gi|ton dong|yeu cau (?:nao|moi|gi)|don (?:nao|moi|gi)|don xin|co (?:don|yeu cau)|ai xin|(?:ai|ban nao|nguoi nao|sinh_vien nao)(?: \\S+)? doi (?:may|thiet_bi|dien_thoai)|viec (?:nao|gi)") && !h("sua|ghi|danh dau|chuyen") || h("(?:xem|danh_sach|liet ke|may|bao_nhieu) (?:cac |nhung )?(?:don|yeu cau|luot quet nghi_ngo)|quet nghi_ngo|(?:hom_nay )?(?:can|phai) lam gi"),
   },
 
   /* ---------- Điểm ---------- */
   {
     id: "cham_bai", tool: "cham_bai", roles: STAFF, say: "Chấm bài … của … 8 điểm, nhận xét …", page: pageOf("/bai-tap", "Bài tập"),
-    on: h => (h("cham") && !h("chua cham|cham chua|ai|bao_nhieu|may")) || (h("cho|nhap") && h("(?:bai|bai_tap) (?:nop|\\d+)") && h("diem") && h("\\{nguoi\\}") && !h("kiem_tra")),
+    on: h => (h("cham") && !h("chua cham|cham chua|ai|bao_nhieu|may|chuyen_can|qua_trinh|kiem_tra|diem thi")) || (h("cho|nhap") && h("(?:bai|bai_tap) (?:nop|\\d+)") && h("diem") && h("\\{nguoi\\}") && !h("kiem_tra")),
     fields: {
       bai: task("Chấm bài nào?"), sinh_vien: person("Chấm bài của ai?"),
       diem: num("Mấy điểm?", q => toNumber(q.s.find(w(`(?<v>\\d+(?:[.,]\\d+)?) diem`))?.match.groups!.v) ?? after(q.s, "diem|duoc|cho") ?? toNumber(q.s.find(/\{nguoi\}(?: la| :)? (?<v>\d+(?:[.,]\d+)?)(?= |$)/)?.match.groups!.v), args => !args.nhan_xet),
@@ -274,7 +274,7 @@ export const skills: Skill[] = [
   },
   {
     id: "nhap_diem", tool: "nhap_diem", roles: STAFF, say: "Nhập điểm thi lớp …: Lan 8, Minh 7,5", page: CLASS_PAGE("diem", "Sổ điểm"), how: "Mở Sổ điểm của lớp, gõ thẳng vào bảng hoặc nhập từ Excel, rồi bấm Lưu.",
-    on: (h, q) => h("diem|qua_trinh|thi|chuyen_can|kiem_tra|kt1|kt2|kt3") && !h("diem_danh|lich_thi|thi_|ai|bao_nhieu|may|tren|duoi|xem|danh_sach|lon hon|nho hon|cao nhat|thap nhat|chua|phong thi|excel|file") && (h("nhap|cho|sua|vao diem|ghi|cap nhat|doi|dat|them|len|nang|cham|vao") || /\{nguoi\}(?: \S+){0,4} \d/.test(q.s.t)) && (/\d/.test(q.s.t) || h("nhap|vao diem|sua")),
+    on: (h, q) => h("diem|qua_trinh|thi|chuyen_can|kiem_tra|kt1|kt2|kt3") && !h("diem_danh|lich_thi|gio thi|ngay thi|ca thi|thi_|ai|bao_nhieu|may|tren|duoi|xem|danh_sach|lon hon|nho hon|cao nhat|thap nhat|chua|phong thi|excel|file") && (h("nhap|cho|sua|vao diem|ghi|cap nhat|doi|dat|them|len|nang|cham|vao") || /\{nguoi\}(?: \S+){0,4} \d/.test(q.s.t)) && (/\d/.test(q.s.t) || h("nhap|vao diem|sua")),
     fields: {
       lop,
       cot: { kind: "chon", ask: "Điểm cột nào?", options: [["Quá trình", "qua_trinh"], ["Thi", "thi"], ["Chuyên cần", "chuyen_can"], ["Kiểm tra 1", "kt1"], ["Kiểm tra 2", "kt2"], ["Kiểm tra 3", "kt3"]], need: (_a, q) => { const found = scores(q); return !found.column || found.rows.some(row => "?" in row.values); }, take: q => scores(q).column },
@@ -305,7 +305,7 @@ export const skills: Skill[] = [
   },
   {
     id: "giao_bai", tool: "bai_tap", roles: STAFF, say: "Giao bài tập lớp …, hạn 23h59 chủ nhật: …", args: { viec: "giao" }, page: pageOf("/bai-tap", "Bài tập"),
-    on: h => h("(?:giao|ra|them|tao|dang|cho|soan|len|dat)(?: \\S+){0,5} (?:bai|bai_tap)") && !h("thi|nop|cham|diem|kiem_tra|xem|danh_sach|ai|nao|biet|may|bao_nhieu|chua"),
+    on: h => h("(?:giao|ra|them|tao|dang|cho|soan|len|dat)(?: \\S+){0,5} (?:bai|bai_tap)") && !h("bai (?:tho|hat|van|bao|phat|nhac)|thi|nop|cham|diem|kiem_tra|xem|danh_sach|ai|nao|biet|may|bao_nhieu|chua"),
     fields: {
       lop, tieu_de: words("Tên bài tập là gì?", q => taskTitle(q)), noi_dung: words("Yêu cầu của bài là gì?", q => titleAndBody(q.s).body),
       han_nop: { kind: "khac", ask: "Hạn nộp là khi nào? Ví dụ: 23h59 chủ nhật", need: true, take: q => dateTimeIn(q.s, q.now, "23:59") },
@@ -313,7 +313,7 @@ export const skills: Skill[] = [
   },
   {
     id: "xem_bai", tool: "xem_bai_tap", roles: EVERYONE, say: "Ai chưa nộp bài …?", page: pageOf("/bai-tap", "Bài tập"),
-    on: h => h("bai|bai_tap|nop|deadline|han_nop") && !h("diem (?:qua_trinh|thi)|kiem_tra \\d|bai kiem_tra"),
+    on: h => h("bai|bai_tap|nop|deadline|han_nop") && !h("bai (?:tho|hat|van|bao|phat|nhac)|diem (?:qua_trinh|thi)|kiem_tra \\d|bai kiem_tra"),
     fields: { lop: anyClass, bai: { kind: "chu", take: (q, args) => taskAsked(q) ?? (q.s.has("ai chua nop|chua nop|da nop|ai nop|nguoi nop|noi_dung|de_? bai") && q.role !== "student" ? "gần nhất" : undefined) }, sinh_vien: { kind: "nguoi" } },
   },
 
@@ -328,7 +328,7 @@ export const skills: Skill[] = [
   },
   {
     id: "them_lich_thi", tool: "lich_thi", roles: STAFF, say: "Thêm lịch thi lớp … 7h30 5/1 phòng …", args: { viec: "them" }, page: CLASS_PAGE("lich-thi", "Lịch thi"),
-    on: h => h("(?:them|tao|xep|dat|len|lap|nhap|cho)(?: \\S+){0,4} (?:lich_thi|buoi thi|ca thi|thi)") && !h("diem|xem|biet|khi_nao|bao_nhieu|may|nao"),
+    on: h => h("(?:them|tao|xep|dat|len|lap|nhap|cho)(?: \\S+){0,4} (?:lich_thi|buoi thi|ca thi|thi)") && !h("giang_vien|sinh_vien|tai_khoan|vao|diem|xem|biet|khi_nao|bao_nhieu|may|nao"),
     fields: { lop, ngay_gio: { kind: "khac", ask: "Thi lúc nào? Ví dụ: 7h30 ngày 5/1", need: true, take: q => dateTimeIn(q.s, q.now) }, phong: room("Thi ở phòng nào?"), hinh_thuc: examForm() },
   },
   {
@@ -360,7 +360,7 @@ export const skills: Skill[] = [
     on: h => h("mat_khau") && h("cap_lai|cap|doi|dat|quen|lay lai|tao lai|cho|mat|moi") && !h("cua toi|cho toi|cua minh|mat_khau toi|ai|chua doi|excel|file|danh_sach|toi quen|minh quen|ca lop|tat_ca"), fields: { nguoi: person("Cấp lại mật khẩu cho ai?") },
   },
   {
-    id: "go_may", tool: "go_may", roles: STAFF, say: "Gỡ máy điểm danh của … vì …", on: h => h("go|xoa|bo|huy|reset|cap_lai|thu_hoi|doi") && h("thiet_bi|dien_thoai|may|may cu") && !h("so dien_thoai|dien_thoai (?:thanh|la|moi)|may (?:buoi|bai|lop|nguoi|ban)|mat_khau|phong"),
+    id: "go_may", tool: "go_may", roles: STAFF, say: "Gỡ máy điểm danh của … vì …", on: h => h("go|xoa|bo|huy|reset|cap_lai|thu_hoi|doi") && h("thiet_bi|dien_thoai|may|may cu") && !h("sdt_|dien_thoai (?:thanh|la|cua \\S+ (?:thanh|sang|la))|may (?:buoi|bai|lop|nguoi|ban)|mat_khau|phong"),
     fields: { sinh_vien: person("Gỡ máy của ai?"), ly_do: { ...reason("Lý do gỡ máy là gì?"), take: q => reasonIn(q.s) ?? (q.s.has("mat (?:thiet_bi|may|dien_thoai)|hong|doi (?:may|dien_thoai|thiet_bi) moi|may moi") ? "Sinh viên đổi máy mới" : undefined) } },
   },
   {
@@ -382,7 +382,7 @@ export const skills: Skill[] = [
     fields: { ho_ten: { kind: "chu", ask: "Họ tên giảng viên là gì?", need: true, take: q => afterWords("ho ten|ten|giang_vien(?: moi)?(?: ten)?")(q) }, email },
   },
   {
-    id: "sua_giang_vien", tool: "sua_giang_vien", roles: ["admin"], say: "Đổi email giảng viên … thành …", page: pageOf("/quan-tri/giang-vien", "Giảng viên"), on: h => h("sua|doi|cap nhat|chinh|thay|chuyen") && h("giang_vien") && h("email|dien_thoai|ten|khoa_?|ho_so|thong tin") && !h("lop|\\{lop\\}|phu_trach"),
+    id: "sua_giang_vien", tool: "sua_giang_vien", roles: ["admin"], say: "Đổi email giảng viên … thành …", page: pageOf("/quan-tri/giang-vien", "Giảng viên"), on: h => h("sua|doi|cap nhat|chinh|thay|chuyen") && h("giang_vien") && h("email|sdt_|dien_thoai|ten|khoa_?|ho_so|thong tin") && !h("lop|\\{lop\\}|phu_trach"),
     fields: { giang_vien: { kind: "giang_vien", ask: "Giảng viên nào?", need: true }, ...profileFields(false) },
   },
   {
@@ -396,12 +396,12 @@ export const skills: Skill[] = [
     },
   },
   {
-    id: "sua_sinh_vien", tool: "sua_sinh_vien", roles: STAFF, say: "Đổi email của … thành …", on: h => h("sua|doi|cap nhat|chinh|thay|chuyen|dat") && h("email|dien_thoai|ten|ho ten|ngay_sinh|ma sinh_vien|ma|khoa_?|lop hanh chinh|ho_so|thong tin") && h("\\{nguoi\\}|sinh_vien|ban|em|cua|\\{email\\}") && !h("ma qr|lop hoc_phan|qr|phong|hoc_ky|ma lop|ma hoc_phan|ten lop|mon|\\{lop\\} thanh"),
+    id: "sua_sinh_vien", tool: "sua_sinh_vien", roles: STAFF, say: "Đổi email của … thành …", on: h => h("sua|doi|cap nhat|chinh|thay|chuyen|dat") && h("email|sdt_|dien_thoai|ten|ho ten|ngay_sinh|ma sinh_vien|ma|khoa_?|lop hanh chinh|ho_so|thong tin") && h("\\{nguoi\\}|sinh_vien|ban|em|cua|\\{email\\}") && !h("ma qr|lop hoc_phan|qr|phong|hoc_ky|ma lop|ma hoc_phan|ten lop|mon|\\{lop\\} thanh"),
     fields: { sinh_vien: person("Sửa hồ sơ của ai?"), ...profileFields(true) },
   },
   {
     id: "them_vao_lop", tool: "them_vao_lop", roles: STAFF, say: "Thêm sinh viên DTC… vào lớp …", page: CLASS_PAGE("them-sinh-vien", "Thêm sinh viên"), how: "Vài bạn thì gõ mã và email; cả danh sách thì dùng file Excel ở mục Thêm sinh viên của lớp.",
-    on: h => h("them|cho|dua|xep|nhap|ghi|bo sung") && (h("vao(?: \\S+){0,3} (?:lop|\\{lop\\}|danh_sach)|vao") || h("sinh_vien|\\{nguoi\\}|ban")) && h("\\{nguoi\\}|sinh_vien|ban|\\{email\\}|\\S*\\d{6,}") && !h("diem|excel|file|phong|lich|bai|co_mat|vang|qr|xem|danh_sach (?:lop|sinh_vien)|biet|toi|minh|nghi|co_phep|di_hoc"),
+    on: h => h("them|cho|dua|xep|nhap|ghi|bo sung") && ((h("vao(?: \\S+){0,3} (?:lop|\\{lop\\}|danh_sach)|vao") || h("sinh_vien|\\{nguoi\\}|ban")) && h("\\{nguoi\\}|sinh_vien|ban|\\{email\\}|\\S*\\d{6,}") || h("(?:them|cho|dua|xep)(?: \\S+){1,6} vao (?:lop|\\{lop\\}|danh_sach)")) && !h("diem|excel|file|phong|lich|bai|co_mat|vang|qr|xem|danh_sach (?:lop|sinh_vien)|biet|toi|minh|giang_vien|phu_trach|day|nghi|co_phep|di_hoc"),
     fields: { lop, sinh_vien: { kind: "khac", ask: "Thêm bạn nào? Gõ mã sinh viên và email.", need: true } },
   },
 
@@ -414,9 +414,9 @@ export const skills: Skill[] = [
     id: "khoi_phuc_lop", tool: "luu_tru_lop", roles: STAFF, say: "Khôi phục lớp …", args: { viec: "khoi_phuc" }, page: pageOf("/giang-vien/lop?archive=yes", "Lớp đã lưu trữ"), on: h => h("khoi_phuc|mo lai|bo luu_tru|lay lai") && h("lop|\\{lop\\}"), fields: { lop: { ...lop, ask: "Khôi phục lớp nào?" } },
   },
   { id: "luu_tru_lop", tool: "luu_tru_lop", roles: STAFF, say: "Lưu trữ lớp …", args: { viec: "luu_tru" }, page: CLASS_PAGE("thiet-lap", "Thiết lập lớp"), on: h => h("luu_tru|dong lop|dong \\{lop\\}|ket_thuc lop|cat") && h("lop|\\{lop\\}") && !h("da luu_tru|danh_sach|xem|bi luu_tru|may|bao_nhieu|nao|dang luu_tru|cac lop luu_tru"), fields: { lop } },
-  { id: "xoa_lop", tool: "luu_tru_lop", roles: STAFF, say: "Xóa lớp …", args: { viec: "xoa" }, page: CLASS_PAGE("thiet-lap", "Thiết lập lớp"), on: h => h("(?:xoa|huy|bo|go)(?: \\S+){0,3} (?:lop|\\{lop\\})") && !h("\\{nguoi\\}|sinh_vien|khoi|phong|bai|lich"), fields: { lop } },
+  { id: "xoa_lop", tool: "luu_tru_lop", roles: STAFF, say: "Xóa lớp …", args: { viec: "xoa" }, page: CLASS_PAGE("thiet-lap", "Thiết lập lớp"), on: (h, q) => h("(?:xoa|huy|bo|go)(?: \\S+){0,3} (?:lop|\\{lop\\})") && !(q.role === "admin" && h("hoc_phan|mon")) && !h("\\{nguoi\\}|sinh_vien|khoi|phong|bai|lich"), fields: { lop } },
   {
-    id: "tao_lop", tool: "tao_lop", roles: ["admin"], say: "Tạo lớp … môn … giảng viên …", page: pageOf("/quan-tri/lop", "Tạo lớp học phần"), on: h => h("(?:tao|them|mo|lap)(?: (?:cho|toi|mot|1|moi|them|giup|cai))* (?:lop|\\{lop\\})") && !h("qr|diem_danh|buoi|bai|lich|sinh_vien|\\{nguoi\\}|phong"),
+    id: "tao_lop", tool: "tao_lop", roles: ["admin"], say: "Tạo lớp … môn … giảng viên …", page: pageOf("/quan-tri/lop", "Tạo lớp học phần"), on: h => h("(?:tao|them|mo|lap)(?: (?:cho|toi|mot|1|moi|them|giup|cai))* (?:lop|\\{lop\\})") && !h("qr|diem_danh|buoi|bai|bai_tap|lich|lich_hoc|lich_thi|sinh_vien|phong|lai|thong_bao"),
     fields: {
       ma_lop: words("Mã lớp là gì?", q => newClassCode(q)), ten_hoc_phan: words("Tên học phần là gì?", q => afterWords("mon|hoc_phan|ten lop|ten")(q)),
       giang_vien: { kind: "giang_vien", ask: "Giảng viên nào phụ trách? Gõ tên hoặc email.", need: true }, hoc_ky: semester(), tin_chi: num(undefined, q => count(q.s, "tin_chi|tin")),
@@ -428,7 +428,7 @@ export const skills: Skill[] = [
   },
   {
     id: "sua_lop", tool: "sua_lop", roles: STAFF, say: "Đổi sĩ số lớp … thành 60", page: CLASS_PAGE("thiet-lap", "Thiết lập lớp"),
-    on: h => h("sua|doi|cap nhat|chinh|thay|chuyen|dat|tang|giam|nang") && (h("si_so|toi_da|phong|tin_chi|ma lop|ten lop|ten hoc_phan|ten mon|hoc_ky|suc chua|thong tin lop|ma") || h("(?:sua|doi) (?:lop|\\{lop\\})")) && h("lop|\\{lop\\}|si_so|phong|mon") && !h("qr|diem_danh|\\{nguoi\\}|lich|thi"),
+    on: (h, q) => h("sua|doi|cap nhat|chinh|thay|chuyen|dat|tang|giam|nang") && (h("si_so|toi_da|phong|tin_chi|ma lop|ten lop|ten hoc_phan|ten mon|hoc_ky|suc chua|thong tin lop|ma") || h("(?:sua|doi) (?:lop|\\{lop\\})")) && h("lop|\\{lop\\}|si_so|phong|mon") && !(q.role === "admin" && h("(?:sua|doi|cap nhat)(?: ten| ma)?(?: cua)? (?:hoc_phan|mon)") && !h("(?:hoc_phan|mon)(?: cua| o)? lop")) && !h("qr|diem_danh|\\{nguoi\\}|lich|thi"),
     fields: {
       lop, si_so_toi_da: num(undefined, q => after(q.s, "si_so(?: toi_da)?|toi_da|suc chua") ?? (q.s.has("si_so|toi_da|suc chua") ? toNumber(q.s.find(/(?:thanh|len|xuong|la|con) (?<v>\d+)/)?.match.groups!.v) : undefined)), phong: { kind: "chu", take: q => q.s.has("phong") ? q.s.has("(?:bo|khong|xoa) (?:dat |dung_? )?phong") ? "khong" : roomAsked(q) ?? target(q) : undefined },
       tin_chi: num(undefined, q => q.s.has("tin_chi") ? after(q.s, "tin_chi") ?? count(q.s, "tin_chi") ?? toNumber(q.s.find(/(?:thanh|la) (?<v>\d+)/)?.match.groups!.v) : undefined), ma_moi: words(undefined, q => q.s.has("ma|ma lop") || (/(?:doi|sua) (?:lop )?\{lop\} (?:thanh|sang)/.test(q.s.t) && !q.s.has("si_so|phong|tin_chi|hoc_ky|ten")) ? target(q) : undefined),
@@ -443,11 +443,11 @@ export const skills: Skill[] = [
   },
   { id: "xoa_hoc_phan", tool: "hoc_phan", roles: ["admin"], say: "Xóa học phần …", args: { viec: "xoa" }, page: pageOf("/quan-tri/danh-muc", "Danh mục"), on: h => h("(?:xoa|bo|go) (?:hoc_phan|mon)"), fields: { ma: subjectCode("Mã học phần cần xóa?") } },
   {
-    id: "sua_hoc_phan", tool: "hoc_phan", roles: ["admin"], say: "Sửa học phần … thành 3 tín chỉ", args: { viec: "sua" }, page: pageOf("/quan-tri/danh-muc", "Danh mục"), on: h => h("(?:sua|doi|cap nhat)(?: ten| ma| so tin_chi| tin_chi)?(?: cua)? (?:hoc_phan|mon)"),
+    id: "sua_hoc_phan", tool: "hoc_phan", roles: ["admin"], say: "Sửa học phần … thành 3 tín chỉ", args: { viec: "sua" }, page: pageOf("/quan-tri/danh-muc", "Danh mục"), on: h => h("(?:sua|doi|cap nhat)(?: ten| ma| so tin_chi| tin_chi)?(?: cua)? (?:hoc_phan|mon)") && !h("(?:hoc_phan|mon)(?: cua| o)? lop"),
     fields: { ma: subjectCode("Mã học phần cần sửa?"), ten: words(undefined, q => q.s.has("ten") ? target(q) : undefined), ma_moi: words(undefined, q => q.s.has("doi ma|sua ma") ? target(q) : undefined), tin_chi: num(undefined, q => count(q.s, "tin_chi|tin") ?? (q.s.has("tin_chi") ? toNumber(q.s.find(/thanh (?<v>\d+)/)?.match.groups!.v) : undefined)) },
   },
   {
-    id: "them_hoc_phan", tool: "hoc_phan", roles: ["admin"], say: "Thêm học phần INT101 Tin học, 3 tín chỉ", args: { viec: "them" }, page: pageOf("/quan-tri/danh-muc", "Danh mục"), on: h => h("(?:them|tao|lap|nhap)(?: \\S+)? (?:hoc_phan|mon)") && !h("lop|\\{lop\\}|file|excel"),
+    id: "them_hoc_phan", tool: "hoc_phan", roles: ["admin"], say: "Thêm học phần INT101 Tin học, 3 tín chỉ", args: { viec: "them" }, page: pageOf("/quan-tri/danh-muc", "Danh mục"), on: h => h("(?:them|tao|lap|nhap)(?: moi| mot)? (?:hoc_phan|mon)") && !h("lop|file|excel"),
     fields: { ma: subjectCode("Mã học phần là gì?"), ten: words("Tên học phần là gì?", q => afterWords("ten")(q) ?? q.s.find(/(?:hoc_phan|mon)(?: moi)?(?: ma)? \S*\d\S* (?:,|-|:)? ?(?<v>[^,;:]+?)(?= (?:,|;)? ?(?:\d+ (?:tin_chi|tin)|voi)|$)/)?.raw), tin_chi: num("Mấy tín chỉ?", q => count(q.s, "tin_chi|tin") ?? after(q.s, "tin_chi")) },
   },
 
@@ -477,18 +477,18 @@ export const skills: Skill[] = [
     id: "nhat_ky_giang_vien", tool: "tra_du_lieu", roles: ["admin"], say: "Giảng viên vừa thao tác gì?", on: h => h("nhat_ky|log|thao tac|vua lam gi|da lam gi|ai (?:xoa|sua|cap|go|doi)") && !h("diem_danh"), args: { bang: "staff_actions", sap_xep: "created_at", giam_dan: true, gioi_han: 20 },
   },
   {
-    id: "dem_lop_thieu", tool: "danh_sach_lop", roles: STAFF, say: "Lớp nào chưa có lịch học?", page: pageOf("/giang-vien/lop", "Danh sách lớp"), on: h => h("lop") && h("chua(?: duoc)? (?:co|xep|phan_cong|dat|them|gan)|khong co|thieu|trong") && h("lich_hoc|lich|giang_vien|sinh_vien|phong|buoi|diem_danh|ai|nguoi") && !h("\\{lop\\}|lop nay_|\\{nguoi\\}"),
+    id: "dem_lop_thieu", tool: "danh_sach_lop", roles: STAFF, say: "Lớp nào chưa có lịch học?", page: pageOf("/giang-vien/lop", "Danh sách lớp"), on: h => h("lop") && h("chua(?: duoc)? (?:co|xep|phan_cong|dat|them|gan|diem_danh|mo|hoc)|khong co|thieu|trong") && h("lich_hoc|lich|giang_vien|sinh_vien|phong|buoi|diem_danh|ai|nguoi") && !h("\\{lop\\}|lop nay_|\\{nguoi\\}"),
     args: q => ({ thieu: w("giang_vien|phan_cong|day").test(q.head) ? "giang_vien" : w("phong").test(q.head) ? "phong" : w("buoi|diem_danh").test(q.head) ? "buoi" : w("lich_hoc|lich|xep").test(q.head) ? "lich" : "sinh_vien" }),
   },
   {
     id: "thong_ke_vang", tool: "thong_ke_vang", roles: EVERYONE, say: "Ai nghỉ quá 2 buổi ở lớp …?", page: CLASS_PAGE("chuyen-can", "Bảng điểm danh cả kỳ"),
-    on: (h, q) => (h("vang|nghi|khong_phep|cup|bung|du_buoi|chuyen_can|ty le|cam thi|di_hoc|canh bao|nguy co|co_mat|co_phep|qua 20|ket qua diem_danh|diem_danh (?:duoc |may |bao_nhieu)") || (q.role === "student" && h("diem_danh"))) && !h("diem chuyen_can|diem qua_trinh|lich|gan_nhat")
+    on: (h, q) => (h("vang|nghi|khong_phep|cup|bung|du_buoi|chuyen_can|ty le|cam thi|di_hoc|canh bao|nguy co|co_mat|co_phep|qua 20|ket qua diem_danh|diem_danh (?:duoc |may |bao_nhieu)") || (q.role === "student" && h("diem_danh"))) && !h("diem chuyen_can|diem qua_trinh|lich|gan_nhat|(?:mai|ngay_mai|hom_nay|tuan_sau|thu \\S+|chieu_? nay_?|sang nay_?|toi_? nay_?)(?: \\S+){0,3} di_hoc khong")
       && !(q.role !== "student" && (sessionAsked(q) !== undefined || h("buoi (?:nay_|do_|nao)|nhung buoi|cac buoi")) && !h("tong|ca ky|tu dau")),
     args: q => absenceFilter(q), fields: { lop: { kind: "lop" }, sinh_vien: { kind: "nguoi" } },
   },
   {
     id: "xem_buoi", tool: "xem_buoi_diem_danh", roles: STAFF, say: "Hôm nay lớp … ai vắng?", page: CLASS_PAGE("chuyen-can", "Bảng điểm danh cả kỳ"),
-    on: h => h("vang|nghi|co_mat|di_hoc|quet|diem_danh|buoi|co_phep|chua quet|den lop|phien|dang mo") && !h("lich|thi|\\bdiem (?:thi|qua_trinh)"),
+    on: h => h("vang|nghi|co_mat|di_hoc|quet|diem_danh|buoi|co_phep|chua quet|den lop|phien|dang mo") && !h("(?:bao_nhieu|may) lop|lop nao|lich|thi|\\bdiem (?:thi|qua_trinh)"),
     fields: { lop, buoi: { kind: "chu", take: q => sessionAsked(q) ?? (q.s.has("quet|dang mo|ai") && !q.s.has("cac buoi|nhung buoi|may buoi|bao_nhieu buoi|danh_sach buoi") ? "gần nhất" : undefined) } },
   },
   {
@@ -496,11 +496,11 @@ export const skills: Skill[] = [
     args: q => gradeFilter(q), fields: { lop: { kind: "lop", ask: "Lớp nào?", need: (_a, q) => q.role !== "student" }, sinh_vien: { kind: "nguoi" } },
   },
   { id: "may_cua_toi", tool: "ho_so_cua_toi", roles: ["student"], say: "Tôi đã gắn máy điểm danh chưa?", on: h => h("thiet_bi|gan may|may nao|may") && !h("may (?:buoi|bai|lop|mon|gio|tiet|tin|nguoi)|lop|lich|mon|hoc"), page: pageOf("/ca-nhan/thiet-bi", "Thiết bị điểm danh") },
-  { id: "ho_so_cua_toi", tool: "ho_so_cua_toi", roles: EVERYONE, say: "Xem hồ sơ của tôi", on: h => h("ho_so|thong tin|ma sinh_vien|email|dien_thoai|ngay_sinh|tai_khoan") && h("toi|minh|em|ca nhan") && !h("\\{nguoi\\}|\\{lop\\}|sinh_vien nao|lop") || h("toi la ai|toi ten gi|ten toi la gi"), page: pageOf("/ca-nhan/ho-so", "Hồ sơ cá nhân") },
+  { id: "ho_so_cua_toi", tool: "ho_so_cua_toi", roles: EVERYONE, say: "Xem hồ sơ của tôi", on: h => h("ho_so|thong tin|ma sinh_vien|email|sdt_|dien_thoai|ngay_sinh|tai_khoan") && h("toi|minh|em|ca nhan") && !h("\\{nguoi\\}|\\{lop\\}|sinh_vien nao|lop") || h("toi la ai|toi ten gi|ten toi la gi"), page: pageOf("/ca-nhan/ho-so", "Hồ sơ cá nhân") },
   {
     id: "xem_lich", tool: "xem_lich", roles: EVERYONE, say: "Hôm nay có lịch gì?", page: pageOf("/thoi-khoa-bieu", "Lịch"),
-    on: (h, q) => h("lich_hoc|lich|lich_thi|tiet|hoc gi|day gi|day lop nao|hoc mon|hoc lop|day mon|ca hoc|thi (?:khi_nao|ngay|mon|gi|o)|ngay thi|khi_nao thi|phong thi|bao gio thi|hoc o|hoc phong|phong nao|hoc luc|hoc khi_nao|may_gio|khi_nao (?:hoc|day)|(?:hom_nay|ngay_mai|mai|tuan_nay|tuan_sau|thu \\S+|sang mai|chieu nay_?)(?: \\S+){0,3} (?:hoc|day|lop|di day|nghi khong)|co (?:hoc|day|lop|tiet)(?: gi)? khong|day thu|hoc thu|sap thi")
-      && !(q.role !== "student" && h("hoc luc")),
+    on: (h, q) => h("lich_hoc|lich|lich_thi|tiet|hoc gi|day gi|day lop nao|hoc mon|hoc lop|day mon|ca hoc|thi (?:khi_nao|ngay|mon|gi|o)|ngay thi|khi_nao thi|phong thi|bao gio thi|hoc o|hoc o_dau|day o_dau|hoc phong|phong nao (?!trong|ranh)|(?:hoc|day|thi)(?: \\S+){0,2} phong nao|hoc luc|hoc khi_nao|may_gio|khi_nao (?:hoc|day)|(?:hom_nay|ngay_mai|mai|tuan_nay|tuan_sau|thu \\S+|sang mai|chieu nay_?)(?: \\S+){0,3} (?:hoc|di_hoc|day|lop|di day|nghi khong)|co (?:hoc|day|lop|tiet)(?: gi)? khong|day thu|hoc thu|sap thi")
+      && !(q.role !== "student" && h("hoc luc|\\{nguoi\\}(?: \\S+){0,2} (?:hoc|day)(?: nhung| cac)? (?:lop|mon) nao|\\{nguoi\\}(?: \\S+){0,2} (?:hoc|day) nhung (?:lop|mon)")),
     fields: { thu: { kind: "khac", take: q => weekdayAsked(q.s, q.now) }, lop: { kind: "lop" }, phong: { kind: "chu", take: q => q.s.has("phong") ? roomAsked(q) : undefined }, giang_vien: { kind: "giang_vien" } },
   },
   {
@@ -523,12 +523,12 @@ export const skills: Skill[] = [
   },
   {
     id: "ds_lop", tool: "danh_sach_lop", roles: EVERYONE, say: "Tôi có những lớp nào?", args: q => ({ ...(w("luu_tru|lop cu|da dong").test(q.head) ? { luu_tru: true } : {}) }), page: pageOf("/giang-vien/lop", "Danh sách lớp"),
-    on: h => h("lop|mon|hoc_phan") && (h("danh_sach|liet ke|cac|nhung|may|bao_nhieu|nao|tat_ca|toi day|toi hoc|cua toi|dang day|dang hoc|luu_tru|phu_trach|xem lop|lop cu|cua|day|hoc") || h("^(?:xem )?lop$")) && !h("\\{lop\\}|lop nay_|lop do_|\\S*\\d{6,}"),
+    on: h => h("lop|mon|hoc_phan") && (h("danh_sach|liet ke|cac|nhung|may|bao_nhieu|nao|tat_ca|toi day|toi hoc|cua toi|dang day|dang hoc|luu_tru|phu_trach|xem lop|lop cu|cua|day|hoc") || h("^(?:xem )?lop$")) && !h("\\{lop\\}|lop nay_|lop do_|\\S*\\d{6,}") && !(h("\\{nguoi\\}") && !h("giang_vien|day")),
     fields: { giang_vien: { kind: "giang_vien" } },
   },
   { id: "xem_lop", tool: "xem_lop", roles: EVERYONE, say: "Thông tin lớp …", on: h => h("\\{lop\\}|lop nay_|lop do_") && !h("\\{nguoi\\}"), fields: { lop }, page: CLASS_PAGE("", "Mở lớp") },
   {
-    id: "tim_nguoi", tool: "tim_nguoi", roles: STAFF, say: "Tìm sinh viên …", page: pageOf("/quan-tri/sinh-vien", "Sinh viên"), on: h => h("\\{nguoi\\}|\\{email\\}|\\S*[a-z]\\d{6,}|ban do_") || (h("tim|kiem|tra|thong tin|ho_so|email|dien_thoai|ngay_sinh|xem|la ai|lien he") && h("sinh_vien|giang_vien|ban|em|nguoi|ten|cua")) || h("^(?:tim|tim kiem) \\S+"),
+    id: "tim_nguoi", tool: "tim_nguoi", roles: STAFF, say: "Tìm sinh viên …", page: pageOf("/quan-tri/sinh-vien", "Sinh viên"), on: h => h("\\{nguoi\\}|\\{email\\}|\\S*[a-z]\\d{6,}|ban do_") || (h("tim|kiem|tra|thong tin|ho_so|email|sdt_|dien_thoai|ngay_sinh|xem|la ai|lien he") && h("sinh_vien|giang_vien|ban|em|nguoi|ten|cua")) || h("^(?:tim|tim kiem) \\S+"),
     fields: { tim: { ...person("Tìm ai? Gõ tên, mã hoặc email."), kind: "nguoi" } }, args: q => q.s.has("giang_vien") && q.role === "admin" ? { vai_tro: "giang_vien" } : {},
   },
 ];
