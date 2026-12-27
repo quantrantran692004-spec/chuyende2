@@ -58,7 +58,8 @@ export function parseGradePaste(text: string, codes: string[]) {
     }
     const values = [row.process, row.exam, row.attendance ?? "", ...(row.tests ?? [])];
     if (values.some(value => parseScore(value) === null)) { problems.push(`Dòng ${index + 1}: điểm của ${studentCode} phải từ 0 đến 10.`); return; }
-    if (values.every(value => !value)) { problems.push(`Dòng ${index + 1}: ${studentCode} chưa có điểm nào.`); return; }
+    // Bảng có tiêu đề (file mẫu) thường còn người chưa có điểm: bỏ qua, không coi là lỗi.
+    if (values.every(value => !value)) { if (!columns) problems.push(`Dòng ${index + 1}: ${studentCode} chưa có điểm nào.`); return; }
     rows.push(row);
   });
   return { rows, problems };

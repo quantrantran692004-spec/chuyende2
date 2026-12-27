@@ -1,24 +1,21 @@
 "use client";
 /**
- * Sổ lớp dạng bảng: mỗi sinh viên một dòng, mỗi buổi một cột.
+ * Bảng chuyên cần: mỗi sinh viên một dòng, mỗi buổi một cột.
  * Đổi ô là lưu ngay. Buổi đang mở chỉ ghi thêm được "Có mặt" cho người chưa quét.
  */
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { CopyButton } from "@/components/common/CopyButton";
-import { Remove } from "@/components/common/Remove";
 import { isOverAbsence } from "@/lib/common/absence";
 import { ATTENDANCE_STATUS_NAMES } from "@/lib/common/labels";
 
 export type RegisterSession = { id: string; title: string; date: string; open: boolean };
-export type RegisterStudent = {
-  id: string; name: string; code: string; className: string; email: string; birthday: string; newAccount: boolean; profile?: string;
-};
+export type RegisterStudent = { id: string; name: string; code: string; className: string };
 export type RegisterMark = { id: string; status: string };
 
 const SYMBOLS: Record<string, string> = { present: "✓", absent: "V", excused: "P", suspect: "?" };
-const NOTE = "Sửa trên sổ lớp";
+const NOTE = "Sửa trên bảng chuyên cần";
 
 export function RollRegister({ courseId, archived, sessions, students, marks, start }: {
   courseId: string; archived: boolean; sessions: RegisterSession[]; students: RegisterStudent[];
@@ -70,7 +67,6 @@ export function RollRegister({ courseId, archived, sessions, students, marks, st
           {sessions.map((session, i) => <th key={session.id} className={session.open ? "day live" : "day"}>
             <Link href={"/giang-vien/buoi/" + session.id} prefetch={false} title={session.title}>{i + 1}<small>{session.open ? "Đang mở" : session.date}</small></Link>
           </th>)}
-          <th>Ngày sinh</th><th>Email</th><th>Tài khoản</th>{!archived && <th className="act">Thao tác</th>}
         </tr></thead>
         <tbody>{students.map((student, index) => {
           let absent = 0, excused = 0, total = 0;
@@ -85,7 +81,7 @@ export function RollRegister({ courseId, archived, sessions, students, marks, st
           return <tr key={student.id}>
             <td className="stt">{start + index + 1}</td>
             <td className="whitespace-nowrap">{student.code}{student.code && <CopyButton value={student.code} what={"mã của " + student.name} />}</td>
-            <th scope="row" className="pin">{student.profile ? <Link className="hover:underline" prefetch={false} href={student.profile}>{student.name}</Link> : student.name}</th>
+            <th scope="row" className="pin"><Link className="hover:underline" prefetch={false} href={`/giang-vien/lop/${courseId}/sinh-vien/${student.id}`}>{student.name}</Link></th>
             <td className="info">{student.className}</td>
             <td className={over ? "num sum over" : "num sum"} title={over ? "Vắng quá 20%" : undefined}>{total ? absent : "—"}</td>
             <td className="num sum">{total ? excused : "—"}</td>
@@ -104,13 +100,6 @@ export function RollRegister({ courseId, archived, sessions, students, marks, st
                 </select> : <span className={"mark " + (status ?? "none")} title={status ? ATTENDANCE_STATUS_NAMES[status] : undefined}>{status ? SYMBOLS[status] : "—"}</span>}
               </td>;
             })}
-            <td className="info num">{student.birthday}</td>
-            <td className="info">{student.email && <span className="copy-line">{student.email}<CopyButton value={student.email} what={"email của " + student.name} /></span>}</td>
-            <td className="info">{student.newAccount ? "Mật khẩu tạm" : "Đang dùng"}</td>
-            {!archived && <td className="act"><span className="row-actions">
-              {student.profile && <Link className="text-link" prefetch={false} href={student.profile} aria-label={"Sửa " + student.name}>Sửa</Link>}
-              <Remove courseId={courseId} kind="enrollments" itemId={student.id} label="Gỡ khỏi lớp" />
-            </span></td>}
           </tr>;
         })}</tbody>
       </table>

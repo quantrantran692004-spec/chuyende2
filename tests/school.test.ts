@@ -346,4 +346,18 @@ describe("Giảng viên tự quản lớp mình",()=>{
     course.lecturer_id="other";
     expect((await request(restore)).status).toBe(403);
   });
+  it("không tạo được lớp: lớp do quản trị tạo rồi phân công",async()=>{
+    tables({});
+    const base={code:"IT02",semester:"HK1",name:"Mạng máy tính",credits:3};
+    expect((await request({...base,action:"quick",roomId:""})).status).toBe(400);
+    expect((await request({...base,action:"batchClass",email:"gv@example.invalid"})).status).toBe(403);
+    expect((await request({action:"course",code:"IT02",semester:"HK1",lecturerId:courseId,roomId:courseId,subjectId:courseId,capacity:50})).status).toBe(403);
+    expect(mocks.db.rpc).not.toHaveBeenCalled();
+  });
+  it("gỡ nhiều sinh viên một lượt vẫn kiểm tra từng dòng",async()=>{
+    mocks.db.from.mockReturnValue(result({lecturer_id:"someone",capacity:9,archived:false}));
+    const row={action:"removeFromClass",kind:"enrollments",courseId,itemId:courseId};
+    const {results}=await (await request([row,row])).json();
+    expect(results.map((r:{ok:boolean})=>r.ok)).toEqual([false,false]);
+  });
 });

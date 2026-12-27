@@ -45,13 +45,13 @@ export default async function ClassStudent({ params }: { params: Promise<{ id: s
   const profileField = <input type="hidden" name="profileId" value={studentId} />;
 
   return <>
-    <ClassHeader id={courseId} tab="sinh-vien" />
+    <ClassHeader id={courseId} page="danh-sach" />
     <div className="mb-5 flex flex-wrap items-center gap-x-4 gap-y-2">
       <h2 className="text-xl font-bold text-ictu-dark">{person.full_name}</h2>
       {person.student_code && <span className="copy-line text-sm">{person.student_code}<CopyButton value={person.student_code} what="mã ĐTC" /></span>}
       {person.email && <span className="copy-line text-sm">{person.email}<CopyButton value={person.email} what="email" /></span>}
       <span className="text-sm">{person.archived ? "Tài khoản đã khóa" : person.must_change_password ? "Chưa đổi mật khẩu tạm" : "Đang dùng tài khoản"}</span>
-      <Link className="text-link ml-auto" href={`/giang-vien/lop/${courseId}/sinh-vien`}>Về danh sách lớp</Link>
+      <Link className="text-link ml-auto" href={`/giang-vien/lop/${courseId}/sinh-vien`}>Về danh sách sinh viên</Link>
     </div>
     {editable && <ClassDeviceRequests courseIds={[courseId]} studentId={studentId} />}
     <div className="grid items-start gap-4 lg:grid-cols-2">

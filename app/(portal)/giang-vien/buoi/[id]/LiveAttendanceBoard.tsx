@@ -307,7 +307,7 @@ export function LiveAttendanceBoard({ classSession, students }: { classSession: 
           <button className="btn-outline" disabled={isBusy} type="button" onClick={() => setEditing(null)}>Hủy</button>
         </div>
       </form>}
-      <p className="text-sm">Quét lỗi? Xác minh tại lớp, tìm sinh viên rồi chọn Ghi có mặt hoặc Sửa. <Link className="text-link" href={"/giang-vien/lop/"+classSession.course_id+"/sinh-vien"}>Xem yêu cầu xin vào lớp</Link></p>
+      <p className="text-sm">Quét lỗi? Xác minh tại lớp, tìm sinh viên rồi chọn Ghi có mặt hoặc Sửa. <Link className="text-link" href={"/giang-vien/lop/"+classSession.course_id+"/yeu-cau"}>Xem yêu cầu xin vào lớp</Link></p>
       {pageCount>1 && <div className="flex items-center gap-3">
         <button className="btn-outline" disabled={current===1} onClick={()=>setPage(current-1)}>Trước</button>
         <span>Trang {current}/{pageCount} · {visibleRows.length} sinh viên</span>

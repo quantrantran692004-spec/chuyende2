@@ -1,12 +1,12 @@
 /**
- * File: app/(portal)/giang-vien/lop/[id]/diem/GradeEditor.tsx
- * Mục đích: bảng nhập điểm. Gõ từng ô hoặc dán cả cột từ Excel; điểm quá trình và điểm tổng
+ * Mục đích: bảng nhập điểm. Gõ từng ô, chọn file Excel hoặc dán cả bảng; điểm quá trình và điểm tổng
  * hiện ngay, bấm "Lưu điểm" thì gửi cả bảng lên /api/grades.
  */
 "use client";
 
 import { useEffect, useState } from "react";
 import { isOverAbsence } from "@/lib/common/absence";
+import { gradeSheetText } from "@/lib/common/grade-file";
 import { parseGradePaste, parseScore } from "@/lib/common/grade-paste";
 import { toLetterGrade } from "@/lib/common/grades";
 import { attendanceScore, processScore, TEST_COUNT, totalScore } from "@/lib/common/gradebook";
@@ -22,7 +22,9 @@ const text = (score: number | null | undefined) => score?.toString() ?? "";
 const value = (cell: string) => { const score = parseScore(cell); return typeof score === "number" ? score : null; };
 const bad = (cell: string) => parseScore(cell) === null;
 
-export function GradeEditor({ courseId, initialRows, full, archived }: { courseId: string; initialRows: GradeRow[]; full: boolean; archived: boolean }) {
+export function GradeEditor({ courseId, initialRows, full, archived, importing }: {
+  courseId: string; initialRows: GradeRow[]; full: boolean; archived: boolean; importing: boolean;
+}) {
   const [scores, setScores] = useState<Cells[]>(() => initialRows.map(row => ({
     attendance: row.attendanceManual ? text(row.attendanceScore) : "",
     tests: Array.from({ length: TEST_COUNT }, (_, i) => text(row.testScores[i])),
@@ -61,8 +63,17 @@ export function GradeEditor({ courseId, initialRows, full, archived }: { courseI
     return { auto, fromTests, total: totalScore(process, value(cells.exam)) };
   }
 
-  function applyPaste() {
-    const found = parseGradePaste(pasted, initialRows.map(row => row.studentCode ?? ""));
+  async function readFile(file: File) {
+    setProblems([]);
+    try {
+      const lines = await gradeSheetText(file);
+      setPasted(lines);
+      applyPaste(lines);
+    } catch (error) { setStatusMessage(error instanceof Error ? error.message : "Không đọc được file."); }
+  }
+
+  function applyPaste(lines = pasted) {
+    const found = parseGradePaste(lines, initialRows.map(row => row.studentCode ?? ""));
     const byCode = new Map(found.rows.map(row => [row.studentCode, row]));
     setScores(rows => rows.map((row, index) => {
       const next = byCode.get(initialRows[index].studentCode);
@@ -121,6 +132,28 @@ export function GradeEditor({ courseId, initialRows, full, archived }: { courseI
 
   return (
     <>
+      {importing && !!initialRows.length && !archived && <section className="import-box">
+        <h3>1. Chọn file Excel</h3>
+        <p className="text-sm text-slate-600">Tải <a className="text-link" href={`/api/courses/${courseId}/roster?loai=diem`}>file mẫu có sẵn danh sách lớp</a>, điền điểm rồi chọn lại file đó. File khác cũng được, miễn có cột Mã ĐTC và tên các cột điểm.</p>
+        <input type="file" accept=".xlsx" className="input mt-2 max-w-md" aria-label="File điểm Excel" onChange={event => {
+          const file = event.target.files?.[0];
+          event.target.value = "";
+          if (file) readFile(file);
+        }} />
+        <h3>Hoặc dán thẳng từ Excel</h3>
+        <div className="max-w-2xl">
+          <p className="mb-2 text-sm text-slate-600">
+            Chép cả bảng kèm dòng tiêu đề (Mã ĐTC{full && ", Chuyên cần, KT1, KT2, KT3"}, Điểm quá trình, Điểm thi). Không có tiêu đề thì chỉ chép Mã ĐTC, điểm quá trình, điểm thi. Ô trống giữ nguyên điểm cũ.
+          </p>
+          <textarea className="input" rows={5} value={pasted} onChange={event => setPasted(event.target.value)} aria-label="Vùng điểm chép từ Excel" />
+          <button type="button" className="btn-outline mt-2" disabled={!pasted.trim()} onClick={() => applyPaste()}>Điền vào bảng</button>
+          {!!problems.length && <ul role="alert" className="mt-2 list-disc pl-5 text-sm text-ictu-red">
+            {problems.slice(0, 10).map(problem => <li key={problem}>{problem}</li>)}
+            {problems.length > 10 && <li>Còn {problems.length - 10} dòng lỗi khác.</li>}
+          </ul>}
+        </div>
+        <h3>2. Kiểm tra bảng dưới rồi bấm Lưu điểm</h3>
+      </section>}
       {!archived && <div className="mb-3 flex flex-wrap items-center gap-3">
         <button className="btn-primary" onClick={saveGrades} disabled={busy || !!invalid || !initialRows.length}>
           Lưu điểm
@@ -128,20 +161,6 @@ export function GradeEditor({ courseId, initialRows, full, archived }: { courseI
         {!!invalid && <span className="text-sm text-ictu-red">Có {invalid} dòng điểm không hợp lệ (phải từ 0 đến 10).</span>}
         {statusMessage ? <span role="status" className="text-sm text-slate-600">{statusMessage}</span> : null}
       </div>}
-      {!!initialRows.length && !archived && <details className="mb-3">
-        <summary className="text-link cursor-pointer">Dán điểm từ Excel</summary>
-        <div className="mt-2 max-w-2xl">
-          <p className="mb-2 text-sm text-slate-600">
-            Chép cả bảng kèm dòng tiêu đề (Mã ĐTC{full && ", Chuyên cần, KT1, KT2, KT3"}, Điểm quá trình, Điểm thi). Không có tiêu đề thì chỉ chép Mã ĐTC, điểm quá trình, điểm thi. Ô trống giữ nguyên điểm cũ.
-          </p>
-          <textarea className="input" rows={5} value={pasted} onChange={event => setPasted(event.target.value)} aria-label="Vùng điểm chép từ Excel" />
-          <button type="button" className="btn-outline mt-2" disabled={!pasted.trim()} onClick={applyPaste}>Điền vào bảng</button>
-          {!!problems.length && <ul role="alert" className="mt-2 list-disc pl-5 text-sm text-ictu-red">
-            {problems.slice(0, 10).map(problem => <li key={problem}>{problem}</li>)}
-            {problems.length > 10 && <li>Còn {problems.length - 10} dòng lỗi khác.</li>}
-          </ul>}
-        </div>
-      </details>}
       {stale && <p role="status" className="class-note">Chuyên cần đã đổi sau lần lưu trước. Bấm Lưu điểm để sinh viên thấy điểm mới.</p>}
       <div className="sheet-scroll">
         <table className="sheet scores">

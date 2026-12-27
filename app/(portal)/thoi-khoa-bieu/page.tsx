@@ -64,18 +64,17 @@ export default async function Timetable({ searchParams }: { searchParams: Promis
     ...slots.map((slot: any): WeekItem => ({ kind: "lesson", id: slot.id, weekday: slot.weekday, start: slot.start_period, periods: slot.periods,
       room: slot.rooms?.name || "Chưa xếp", ...about(slot.course_id), ...(student ? {} : { actions: [
         { label: "Vào lớp", href: "/giang-vien/lop/" + slot.course_id },
-        { label: "Tạo buổi QR", href: `/giang-vien/buoi/moi?course=${slot.course_id}` },
+        { label: "Mở điểm danh", href: `/giang-vien/buoi/moi?course=${slot.course_id}` },
         { label: "Sửa lịch", href: `/giang-vien/lop/${slot.course_id}/lich` },
       ] }) })),
     ...exams.map((exam: any): WeekItem => ({ kind: "exam", id: exam.id, weekday: getVietnameseWeekday(new Date(exam.exam_at)), time: formatTime(exam.exam_at), form: exam.form,
-      room: exam.room, ...about(exam.course_id), ...(student ? {} : { actions: [{ label: "Sửa lịch thi", href: `/giang-vien/lop/${exam.course_id}/lich` }] }) })),
+      room: exam.room, ...about(exam.course_id), ...(student ? {} : { actions: [{ label: "Sửa lịch thi", href: `/giang-vien/lop/${exam.course_id}/lich-thi` }] }) })),
   ];
   const go = (date: string) => "/thoi-khoa-bieu?" + new URLSearchParams({ semester: selected ?? "", ...(lecturer && { lecturer }), ...(room && { room }), ...(date && { tuan: date }) });
 
   return <>
-    <PageTitle title={admin ? "Lịch theo phòng và giảng viên" : "Thời khóa biểu"} note={admin ? "Để tra phòng trống và lịch dạy. Thêm hoặc sửa lịch thì mở lớp, vào tab Lịch." : undefined}
-      actions={user.role === "lecturer" && <Link className="btn-outline" href="/giang-vien/lop">Sửa lịch trong từng lớp</Link>} />
-    <TimeTabs />
+    <PageTitle title={admin ? "Lịch theo phòng và giảng viên" : student ? "Lịch học" : "Lịch dạy"} note={admin ? "Để tra phòng trống và lịch dạy. Thêm hoặc sửa lịch thì mở lớp, vào mục Lịch." : undefined} />
+    <TimeTabs role={user.role} />
     <Card main title={`Lịch tuần ${showDay(week[0])} – ${showDay(week[6])}`}>
       <div className={styles.bar}>
         <Form action="">

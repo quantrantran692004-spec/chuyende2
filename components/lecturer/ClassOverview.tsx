@@ -1,6 +1,7 @@
 /** Trang đầu của giảng viên: tình hình từng lớp và lịch thi, hạn nộp sắp tới. */
 import Link from "next/link";
-import { Card, EmptyMessage } from "@/components/common/PageParts";
+import styles from "@/components/student/student.module.css";
+import { Card } from "@/components/common/PageParts";
 import { absenceTally, isOverAbsence } from "@/lib/common/absence";
 import type { Course } from "@/lib/common/courses";
 import { formatDateTime } from "@/lib/common/format-display";
@@ -37,43 +38,39 @@ export async function ClassOverview({ courses }: { courses: Course[] }) {
   if (exams.error || tasks.error) throw new Error("Không tải được lịch sắp tới.");
   const code = (id: string) => courses.find(c => c.id === id)?.code ?? "";
   const soon = [
-    ...exams.data.map(e => ({ key: e.id, at: e.exam_at, kind: "Thi", title: `${e.form}, phòng ${e.room}`, code: code(e.course_id), href: `/giang-vien/lop/${e.course_id}/lich` })),
+    ...exams.data.map(e => ({ key: e.id, at: e.exam_at, kind: "Thi", title: `${e.form}, phòng ${e.room}`, code: code(e.course_id), href: `/giang-vien/lop/${e.course_id}/lich-thi` })),
     ...tasks.data.map(t => ({ key: t.id, at: t.due_at, kind: "Hạn nộp", title: t.title, code: code(t.course_id), href: `/bai-tap/${t.id}` })),
   ].sort((a, b) => Date.parse(a.at) - Date.parse(b.at)).slice(0, 8);
 
-  return <div className="mt-5 space-y-5">
+  return <div className="space-y-5">
     <Card title={`Các lớp đang dạy (${courses.length})`}>
-      <div className="table-scroll"><table className="sheet class-summary">
-        <thead><tr><th>STT</th><th>Mã lớp</th><th>Tên học phần</th><th>Học kỳ</th><th>Sĩ số</th><th>Buổi đã chốt</th><th>Tỷ lệ đi học</th><th>Vắng quá 20%</th>{gradable && <th>Bài chờ chấm</th>}<th>Mở nhanh</th></tr></thead>
+      <div className="table-scroll"><table className={"sheet class-summary " + styles.stack}>
+        <thead><tr><th>STT</th><th>Mã lớp</th><th>Tên học phần</th><th>Học kỳ</th><th>Sĩ số</th><th>Buổi đã chốt</th><th>Tỷ lệ đi học</th><th>Vắng quá 20%</th>{gradable && <th>Bài chờ chấm</th>}<th>Thao tác</th></tr></thead>
         <tbody>{rows.map(({ course, students, sessions, rate, over, ungraded }, index) => {
           const base = "/giang-vien/lop/" + course.id;
           return <tr key={course.id}>
-            <td className="num">{index + 1}</td>
+            <td className="num" data-label="STT">{index + 1}</td>
             <td><Link className="text-link" prefetch={false} href={base}>{course.code}</Link></td>
-            <th scope="row">{course.subjects?.name}</th>
-            <td className="num">{course.semester}</td>
-            <td className="num">{students}</td>
-            <td className="num">{sessions}</td>
-            <td className="num">{rate === null ? "—" : rate + "%"}</td>
-            <td className={over ? "num over" : "num"}>{over ? <Link className="underline" prefetch={false} href={base + "/sinh-vien?sort=absent"}>{over}</Link> : 0}</td>
-            {gradable && <td className="num">{ungraded ? <Link className="underline" prefetch={false} href={"/bai-tap?course=" + course.id}>{ungraded}</Link> : 0}</td>}
-            <td><span className="quick">
-              <Link className="text-link" prefetch={false} href={base + "/sinh-vien"}>Sổ lớp</Link>
-              <Link className="text-link" prefetch={false} href={base + "/diem"}>Sổ điểm</Link>
-              <Link className="text-link" prefetch={false} href={"/bai-tap?course=" + course.id}>Bài tập</Link>
-            </span></td>
+            <th scope="row" className={styles.wide}>{course.subjects?.name}</th>
+            <td className="num" data-label="Học kỳ">{course.semester}</td>
+            <td className="num" data-label="Sĩ số">{students}</td>
+            <td className="num" data-label="Buổi đã chốt">{sessions}</td>
+            <td className="num" data-label="Tỷ lệ đi học">{rate === null ? "—" : rate + "%"}</td>
+            <td data-label="Vắng quá 20%" className={over ? "num over" : "num"}>{over ? <Link className="underline" prefetch={false} href={base + "/chuyen-can?sort=absent"}>{over}</Link> : 0}</td>
+            {gradable && <td className="num" data-label="Bài chờ chấm">{ungraded ? <Link className="underline" prefetch={false} href={"/bai-tap?course=" + course.id}>{ungraded}</Link> : 0}</td>}
+            <td className="num"><Link className="btn-primary" prefetch={false} href={base} aria-label={"Vào lớp " + course.code}>Vào lớp</Link></td>
           </tr>;
         })}</tbody>
       </table></div>
     </Card>
-    <Card title="Lịch thi và hạn nộp sắp tới">
-      {!soon.length ? <EmptyMessage>Chưa có lịch thi hay bài tập nào sắp đến hạn.</EmptyMessage> : <div className="table-scroll"><table className="sheet">
+    {!!soon.length && <Card title="Lịch thi và hạn nộp sắp tới">
+      <div className="table-scroll"><table className={"sheet " + styles.stack}>
         <thead><tr><th>Thời gian</th><th>Loại</th><th>Mã lớp</th><th>Nội dung</th></tr></thead>
         <tbody>{soon.map(item => <tr key={item.key}>
           <td className="num">{formatDateTime(item.at)}</td><td className="num">{item.kind}</td><td>{item.code}</td>
-          <td><Link className="text-link" prefetch={false} href={item.href}>{item.title}</Link></td>
+          <td className={styles.wide}><Link className="text-link" prefetch={false} href={item.href}>{item.title}</Link></td>
         </tr>)}</tbody>
-      </table></div>}
-    </Card>
+      </table></div>
+    </Card>}
   </div>;
 }

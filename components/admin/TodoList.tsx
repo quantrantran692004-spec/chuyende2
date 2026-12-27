@@ -43,9 +43,9 @@ export async function TodoList() {
     { title: "Lượt điểm danh chờ duyệt", action: "Duyệt", rows: [...sessions].map(([id, { count, info }]) => ({
       key: id, code: info.courses?.code ?? "", name: info.title, detail: `${count} lượt · ${formatDateTime(info.opens_at)}`, href: "/giang-vien/buoi/" + id })) },
     { title: "Sinh viên xin vào lớp", action: "Xem yêu cầu", rows: [...waiting].map(([id, { count, course }]) => ({
-      key: id, code: course.code, name: course.subjects?.name ?? "", detail: `${count} sinh viên`, href: `/giang-vien/lop/${id}/sinh-vien` })) },
+      key: id, code: course.code, name: course.subjects?.name ?? "", detail: `${count} sinh viên`, href: `/giang-vien/lop/${id}/yeu-cau` })) },
     { title: "Lớp chưa có giảng viên", action: "Phân công", all: "/giang-vien/lop?archive=unassigned", rows: active.filter(c => !c.lecturer_id).map(c => course(c, "thiet-lap")) },
-    { title: "Lớp chưa có sinh viên", action: "Thêm sinh viên", rows: active.filter(c => c.lecturer_id && !c.enrollments[0]?.count).map(c => course(c, "sinh-vien")) },
+    { title: "Lớp chưa có sinh viên", action: "Thêm sinh viên", rows: active.filter(c => c.lecturer_id && !c.enrollments[0]?.count).map(c => course(c, "them-sinh-vien")) },
   ].filter(group => group.rows.length);
   const total = groups.reduce((sum, group) => sum + group.rows.length, 0);
 

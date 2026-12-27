@@ -60,7 +60,7 @@ export async function AccountDetail({ role, id }: { role: "student" | "lecturer"
           <Link className="btn-outline" href={"/thoi-khoa-bieu?lecturer=" + id}>Xem lịch dạy</Link>}>
           {classes.length ? classes.map(course => <Link className="list-row" key={course.id} href={"/giang-vien/lop/" + course.id}>
             <div>{course.subjects?.name}<small>{course.code} · {course.semester}{course.archived ? " · Đã lưu trữ" : ""}</small></div>
-          </Link>) : <EmptyMessage>{student ? "Chưa được xếp vào lớp nào. Mở một lớp rồi chọn tab Sinh viên để thêm." : "Chưa được phân công lớp nào."}</EmptyMessage>}
+          </Link>) : <EmptyMessage>{student ? "Chưa được xếp vào lớp nào. Mở một lớp rồi chọn mục Sinh viên để thêm." : "Chưa được phân công lớp nào."}</EmptyMessage>}
         </Card>
         {student && <Card title="Thiết bị điểm danh">
           {device.data ? <div className="space-y-2 text-sm">

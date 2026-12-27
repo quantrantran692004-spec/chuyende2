@@ -1,3 +1,5 @@
+import { Workbook } from "exceljs";
+import { gradeSheetText } from "@/lib/common/grade-file";
 import { describe, expect, it } from "vitest";
 import { overAbsent } from "@/lib/common/absence-report";
 import { parseGradePaste, parseScore } from "@/lib/common/grade-paste";
@@ -30,6 +32,16 @@ describe("dán điểm từ Excel", () => {
   it("đọc theo tiêu đề của file điểm đã xuất", () => {
     const text = "STT\tMã ĐTC\tHọ tên\tLớp hành chính\tĐiểm quá trình\tĐiểm thi\tĐiểm tổng\n1\tDTC01\tAn\t\t6\t7\t6.7";
     expect(parseGradePaste(text, codes)).toEqual({ rows: [{ studentCode: "DTC01", process: "6", exam: "7" }], problems: [] });
+  });
+  it("đọc file .xlsx, bỏ qua dòng tên bảng và người chưa có điểm", async () => {
+    const book = new Workbook(), sheet = book.addWorksheet("Điểm");
+    sheet.addRow(["Bảng điểm lớp IT01"]);
+    sheet.mergeCells("A1:E1");
+    sheet.addRow(["STT", "Mã ĐTC", "Họ tên", "Điểm quá trình", "Điểm thi"]);
+    sheet.addRow([1, "DTC01", "An", 7.5, { formula: "4+4", result: 8 }]);
+    sheet.addRow([2, "DTC02", "Bình", null, null]);
+    const text = await gradeSheetText(new Blob([await book.xlsx.writeBuffer() as ArrayBuffer]));
+    expect(parseGradePaste(text, codes)).toEqual({ rows: [{ studentCode: "DTC01", process: "7.5", exam: "8" }], problems: [] });
   });
   it("báo dòng sai thay vì đoán", () => {
     const found = parseGradePaste("XYZ\t5\t5\nDTC01\t11\t5\nDTC02\tBình\t\t6\t7\t6.7", codes);

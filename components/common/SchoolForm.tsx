@@ -50,8 +50,8 @@ export function SchoolForm({ action, label, children, compact, secondary, danger
         if(action==="removeFromClass"&&data.kind==="enrollments"&&pathname.endsWith("/"+data.itemId)){router.push(pathname.slice(0,pathname.lastIndexOf("/")));router.refresh();return;}
         if(action==="manageClass"){router.push("/giang-vien/lop");router.refresh();return;}
         if(action==="removeFromClass"&&data.kind==="assignments"){router.push("/bai-tap?course="+data.courseId);router.refresh();return;}
-        if (action === "course" && courseId) router.push(`/giang-vien/lop/${courseId}/sinh-vien`);
-        if (action === "quick" && courseId) router.push(`/giang-vien/lop/${courseId}/sinh-vien`);
+        if (action === "course" && courseId) router.push(`/giang-vien/lop/${courseId}/them-sinh-vien`);
+        if (action === "assignment" && !data.itemId) { router.push("/bai-tap?course=" + data.courseId); router.refresh(); return; }
         if (!data.itemId && action !== "submit" && action !== "profile" && action !== "assignLecturer" && action !== "assign" && action !== "classEdit" && action !== "classNoticeEdit" && action !== "reset") form.reset();
         if (data.temporaryPassword) form.querySelector<HTMLButtonElement>("[data-clear-password]")?.click();
         router.refresh();

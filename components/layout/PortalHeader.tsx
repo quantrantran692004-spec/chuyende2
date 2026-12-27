@@ -3,16 +3,16 @@
  * Mục đích: phần đầu trang của cổng: logo + tên trường, chuông thông báo,
  * tên người đăng nhập, nút đăng xuất và thanh menu.
  */
-import { portalHome } from "@/lib/common/portal-navigation";
+import { portalHome, type Entry } from "@/lib/common/portal-navigation";
 import Image from "next/image";
 import Link from "next/link";
 import { LogoutButton } from "@/components/layout/LogoutButton";
 import { HeaderShortcut, MenuBar } from "@/components/layout/MenuBar";
 import { ROLE_NAMES, type UserProfile } from "@/lib/auth/current-user";
 
-type PortalHeaderProps = { currentUser: UserProfile; unreadNotificationCount: number };
+type PortalHeaderProps = { currentUser: UserProfile; unreadNotificationCount: number; classes?: Entry[] };
 
-export function PortalHeader({ currentUser, unreadNotificationCount }: PortalHeaderProps) {
+export function PortalHeader({ currentUser, unreadNotificationCount, classes }: PortalHeaderProps) {
   return (
     <header className="portal-header">
       <div className="portal-brand">
@@ -34,7 +34,7 @@ export function PortalHeader({ currentUser, unreadNotificationCount }: PortalHea
         </HeaderShortcut>
         <LogoutButton />
       </div>
-      <MenuBar role={currentUser.role} />
+      <MenuBar role={currentUser.role} classes={classes} />
     </header>
   );
 }

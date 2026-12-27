@@ -119,7 +119,7 @@ export function NewSessionForm({ courseOptions, rooms, preselectedCourseId }: Ne
               {!courseOptions.length ? <option value="">Chưa có lớp được phân công</option> : null}
               {courseOptions.map((option) => <option key={option.id} value={option.id}>{option.label}</option>)}
             </select>
-            {courseId && <Link href={`/giang-vien/lop/${courseId}/sinh-vien`} className="text-link">Thêm sinh viên cho lớp này</Link>}
+            {courseId && <Link href={`/giang-vien/lop/${courseId}/them-sinh-vien`} className="text-link">Thêm sinh viên cho lớp này</Link>}
           </div>
           <div>
             <label className="label" htmlFor="session-title">Tên buổi</label>

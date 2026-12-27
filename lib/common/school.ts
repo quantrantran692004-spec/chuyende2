@@ -31,10 +31,10 @@ export const schoolAction = z.discriminatedUnion("action", [
   z.object({action:z.literal("archive"),profileId:id,state:z.enum(["yes","no"])}),
   z.object({action:z.literal("deleteAccount"),profileId:id}),
   z.object({action:z.literal("assignLecturer"),courseId:id,lecturerId:id}),
-  z.object({action:z.literal("assign"),courseId:id,email,code:name,capacity:z.coerce.number().int().min(1).max(1000),semester:name.optional(),subjectId:id.optional()}),
+  z.object({action:z.literal("assign"),courseId:id,email,code:name,capacity:z.coerce.number().int().min(1).max(1000),semester:name.optional(),subjectId:id.optional(),roomId:z.union([id,z.literal("")]).optional()}),
   // Giảng viên sửa lớp mình dạy: không đổi được người phụ trách.
   z.object({action:z.literal("classEdit"),courseId:id,code:name,semester:name,capacity:z.coerce.number().int().min(1).max(1000),roomId:z.union([id,z.literal("")]),
-    name:name.optional(),credits:z.coerce.number().int().min(1).max(10).optional()}),
+    subjectId:id.optional(),name:name.optional(),credits:z.coerce.number().int().min(1).max(10).optional()}),
   z.object({action:z.literal("deviceRevoke"),profileId:id,note:z.string().trim().min(3).max(500)}),
   z.object({action:z.literal("roomAdd"),name,lat:coordinate(90),lng:coordinate(180),radius:z.coerce.number().int().min(10).max(1000),
     ipRanges:z.array(z.string().trim().max(18).refine(isIpRange)).max(20)}),
@@ -47,7 +47,6 @@ export const schoolAction = z.discriminatedUnion("action", [
   z.object({action:z.literal("batchClass"),code:name,semester:name,email,name,credits:z.coerce.number().int().min(1).max(10)}),
   z.object({action:z.literal("roster"),code:name,semester:name,studentCode,email}),
   z.object({action:z.literal("newStudent"),...studentDetails,name,email,temporaryPassword,issued}),
-  z.object({ action: z.literal("quick"), code:name, name, semester:name, roomId:z.union([id,z.literal("")]), credits:z.coerce.number().int().min(1).max(10) }),
   z.object({ action: z.literal("profile"), profileId:id, name, ...studentDetails }),
   z.object({ action: z.literal("reset"), profileId: id, temporaryPassword }),
   // Cấp cả nhóm: chỉ cho người còn dùng mật khẩu tạm.

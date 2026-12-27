@@ -1,6 +1,6 @@
-/** Trang Hôm nay của sinh viên: việc điểm danh ở trên cùng, rồi số liệu, lịch, bài, thi, thông báo. */
+/** Trang Hôm nay của sinh viên, xếp theo thứ tự cần làm: điểm danh, buổi học hôm nay, việc sắp đến hạn. Khối trống thì không hiện. */
 import Link from "next/link";
-import { Card, StatTiles } from "@/components/common/PageParts";
+import { Card, Facts } from "@/components/common/PageParts";
 import { SessionRefresh } from "@/components/common/SessionRefresh";
 import { PortalTrail } from "@/components/layout/PortalTrail";
 import type { UserProfile } from "@/lib/auth/current-user";
@@ -9,6 +9,8 @@ import { myCourses } from "@/lib/common/courses";
 import { formatDate, formatDateTime, formatTime, getVietnameseWeekday, WEEKDAY_NAMES } from "@/lib/common/format-display";
 import { summarizeGrades } from "@/lib/common/grades";
 import { ATTENDANCE_STATUS_NAMES } from "@/lib/common/labels";
+import { nextLesson } from "@/lib/common/next-lesson";
+import { showDay } from "@/lib/common/week";
 import { createServerSupabaseClient } from "@/lib/supabase/server-client";
 import styles from "./student.module.css";
 
@@ -23,8 +25,8 @@ export async function StudentToday({ user }: { user: UserProfile }) {
   const [sessions, schedules, device, tasks, exams, notices, marks, grades] = await Promise.all([
     ids.length ? db.from("class_sessions").select("id,course_id,title,status,opens_at,closes_at,rooms(name)")
       .in("course_id", ids).eq("status", "open").order("closes_at", { ascending: false }) : empty,
-    ids.length ? db.from("course_schedules").select("id,course_id,start_period,periods,rooms(name)")
-      .in("course_id", ids).eq("weekday", weekday).order("start_period") : empty,
+    ids.length ? db.from("course_schedules").select("id,course_id,weekday,start_period,periods,rooms(name)")
+      .in("course_id", ids).order("start_period") : empty,
     db.from("devices").select("id").eq("user_id", user.id).is("revoked_at", null).maybeSingle(),
     ids.length ? db.from("assignments").select("id,title,due_at,course_id,submissions(student_id)").in("course_id", ids).gt("due_at", iso).order("due_at") : empty,
     ids.length ? db.from("exams").select("id,course_id,room,exam_at").in("course_id", ids).gte("exam_at", iso).order("exam_at").limit(3) : empty,
@@ -45,6 +47,12 @@ export async function StudentToday({ user }: { user: UserProfile }) {
   }).length;
   const gpa = summarizeGrades((grades.data as any[]).map(g => ({ total: g.total_score, credits: g.courses?.subjects?.credits ?? 0 }))).average;
   const needsDevice = !device.data;
+  const today = (schedules.data as any[]).filter(s => s.weekday === weekday);
+  const coming = nextLesson(schedules.data as any[], weekday, now);
+  const todo = [
+    ...work.map(t => ({ key: t.id, at: t.due_at as string, kind: "Nộp bài", title: t.title as string, courseId: t.course_id as string, href: "/bai-tap/" + t.id })),
+    ...(exams.data as any[]).map(e => ({ key: e.id, at: e.exam_at as string, kind: "Thi", title: `Phòng ${e.room}`, courseId: e.course_id as string, href: `/lop/${e.course_id}?tab=lich-thi` })),
+  ].sort((a, b) => Date.parse(a.at) - Date.parse(b.at)).slice(0, 8);
   const scan = <Link className={styles.scan} href={needsDevice ? "/ca-nhan/thiet-bi" : "/diem-danh/quet"}>
     <svg width="22" height="22" viewBox="0 0 24 24" stroke="currentColor" fill="none" strokeWidth="2" aria-hidden="true">
       <path d="M3 8V3h5M16 3h5v5M3 16v5h5M21 16v5h-5M8 8h3v3H8zM14 8h2v2h-2zM8 14h2v2H8zM13 14h3v3" />
@@ -65,80 +73,79 @@ export async function StudentToday({ user }: { user: UserProfile }) {
             <h1>{c?.subjects?.name}</h1>
             <p>{mark ? "Bạn đã điểm danh: " + ATTENDANCE_STATUS_NAMES[mark.status] : "Đang điểm danh"} · {c?.code} · {s.title} · {s.rooms?.name ?? "Chưa xếp phòng"} · đóng lúc {formatTime(s.closes_at)}</p>
           </div>;
-        }) : <>
-          <h1>Chưa có buổi điểm danh đang mở</h1>
-          <p>Khi giảng viên mở điểm danh, hãy chụp ảnh tại lớp rồi quét mã trên màn chiếu.</p>
-        </>}
-        {needsDevice && <p>Gắn trình duyệt trên điện thoại hoặc laptop trước khi quét lần đầu.</p>}
+        }) : <h1>Chưa có buổi điểm danh đang mở</h1>}
+        {needsDevice && <p>Gắn điện thoại hoặc laptop này trước khi quét lần đầu.</p>}
       </div>
       {scan}
     </section>
-    {!courses.length && <Link className="btn-outline mb-5" href="/lop">Chưa có lớp? Gửi yêu cầu vào lớp</Link>}
 
-    <div className={styles.tiles}><StatTiles items={[
-      { label: "Lớp đang học", value: courses.length, href: "/lop", icon: "/lop", note: "Xem lớp" },
-      { label: "Bài cần nộp", value: work.length, href: "/bai-tap", icon: "/thoi-khoa-bieu", note: "Xem bài" },
-      { label: "Buổi vắng", value: <strong className={overCourses ? styles.bad : undefined}>{absent}</strong>, href: "/diem-danh/lich-su", icon: "/diem-danh", note: overCourses ? `${overCourses} lớp vắng quá 20%` : "Xem chuyên cần" },
-      { label: "Điểm TB hệ 4", value: gpa, href: "/ca-nhan/ket-qua", icon: "/ca-nhan/ket-qua", note: "Xem bảng điểm" },
-    ]} /></div>
+    {!courses.length ? <Card main title="Bạn chưa có lớp nào">
+      <p className="mb-3 text-sm">Xin mã lớp và học kỳ từ giảng viên rồi gửi yêu cầu vào lớp.</p>
+      <Link className="btn-primary" href="/lop">Xin vào lớp</Link>
+    </Card> : <>
+      {today.length ? <Card main title={`Học hôm nay (${today.length})`} className="mb-5">
+        <table className={"sheet " + styles.stack}>
+          <thead><tr><th>Tiết</th><th>Mã lớp</th><th>Tên học phần</th><th>Phòng</th><th>Thao tác</th></tr></thead>
+          <tbody>{today.map(s => {
+            const c = findCourse(s.course_id);
+            return <tr key={s.id}>
+              <td data-label="Tiết" className="num">{s.start_period}–{s.start_period + s.periods - 1}</td>
+              <td data-label="Mã lớp">{c?.code}</td>
+              <th scope="row" className={styles.wide}>{c?.subjects?.name}</th>
+              <td data-label="Phòng" className="num">{s.rooms?.name || "Chưa xếp phòng"}</td>
+              <td className="num"><Link className="btn-outline" href={"/lop/" + s.course_id}>Vào lớp</Link></td>
+            </tr>;
+          })}</tbody>
+        </table>
+      </Card> : <p className="today-line">
+        <strong>Hôm nay không có lịch học.</strong>
+        {coming && <span>Buổi tới: {WEEKDAY_NAMES[coming.slot.weekday]} {showDay(coming.date)}, tiết {coming.slot.start_period}–{coming.slot.start_period + coming.slot.periods - 1},{" "}
+          <Link className="text-link" href={"/lop/" + coming.slot.course_id}>{findCourse(coming.slot.course_id)?.subjects?.name}</Link>{coming.slot.rooms?.name && `, phòng ${coming.slot.rooms.name}`}.</span>}
+      </p>}
 
-    <div className="dashboard">
-      <div className="space-y-5 min-w-0">
-        <Card main title="Lịch học hôm nay" headerRight={<Link className="text-link" href="/thoi-khoa-bieu">Thời khóa biểu</Link>}>
+      {tasks.error && <p role="alert" className="mb-5">Chưa tải được danh sách bài tập.</p>}
+      {!!todo.length && <Card title={`Việc sắp đến hạn (${todo.length})`} className="mb-5">
+        <table className={"sheet " + styles.stack}>
+          <thead><tr><th>Thời gian</th><th>Loại</th><th>Học phần</th><th>Nội dung</th><th>Thao tác</th></tr></thead>
+          <tbody>{todo.map(item => <tr key={item.key}>
+            <td data-label="Thời gian" className="num">{formatDateTime(item.at)}</td>
+            <td data-label="Loại" className="num">{item.kind}</td>
+            <th scope="row" className={styles.wide}>{findCourse(item.courseId)?.subjects?.name}</th>
+            <td className={styles.wide}>{item.title}</td>
+            <td className="num"><Link className="btn-outline" href={item.href}>{item.kind === "Thi" ? "Xem lịch thi" : "Làm bài"}</Link></td>
+          </tr>)}</tbody>
+        </table>
+      </Card>}
+
+      <div className="dashboard">
+        <Card title={`Lớp đang học (${courses.length})`}>
           <table className={"sheet " + styles.stack}>
-            <thead><tr><th>Tiết</th><th>Mã lớp</th><th>Tên học phần</th><th>Phòng</th></tr></thead>
-            <tbody>
-              {!schedules.data?.length && <tr><td colSpan={4} className={"num " + styles.wide}>Hôm nay không có lịch học.</td></tr>}
-              {(schedules.data as any[] ?? []).map(s => {
-                const c = findCourse(s.course_id);
-                return <tr key={s.id}>
-                  <td data-label="Tiết" className="num">{s.start_period}–{s.start_period + s.periods - 1}</td>
-                  <td data-label="Mã lớp">{c?.code}</td>
-                  <td className={styles.wide}><Link className="text-link" href={"/lop/" + s.course_id}>{c?.subjects?.name}</Link></td>
-                  <td data-label="Phòng">{s.rooms?.name || "Chưa xếp phòng"}</td>
-                </tr>;
-              })}
-            </tbody>
-          </table>
-        </Card>
-        <Card title="Bài tập cần nộp" headerRight={<Link className="text-link" href="/bai-tap">Tất cả bài</Link>}>
-          {tasks.error ? <p role="alert">Chưa tải được danh sách bài tập.</p> : <table className={"sheet " + styles.stack}>
-            <thead><tr><th>STT</th><th>Tên bài</th><th>Học phần</th><th>Hạn nộp</th></tr></thead>
-            <tbody>
-              {!work.length && <tr><td colSpan={4} className={"num " + styles.wide}>Không có bài nào đang chờ nộp.</td></tr>}
-              {work.slice(0, 5).map((t, i) => <tr key={t.id}>
+            <thead><tr><th>STT</th><th>Mã lớp</th><th>Tên học phần</th><th>Vắng</th><th>Thao tác</th></tr></thead>
+            <tbody>{courses.map((c, i) => {
+              const mine = closed.filter(m => m.class_sessions.course_id === c.id);
+              const missed = mine.filter(m => m.status === "absent").length;
+              return <tr key={c.id}>
                 <td data-label="STT" className="num">{i + 1}</td>
-                <td className={styles.wide}><Link className="text-link" href={`/bai-tap/${t.id}`}>{t.title}</Link></td>
-                <td data-label="Học phần">{findCourse(t.course_id)?.subjects?.name}</td>
-                <td data-label="Hạn nộp" className="num">{formatDateTime(t.due_at)}</td>
-              </tr>)}
-            </tbody>
-          </table>}
-        </Card>
-      </div>
-      <div className="space-y-5 min-w-0">
-        <Card title="Lịch thi sắp tới" headerRight={<Link className="text-link" href="/ca-nhan/lich-thi">Xem lịch thi</Link>}>
-          <table className={"sheet " + styles.stack}>
-            <thead><tr><th>Học phần</th><th>Thời gian</th><th>Phòng</th></tr></thead>
-            <tbody>
-              {!exams.data?.length && <tr><td colSpan={3} className={"num " + styles.wide}>Chưa có lịch thi mới.</td></tr>}
-              {(exams.data as any[] ?? []).map(e => <tr key={e.id}>
-                <td className={styles.wide}>{findCourse(e.course_id)?.subjects?.name}</td>
-                <td data-label="Thời gian" className="num">{formatDateTime(e.exam_at)}</td><td data-label="Phòng">{e.room}</td>
-              </tr>)}
-            </tbody>
+                <td data-label="Mã lớp">{c.code}</td>
+                <th scope="row" className={styles.wide}>{c.subjects?.name}</th>
+                <td data-label="Vắng" className={"num " + (isOverAbsence(missed, mine.length) ? styles.bad : "")}>{mine.length ? `${missed}/${mine.length} buổi` : "—"}</td>
+                <td className="num"><Link className="btn-outline" href={"/lop/" + c.id} aria-label={"Vào lớp " + c.code}>Vào lớp</Link></td>
+              </tr>;
+            })}</tbody>
           </table>
         </Card>
-        <Card title="Thông báo" headerRight={<Link className="text-link" href="/thong-bao">Xem tất cả</Link>}>
-          <table className="sheet">
-            <thead><tr><th>Ngày</th><th>Tiêu đề</th></tr></thead>
-            <tbody>
-              {!notices.data?.length && <tr><td colSpan={2} className="num">Chưa có thông báo.</td></tr>}
-              {(notices.data as any[] ?? []).map(n => <tr key={n.id}><td className="num">{formatDate(n.created_at)}</td><td><Link className="text-link" href="/thong-bao">{n.title}</Link></td></tr>)}
-            </tbody>
-          </table>
-        </Card>
+        <div className="space-y-5 min-w-0">
+          <Card title="Kết quả của bạn">
+            <Facts items={[
+              ["Buổi vắng", <Link key="v" className="text-link" href="/diem-danh/lich-su">{absent}/{closed.length} buổi{overCourses ? `, ${overCourses} lớp vắng quá 20%` : ""}</Link>],
+              ["Điểm trung bình hệ 4", <Link key="d" className="text-link" href="/ca-nhan/ket-qua">{gpa}</Link>],
+            ]} />
+          </Card>
+          {!!notices.data?.length && <Card title="Thông báo mới" headerRight={<Link className="text-link" href="/thong-bao">Xem tất cả</Link>}>
+            {(notices.data as any[]).map(n => <Link className="list-row" key={n.id} href="/thong-bao"><span>{n.title}</span><small className="whitespace-nowrap">{formatDate(n.created_at)}</small></Link>)}
+          </Card>}
+        </div>
       </div>
-    </div>
+    </>}
   </>;
 }
