@@ -15,6 +15,8 @@ export function RollRequests({session,course,active,onReviewed}:{
   const [count,setCount]=useState(0);
   const [failed,setFailed]=useState(false);
   const [notice,setNotice]=useState("");
+  const [busy,setBusy]=useState(false);
+  const [open,setOpen]=useState(false);
   const latest=useRef(0);
   const url="/api/sessions/"+session+"/requests";
   const refresh=useCallback(async()=>{
@@ -35,15 +37,39 @@ export function RollRequests({session,course,active,onReviewed}:{
     return ()=>{latest.current++;clearInterval(timer)};
   },[active,refresh]);
 
+  // Có người chờ thì mở sẵn để thấy ảnh ngay.
+  const waiting=count>0;
+  useEffect(()=>{if(waiting)setOpen(true)},[waiting]);
+
+  async function approveAll(){
+    if(busy || !confirm(`Đã đối chiếu ảnh và thẻ của ${rows.length} người? Duyệt là thêm vào lớp và ghi có mặt.`)) return;
+    setBusy(true);
+    setNotice("");
+    let added=0;
+    for(const row of rows){
+      try{
+        const res=await fetch(url,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({id:row.id,accept:true})});
+        if(res.ok) added++;
+      }catch{/* người này còn lại trong danh sách */}
+    }
+    setNotice(`Đã thêm vào lớp và ghi có mặt ${added} người.`+(added<rows.length?` ${rows.length-added} người còn lại cần duyệt riêng, bấm từng người để xem lý do.`:""));
+    setBusy(false);
+    void refresh();
+    onReviewed();
+  }
+
   return <>
     {notice && <p role="status" className="text-sm font-medium text-emerald-800">{notice}</p>}
     {failed && <p role="alert" className="text-sm text-ictu-red">Không tải được yêu cầu ngoài danh sách. <button className="text-link" onClick={refresh}>Thử lại</button></p>}
-    <details className="requests card">
+    <details className="requests card" open={open} onToggle={event=>setOpen(event.currentTarget.open)}>
       <summary className="font-semibold">Ngoài danh sách · {count} chờ xác minh</summary>
       <div className="px-4 pb-2 text-sm">
         <div className="flex gap-2 items-center justify-between py-2">
-          <p>{count?"Đối chiếu ảnh, thẻ và email tại lớp. Duyệt tất cả sẽ bỏ qua nhóm này.":"Sinh viên chưa có tài khoản chọn Quét QR tại trang đăng nhập. Sinh viên đã có tài khoản quét như bình thường."}</p>
-          <button className="text-link shrink-0" onClick={refresh}>Làm mới</button>
+          <p>{count?"Đối chiếu ảnh, thẻ và email tại lớp. Nhóm này duyệt riêng với bảng bên dưới.":"Sinh viên chưa có tài khoản chọn Quét QR tại trang đăng nhập. Sinh viên đã có tài khoản quét như bình thường."}</p>
+          <span className="flex shrink-0 items-center gap-3">
+            {rows.length>1 && <button className="btn-primary" disabled={busy} onClick={approveAll}>{busy?"Đang duyệt…":`Duyệt tất cả (${rows.length})`}</button>}
+            <button className="text-link" onClick={refresh}>Làm mới</button>
+          </span>
         </div>
         {count>rows.length && <p>Đang hiện {rows.length} yêu cầu đầu tiên. Xử lý xong, yêu cầu tiếp theo sẽ xuất hiện.</p>}
         {rows.map(row=><ReviewRow key={row.id} row={row} course={course} url={url} done={message=>{

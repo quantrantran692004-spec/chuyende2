@@ -8,6 +8,7 @@ export type ClassGroup = { key: string; label: string; icon: string; items: Clas
 export const CLASS_MENU: ClassGroup[] = [
   { key: "diem-danh", label: "Điểm danh", icon: "M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 14h2M14 18v2h2M19 18h1v2h-2", items: [
     { key: "buoi", label: "Buổi điểm danh", path: "" },
+    { key: "duyet", label: "Duyệt điểm danh", path: "/duyet", live: true },
     { key: "chuyen-can", label: "Bảng chuyên cần", path: "/chuyen-can" },
     { key: "don-nghi", label: "Đơn xin nghỉ", path: "/don-nghi", live: true },
   ] },

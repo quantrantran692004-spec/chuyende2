@@ -15,7 +15,7 @@ export default async function ClassRequests({ params }: { params: Promise<{ id: 
   return <>
     <ClassHeader id={id} page="yeu-cau" />
     <Card main className="mb-5" title={`Xin vào lớp (${joins.data.length})`}>
-      {joins.data.length ? <JoinRequests courseId={id} rows={joins.data as any} archived={false} /> : <EmptyMessage>Không có ai đang xin vào lớp.</EmptyMessage>}
+      {joins.data.length ? <JoinRequests courseId={id} rows={joins.data as any} /> : <EmptyMessage>Không có ai đang xin vào lớp.</EmptyMessage>}
       <div className="mt-3 border-t border-slate-200 pt-3 text-sm text-slate-600"><InviteText code={course.code} semester={course.semester} /></div>
     </Card>
     <ClassDeviceRequests courseIds={[id]} />

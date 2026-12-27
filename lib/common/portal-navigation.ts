@@ -20,7 +20,7 @@ export const menus:Record<UserRole,MenuItem[]>={
       ["Danh sách giảng viên","/quan-tri/giang-vien"],["Thêm giảng viên","/quan-tri/giang-vien?them=1"],
       ["Nhập giảng viên từ Excel","/quan-tri/nhap?loai=lecturer"]]},
     {label:"Lớp học phần",href:"/giang-vien/lop",items:[
-      ["Danh sách lớp","/giang-vien/lop"],["Tạo lớp","/quan-tri/lop"],["Nhập lớp từ Excel","/quan-tri/nhap?loai=batchClass"],
+      ["Danh sách lớp","/giang-vien/lop"],["Tạo lớp","/quan-tri/lop"],["Duyệt điểm danh","/giang-vien/duyet"],["Nhập lớp từ Excel","/quan-tri/nhap?loai=batchClass"],
       ["Xếp sinh viên vào lớp từ Excel","/quan-tri/nhap?loai=roster"],["Lớp chưa có giảng viên","/giang-vien/lop?archive=unassigned"],
       ["Lớp đã lưu trữ","/giang-vien/lop?archive=1"],[ROOM_TIMES,"/thoi-khoa-bieu"],["Lịch thi","/ca-nhan/lich-thi"]]},
     {label:"Danh mục",href:"/quan-tri/danh-muc",items:[
@@ -32,7 +32,7 @@ export const menus:Record<UserRole,MenuItem[]>={
   lecturer:[
     {label:"Hôm nay",href:"/trang-chu"},
     {label:"Lớp học phần",href:"/giang-vien/lop",items:[
-      ["Danh sách lớp","/giang-vien/lop"],["Mở buổi điểm danh","/giang-vien/buoi/moi"],["Lớp đã lưu trữ","/giang-vien/lop?archive=1"]]},
+      ["Danh sách lớp","/giang-vien/lop"],["Tạo mã QR điểm danh","/giang-vien/buoi/moi"],["Duyệt điểm danh","/giang-vien/duyet"],["Lớp đã lưu trữ","/giang-vien/lop?archive=1"]]},
     {label:"Lịch",href:"/thoi-khoa-bieu",items:[["Lịch dạy","/thoi-khoa-bieu"],["Lịch thi","/ca-nhan/lich-thi"]]},
     {label:"Cá nhân",href:"/ca-nhan/ho-so",items:[["Hồ sơ","/ca-nhan/ho-so"],["Thông báo","/thong-bao"],["Đổi mật khẩu","/doi-mat-khau"]]},
   ],
@@ -55,7 +55,7 @@ const labels:Record<string,string>={
   "/ca-nhan/ket-qua":"Bảng điểm", "/ca-nhan/lich-thi":"Lịch thi", "/ca-nhan/thiet-bi":"Thiết bị điểm danh",
   "/thoi-khoa-bieu":"Lịch học", "/doi-mat-khau":"Đổi mật khẩu", "/lop":"Lớp của tôi",
   "/diem-danh/lich-su":"Chuyên cần cả kỳ", "/diem-danh/quet":"Quét mã QR", "/bai-tap":"Bài tập",
-  "/giang-vien/lop":"Danh sách lớp", "/giang-vien/buoi/moi":"Mở buổi điểm danh", "/bai-tap/moi":"Giao bài mới",
+  "/giang-vien/lop":"Danh sách lớp", "/giang-vien/buoi/moi":"Tạo mã QR điểm danh", "/giang-vien/duyet":"Duyệt điểm danh", "/bai-tap/moi":"Giao bài mới",
 };
 
 export function pageLabel(path:string) {

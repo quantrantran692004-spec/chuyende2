@@ -64,7 +64,7 @@ export default async function Timetable({ searchParams }: { searchParams: Promis
     ...slots.map((slot: any): WeekItem => ({ kind: "lesson", id: slot.id, weekday: slot.weekday, start: slot.start_period, periods: slot.periods,
       room: slot.rooms?.name || "Chưa xếp", ...about(slot.course_id), ...(student ? {} : { actions: [
         { label: "Vào lớp", href: "/giang-vien/lop/" + slot.course_id },
-        { label: "Mở điểm danh", href: `/giang-vien/buoi/moi?course=${slot.course_id}` },
+        { label: "Tạo mã QR", href: `/giang-vien/buoi/moi?course=${slot.course_id}` },
         { label: "Sửa lịch", href: `/giang-vien/lop/${slot.course_id}/lich` },
       ] }) })),
     ...exams.map((exam: any): WeekItem => ({ kind: "exam", id: exam.id, weekday: getVietnameseWeekday(new Date(exam.exam_at)), time: formatTime(exam.exam_at), form: exam.form,
