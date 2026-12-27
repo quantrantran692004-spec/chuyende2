@@ -23,7 +23,7 @@ export function MenuBar({role}:{role:UserRole}) {
   }}>
     <button type="button" ref={toggle} aria-controls="portal-links" aria-expanded={open} onClick={()=>setOpen(!open)}>
       <svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d={open ? "M4 4l12 12M4 16L16 4" : "M2 4h16M2 10h16M2 16h16"} /></svg>
-      {open?"Đóng menu":"Danh mục"}
+      {open?"Đóng menu":"Menu"}
       <span>{current}</span>
     </button>
     <ul id="portal-links" className={open ? "expanded" : ""}>

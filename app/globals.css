@@ -154,6 +154,7 @@ a.list-row:hover, a.list-row:hover strong { color:var(--blue); }
   .card-head,.card-body { padding:16px; }
   .timetable { grid-template-columns:repeat(2,minmax(0,1fr)); }
   .table th:first-child, .table td:first-child { position:sticky; left:0; background:var(--surface); box-shadow:1px 0 var(--rule); }
+  .table thead th:first-child { background:var(--band); }
   .table td { min-width:6rem; }
 }
 @media (max-width: 35rem) {
@@ -514,3 +515,13 @@ a.pager-step:hover { background:var(--pale); }
 .todo-table td:nth-child(3) { width:27%; }
 .todo-table td:nth-child(4) { width:11rem; }
 .text-link.danger { color:var(--danger); }
+@media (max-width:40rem) {
+  .stat-tiles { grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+  .stat-tile { padding:12px; }
+  a.stat-tile.card { padding-right:28px; }
+  .stat-tile .stat-icon { display:none; }
+  .todo-table { min-width:0; table-layout:auto; }
+  .todo-table tr { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; padding:8px 0; border-top:1px solid var(--rule); }
+  .todo-table td, .todo-table td:nth-child(n) { position:static; box-shadow:none; background:none; width:auto; min-width:0; padding:1px 0; border:0; white-space:normal; }
+  .todo-table td:nth-child(4) { grid-area:1 / 2 / 4 / 3; padding-left:12px; }
+}

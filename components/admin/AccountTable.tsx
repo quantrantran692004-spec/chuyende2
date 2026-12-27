@@ -139,13 +139,13 @@ export function AccountTable({ role, people, total, filters, sorting, size, cour
           {student && column("code", "Mã ĐTC")}
           {column("email", "Email")}
           {student ? showClass && column("class", "Lớp hành chính") : column("faculty", "Khoa")}
-          {student ? <><th>Lớp học phần</th><th>Điện thoại</th></> : <><th>Điện thoại</th><th>Lớp đang dạy</th></>}
+          {student ? <><th>Lớp học phần</th><th>Thiết bị</th></> : <><th>Điện thoại</th><th>Lớp đang dạy</th></>}
           {column("new", "Tài khoản")}
           <th><span className="sr-only">Thao tác</span></th>
         </tr></thead>
         <tbody>{people.map((p, i) => <Fragment key={p.id}>
           {classSizes && (i === 0 || (people[i - 1].className || NO_CLASS) !== (p.className || NO_CLASS)) && <tr className="group-row">
-            <th colSpan={8}><span>{p.className ? "Lớp " + p.className : "Chưa ghi lớp hành chính"} · {classSizes[p.className || NO_CLASS]} sinh viên</span>
+            <th colSpan={8}><span>{p.className ? "Lớp " + p.className : "Chưa ghi lớp hành chính"} ({classSizes[p.className || NO_CLASS]} sinh viên)</span>
               <Link className="text-link" prefetch={false} href={path + queryString({ ...filters, lop: p.className || NO_CLASS })}>Mở lớp này</Link></th>
           </tr>}
           <tr className="open-row" onClick={event => openRow(event, () => router.push(path + "/" + p.id))}>
