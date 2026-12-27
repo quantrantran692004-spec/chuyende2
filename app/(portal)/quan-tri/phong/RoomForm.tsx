@@ -1,18 +1,19 @@
 /**
  * File: app/(portal)/quan-tri/phong/RoomForm.tsx
  * Mục đích: form thêm/sửa phòng học. Trùng tên phòng thì cập nhật phòng cũ.
- * Ghi thẳng vào bảng rooms từ trình duyệt; RLS chỉ cho quản trị ghi.
+ * Quản trị ghi thẳng vào bảng rooms từ trình duyệt (RLS chỉ cho quản trị).
+ * Giảng viên (addOnly) chỉ thêm được phòng mới, đi qua API của máy chủ.
  */
 "use client";
 
-import { isIpInRange } from "@/lib/attendance/anti-cheat-checks";
+import { isIpRange } from "@/lib/attendance/anti-cheat-checks";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { createBrowserSupabaseClient } from "@/lib/supabase/browser-client";
 
 type RoomFormValues = { name: string; latitude: string; longitude: string; radiusMeters: string; ipRanges: string };
 
-export function RoomForm({room}:{room?:{id:string;name:string;lat:number;lng:number;radius_m:number;allowed_ip_cidrs:string[]}}) {
+export function RoomForm({room,addOnly}:{addOnly?:boolean;room?:{id:string;name:string;lat:number;lng:number;radius_m:number;allowed_ip_cidrs:string[]}}) {
   const router = useRouter();
   const [formValues, setFormValues] = useState<RoomFormValues>(room?{name:room.name,latitude:String(room.lat),longitude:String(room.lng),radiusMeters:String(room.radius_m),ipRanges:room.allowed_ip_cidrs.join(", ")}:{ name: "", latitude: "", longitude: "", radiusMeters: "50", ipRanges: "" });
   const [resultMessage, setResultMessage] = useState<string | null>(null);
@@ -46,10 +47,16 @@ export function RoomForm({room}:{room?:{id:string;name:string;lat:number;lng:num
         !Number.isFinite(roomRow.lng) || Math.abs(roomRow.lng) > 180) {
       return setResultMessage("Tên hoặc tọa độ phòng không hợp lệ.");
     }
-    if (roomRow.allowed_ip_cidrs.some(range => {
-      const address = range.split("/")[0];
-      return !/^\d{1,3}(\.\d{1,3}){3}$/.test(address) || address.split(".").some(n => +n > 255) || !isIpInRange(address,range);
-    })) return setResultMessage("Hãy nhập IPv4 hoặc CIDR từ /1 đến /32.");
+    if (!roomRow.allowed_ip_cidrs.every(isIpRange)) return setResultMessage("Hãy nhập IPv4 hoặc CIDR từ /1 đến /32.");
+    if (addOnly) {
+      try {
+        const response = await fetch("/api/school", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({
+          action: "roomAdd", name: roomRow.name, lat: roomRow.lat, lng: roomRow.lng, radius: roomRow.radius_m, ipRanges: roomRow.allowed_ip_cidrs }) });
+        setResultMessage((await response.json()).message);
+        if (response.ok) router.refresh();
+      } catch { setResultMessage("Lỗi kết nối. Hãy thử lại."); }
+      return;
+    }
     const db=createBrowserSupabaseClient();
     const { error } = await (room?db.from("rooms").update(roomRow).eq("id",room.id):db.from("rooms").insert(roomRow));
     setResultMessage(error ? "Không lưu được. Kiểm tra tên phòng có trùng không." : "Đã lưu phòng " + roomRow.name);

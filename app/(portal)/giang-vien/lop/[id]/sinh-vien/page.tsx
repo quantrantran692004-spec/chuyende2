@@ -1,20 +1,22 @@
-/** Tab Sinh viên của lớp: yêu cầu vào lớp, thêm sinh viên (ba cách) và danh sách. */
+/** Tab Sinh viên của lớp: yêu cầu vào lớp, thêm sinh viên (ba cách) và sổ lớp dạng bảng. */
 import Form from "next/form";
 import Link from "next/link";
 import { ClassHeader } from "@/components/common/ClassHeader";
+import { PasswordFile } from "@/components/admin/PasswordFile";
+import { ClassDeviceRequests } from "@/components/lecturer/ClassDeviceRequests";
 import { CopyButton } from "@/components/common/CopyButton";
 import { Disclosure } from "@/components/common/Disclosure";
 import { ImportList } from "@/components/common/ImportList";
 import { Card, EmptyMessage } from "@/components/common/PageParts";
-import { Remove } from "@/components/common/Remove";
 import { AccountFields, SchoolForm } from "@/components/common/SchoolForm";
 import { JoinRequests } from "@/components/common/SessionActions";
 import { Pager } from "@/components/common/Pager";
+import { RollRegister, type RegisterMark } from "@/components/lecturer/RollRegister";
 import { absenceTally, isOverAbsence } from "@/lib/common/absence";
 import { vietnamDate } from "@/lib/common/excel-style";
 import { pageOf, plain } from "@/lib/common/list-search";
 import { loadClass } from "@/lib/common/load-class";
-import { closedMarks } from "@/lib/common/roll-marks";
+import { classMarks } from "@/lib/common/roll-marks";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin-client";
 
 export default async function ClassStudents({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ q?: string; page?: string; size?: string; sort?: string }> }) {
@@ -23,13 +25,15 @@ export default async function ClassStudents({ params, searchParams }: { params: 
   const asked = await searchParams;
   const { q = "", sort = "" } = asked;
   const { page: wanted, size } = pageOf(asked);
-  const [enrollments, pending, marks] = await Promise.all([
+  const [enrollments, pending, allMarks, sessions] = await Promise.all([
     db.from("enrollments").select("profiles(id, full_name, student_code, class_name, email, must_change_password, date_of_birth)").eq("course_id", courseId),
     createAdminSupabaseClient().from("join_requests").select("student_id,profiles(full_name,student_code,class_name)").eq("course_id", courseId).order("created_at"),
-    closedMarks(db, courseId),
+    classMarks(db, courseId),
+    db.from("class_sessions").select("id,title,status,opens_at").eq("course_id", courseId).in("status", ["open", "closed"]).order("opens_at").order("id"),
   ]);
-  if (enrollments.error || pending.error) throw enrollments.error || pending.error;
-  const tally = absenceTally(marks);
+  if (enrollments.error || pending.error || sessions.error) throw enrollments.error || pending.error || sessions.error;
+  const closed = new Set(sessions.data.filter(s => s.status === "closed").map(s => s.id));
+  const tally = absenceTally(allMarks.filter(m => closed.has(m.session_id)));
   const missed = (id: string) => tally.get(id) ?? { absent: 0, total: 0 };
   const students = (enrollments.data ?? []).map((row: any) => row.profiles).filter(Boolean)
     .sort((a: any, b: any) => (a.student_code ?? "").localeCompare(b.student_code ?? ""));
@@ -39,13 +43,16 @@ export default async function ClassStudents({ params, searchParams }: { params: 
   const filtered = students.filter((s: any) => plain([s.full_name, s.student_code, s.class_name, s.email].join(" ")).includes(plain(q.trim())));
   const page = Math.min(wanted, Math.max(1, Math.ceil(filtered.length / size)));
   const visible = filtered.slice((page - 1) * size, page * size);
-  const emails = filtered.map((s: any) => s.email).filter(Boolean).join(", ");
+  const shown = new Set(visible.map((s: any) => s.id));
+  const marks: Record<string, RegisterMark> = {};
+  for (const m of allMarks) if (shown.has(m.student_id)) marks[m.session_id + m.student_id] = { id: m.id, status: m.status };
   const base = "/giang-vien/lop/" + courseId + "/sinh-vien";
   const courseField = <input name="courseId" value={courseId} type="hidden" />;
 
   return <>
     <ClassHeader id={courseId} tab="sinh-vien" />
-    {!!pending.data?.length && <Card className="mb-5" title={"Xin vào lớp · " + pending.data.length}>
+    {!course.archived && <ClassDeviceRequests courseIds={[courseId]} />}
+    {!!pending.data?.length && <Card className="mb-5" title={`Xin vào lớp (${pending.data.length})`}>
       <JoinRequests courseId={courseId} rows={pending.data as any} archived={course.archived} />
     </Card>}
     {!course.archived && <Disclosure className="card mb-5 p-4" start={!students.length} summary="+ Thêm sinh viên vào lớp" summaryClass="cursor-pointer font-semibold text-ictu-dark">
@@ -60,10 +67,11 @@ export default async function ClassStudents({ params, searchParams }: { params: 
       <p className="mt-4 text-sm text-slate-600">Sinh viên cũng tự xin vào được: mục <strong>Lớp của tôi</strong>, nhập mã <strong>{course.code}</strong> và học kỳ <strong>{course.semester}</strong>.{" "}
         <CopyButton label="Chép lời mời" value={`Vào lớp ${course.code}: đăng nhập, mở "Lớp của tôi", nhập mã lớp ${course.code} và học kỳ ${course.semester}.`} /></p>
     </Disclosure>}
-    <Card title={`Danh sách lớp · ${students.length}/${course.capacity}`} headerRight={!!students.length && <div className="flex flex-wrap gap-2">
-      <CopyButton label={q ? `Chép ${filtered.length} email đang lọc` : "Chép email cả lớp"} value={emails} />
+    <Card main title={`Sổ lớp (${students.length}/${course.capacity} sinh viên, ${closed.size} buổi đã chốt)`} headerRight={!!students.length && <div className="flex flex-wrap gap-2">
+      <a className="btn-outline" href={`/api/courses/${courseId}/report`}>Excel chuyên cần cả kỳ</a>
       <a className="btn-outline" href={`/api/courses/${courseId}/roster`}>Xuất danh sách lớp</a>
     </div>}>
+      {!course.archived && !!students.length && <div className="mb-3"><PasswordFile role="student" courseId={courseId} /></div>}
       <Form action="" className="mb-3 flex flex-wrap items-center gap-3">
         <input name="q" type="search" className="input max-w-xs" defaultValue={q} placeholder="Tìm tên, mã ĐTC, lớp, email" aria-label="Tìm sinh viên" />
         <select name="sort" className="input w-auto" defaultValue={sort} aria-label="Sắp xếp">
@@ -73,22 +81,13 @@ export default async function ClassStudents({ params, searchParams }: { params: 
         {(q || sort) && <Link className="text-link" href={base}>Xóa lọc</Link>}
       </Form>
       {!students.length ? <EmptyMessage>Lớp chưa có sinh viên.</EmptyMessage> : !filtered.length ? <EmptyMessage>Không tìm thấy.</EmptyMessage> :
-        <div className="table-scroll"><table className="table table-compact">
-          <thead><tr><th>Sinh viên</th><th>Mã ĐTC</th><th>Ngày sinh</th><th>Email</th><th>Lớp</th><th>Vắng</th><th></th></tr></thead>
-          <tbody>{visible.map((student: any) => {
-            const { absent, total } = missed(student.id);
-            return <tr key={student.id}>
-              <td>{user.role === "admin" ? <Link className="text-link" prefetch={false} href={"/quan-tri/sinh-vien/" + student.id}>{student.full_name}</Link> : <strong>{student.full_name}</strong>}
-                {student.must_change_password && <small className="block text-amber-800">Chưa đổi mật khẩu</small>}</td>
-              <td><span className="copy-line">{student.student_code}{student.student_code && <CopyButton value={student.student_code} what={"mã của " + student.full_name} />}</span></td>
-              <td>{vietnamDate(student.date_of_birth)}</td>
-              <td>{student.email && <span className="copy-line">{student.email}<CopyButton value={student.email} what={"email của " + student.full_name} /></span>}</td>
-              <td>{student.class_name}</td>
-              <td className={isOverAbsence(absent, total) ? "font-semibold text-ictu-red" : ""}>{total ? `${absent}/${total}` : "—"}</td>
-              <td>{!course.archived && <Remove courseId={courseId} kind="enrollments" itemId={student.id} label="Gỡ khỏi lớp" />}</td>
-            </tr>;
-          })}</tbody>
-        </table></div>}
+        <RollRegister key={`${q}|${sort}|${page}|${size}`} courseId={courseId} archived={course.archived} start={(page - 1) * size} marks={marks}
+          sessions={sessions.data.map(s => ({ id: s.id, title: s.title, date: new Date(s.opens_at).toLocaleDateString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", day: "2-digit", month: "2-digit" }), open: s.status === "open" }))}
+          students={visible.map((s: any) => ({
+            id: s.id, name: s.full_name, code: s.student_code ?? "", className: s.class_name ?? "", email: s.email ?? "",
+            birthday: vietnamDate(s.date_of_birth) ?? "", newAccount: !!s.must_change_password,
+            profile: base + "/" + s.id,
+          }))} />}
       <Pager path={base} params={{ q, sort }} page={page} size={size} total={filtered.length} />
     </Card>
   </>;

@@ -2,6 +2,8 @@
 import Link from "next/link";
 import { Card, EmptyMessage, PageTitle } from "@/components/common/PageParts";
 import { SessionRefresh } from "@/components/common/SessionRefresh";
+import { ClassOverview } from "@/components/lecturer/ClassOverview";
+import { pendingDeviceRequests } from "@/lib/common/device-requests";
 import type { UserProfile } from "@/lib/auth/current-user";
 import { myCourses } from "@/lib/common/courses";
 import { formatDate, formatDateTime, getVietnameseWeekday, WEEKDAY_NAMES } from "@/lib/common/format-display";
@@ -27,7 +29,7 @@ export async function LecturerToday({ user }: { user: UserProfile }) {
   ]) : [empty, empty, empty, empty, empty];
   if (schedules.error || sessions.error || suspects.error || joins.error || guests.error) throw new Error("Không tải được dữ liệu hôm nay.");
 
-  const leaves = await pendingLeaves(ids);
+  const [leaves, devices] = await Promise.all([pendingLeaves(ids), pendingDeviceRequests(ids)]);
   const course = (id: string) => courses.find(c => c.id === id);
   const live = (sessions.data as any[]).filter(s => s.status === "open" && Date.parse(s.opens_at) <= +now && +now < Date.parse(s.closes_at));
   const liveOf = (courseId: string) => live.find(s => s.course_id === courseId);
@@ -63,12 +65,15 @@ export async function LecturerToday({ user }: { user: UserProfile }) {
   for (const [id, count] of excuses) todos.push({ key: "p" + id, tag: "Xin phép", title: `${count} đơn xin phép vắng`,
     detail: course(id)?.code ?? "", href: `/giang-vien/lop/${id}`, action: "Xem" });
 
+  for (const row of devices) todos.push({ key: "d" + row.id, tag: "Đổi máy", title: `${row.name} xin đổi máy`,
+    detail: `${course(row.courseId)?.code} · ${row.reason}`, href: `/giang-vien/lop/${row.courseId}/sinh-vien/${row.studentId}`, action: "Xem" });
+
   return <>
     <SessionRefresh />
     <PageTitle title={`${WEEKDAY_NAMES[weekday]}, ${formatDate(now)}`} note="Lớp dạy hôm nay và việc còn dang dở."
       actions={<Link className="btn-outline" href="/giang-vien/lop">Tất cả lớp của tôi</Link>} />
     <div className="grid items-start gap-5 lg:grid-cols-5">
-      <Card className="lg:col-span-3" title="Dạy hôm nay">
+      <Card main className="lg:col-span-3" title="Dạy hôm nay">
         {!lessons.length && <EmptyMessage>Hôm nay không có lịch dạy. Cần điểm danh bù thì chọn lớp ở nút phía trên.</EmptyMessage>}
         {lessons.map(lesson => {
           const c = course(lesson.courseId);
@@ -89,7 +94,7 @@ export async function LecturerToday({ user }: { user: UserProfile }) {
           </div>;
         })}
       </Card>
-      <Card className="lg:col-span-2" title={`Cần xử lý · ${todos.length}`}>
+      <Card className="lg:col-span-2" title={`Cần xử lý (${todos.length})`}>
         {!todos.length && <EmptyMessage>Không còn việc nào đang chờ.</EmptyMessage>}
         <div className="max-h-[28rem] overflow-auto">
           {todos.map(todo => <div className="list-row" key={todo.key}>
@@ -99,5 +104,6 @@ export async function LecturerToday({ user }: { user: UserProfile }) {
         </div>
       </Card>
     </div>
+    <ClassOverview courses={courses} />
   </>;
 }

@@ -58,6 +58,9 @@ export const saveGradesSchema = z.object({
         studentId: z.string().uuid(),
         processScore: z.number().min(0).max(10).nullable(),
         examScore: z.number().min(0).max(10).nullable(),
+        // Chỉ gửi khi CSDL đã có sổ điểm đầy đủ. Chuyên cần null = lấy theo sổ điểm danh.
+        attendanceScore: z.number().min(0).max(10).nullable().optional(),
+        testScores: z.array(z.number().min(0).max(10).nullable()).max(3).optional(),
       }),
     )
     .max(1000),

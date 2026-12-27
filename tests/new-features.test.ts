@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { overAbsent } from "@/lib/common/absence-report";
 import { parseGradePaste, parseScore } from "@/lib/common/grade-paste";
 import { leaveAction, leaveContent, parseLeave } from "@/lib/common/leave";
+import { attendanceScore, processScore, totalScore } from "@/lib/common/gradebook";
 
 const id = "123e4567-e89b-42d3-a456-426614174000";
 
@@ -54,5 +55,26 @@ describe("vắng quá 20% toàn trường", () => {
       { studentId: "a", courseId: "c", absent: 2, total: 5 },
       { studentId: "late", courseId: "c", absent: 1, total: 2 },
     ]);
+  });
+});
+
+describe("sổ điểm có chuyên cần và bài kiểm tra", () => {
+  it("tính chuyên cần theo số buổi không vắng", () => {
+    expect([attendanceScore(0, 0), attendanceScore(0, 4), attendanceScore(1, 4), attendanceScore(1, 3)]).toEqual([null, 10, 7.5, 6.7]);
+  });
+  it("quá trình = (chuyên cần + 2 × trung bình kiểm tra) / 3", () => {
+    expect(processScore(9, [6, 8, null])).toBe(7.7);
+    expect(processScore(null, [6, 8])).toBe(7);
+    expect(processScore(10, [null, null, null])).toBeNull();
+  });
+  it("làm tròn điểm tổng nửa lên như cơ sở dữ liệu", () => {
+    expect(totalScore(7.5, 8)).toBe(7.9);
+    expect(totalScore(null, 8)).toBeNull();
+  });
+  it("dán bảng đã xuất có cột chuyên cần và KT", () => {
+    const text = "Mã ĐTC\tChuyên cần\tKT1\tKT2\tKT3\tĐiểm quá trình\tĐiểm thi\nDTC01\t9\t6\t8\t\t7.7\t7";
+    expect(parseGradePaste(text, ["DTC01"])).toEqual({ problems: [], rows: [
+      { studentCode: "DTC01", process: "7.7", exam: "7", attendance: "9", tests: ["6", "8", ""] },
+    ] });
   });
 });

@@ -1,18 +1,33 @@
-/** Trang: /quan-tri/nhat-ky — mọi lượt quét mã. Chỉ đọc: đây là bằng chứng chống gian lận. */
+/** Trang: /quan-tri/nhat-ky — mọi lượt quét mã và thao tác của giảng viên. Chỉ đọc: đây là bằng chứng chống gian lận. */
 import Form from "next/form";
 import Link from "next/link";
+import { StaffLog } from "@/components/admin/StaffLog";
 import { Card, EmptyMessage, PageTitle, StatusBadge } from "@/components/common/PageParts";
 import { requireUserForPage } from "@/lib/auth/current-user";
 import { formatDateTime } from "@/lib/common/format-display";
+import { pageOf } from "@/lib/common/list-search";
 import { createServerSupabaseClient } from "@/lib/supabase/server-client";
 
 const RESULTS: Record<string, string> = { present: "Có mặt", suspect: "Chờ duyệt", rejected: "Bị từ chối" };
 const PAGE = 30;
+const LogTabs = ({ staff }: { staff?: boolean }) => <nav className="tabs" aria-label="Loại nhật ký">
+  <Link href="/quan-tri/nhat-ky" aria-current={staff ? undefined : "page"}>Lượt quét mã</Link>
+  <Link href="/quan-tri/nhat-ky?tab=giang-vien" aria-current={staff ? "page" : undefined}>Thao tác của giảng viên</Link>
+</nav>;
 const GUEST_REASON = "Chờ xác minh ngoài danh sách"; // ghi ở api/attendance/scan
 
-export default async function ScanLogPage({ searchParams }: { searchParams: Promise<{ q?: string; result?: string; page?: string }> }) {
+export default async function ScanLogPage({ searchParams }: { searchParams: Promise<{ q?: string; result?: string; page?: string; size?: string; tab?: string }> }) {
   await requireUserForPage(["admin"]);
-  const { q = "", result = "", page } = await searchParams;
+  const asked = await searchParams;
+  if (asked.tab === "giang-vien") {
+    const { page, size } = pageOf(asked);
+    return <>
+      <PageTitle title="Nhật ký" note="Mọi lần giảng viên cấp mật khẩu, gỡ máy, sửa hồ sơ sinh viên, sửa hoặc lưu trữ lớp." />
+      <LogTabs staff />
+      <StaffLog page={page} size={size} />
+    </>;
+  }
+  const { q = "", result = "", page } = asked;
   const current = Math.max(1, Number.parseInt(page || "1") || 1);
   const term = q.trim().slice(0, 80);
   const db = await createServerSupabaseClient();
@@ -43,6 +58,7 @@ export default async function ScanLogPage({ searchParams }: { searchParams: Prom
 
   return <>
     <PageTitle title="Nhật ký quét mã" note="Chỉ để tra cứu. Lượt của buổi đã xóa không hiện ở đây. Muốn duyệt, bấm vào buổi học." />
+    <LogTabs />
     <Card title="Các lượt quét">
       <Form action="" className="mb-4 flex flex-wrap items-center gap-2">
         <input className="input max-w-xs" type="search" name="q" defaultValue={term} placeholder="Tên hoặc mã sinh viên" aria-label="Tìm sinh viên" />

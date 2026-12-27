@@ -58,6 +58,12 @@ export function isIpInRange(ipAddress: string, cidrRange: string): boolean {
   return ((ipNumber & networkMask) >>> 0) === ((rangeStartNumber & networkMask) >>> 0);
 }
 
+/** Người dùng gõ đúng một địa chỉ IPv4 hoặc dải CIDR từ /1 đến /32. */
+export function isIpRange(range: string): boolean {
+  const address = range.split("/")[0];
+  return /^\d{1,3}(\.\d{1,3}){3}$/.test(address) && address.split(".").every(part => +part <= 255) && isIpInRange(address, range);
+}
+
 /** IP có thuộc một trong các dải mạng wifi của trường không. */
 export function isIpAllowed(ipAddress: string | null, allowedRanges: string[]): boolean {
   if (!ipAddress) return false;

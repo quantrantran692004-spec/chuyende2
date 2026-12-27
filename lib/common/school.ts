@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isIpRange } from "@/lib/attendance/anti-cheat-checks";
 
 const id = z.string().uuid();
 const email = z.string().trim().email().max(254).toLowerCase();
@@ -13,6 +14,8 @@ const due = z.string().datetime({ offset: true });
 // "yes": người tạo đã cầm mật khẩu này, lần xuất file sau không tự cấp lại.
 const issued = z.literal("yes").optional();
 const temporaryPassword = z.string().min(10).max(72).refine(value => value.trim().length >= 10);
+/** Tọa độ gõ tay: ô trống phải báo lỗi chứ không được thành 0. */
+const coordinate = (limit: number) => z.union([z.number(), z.string().trim().min(1)]).pipe(z.coerce.number().min(-limit).max(limit));
 export const schoolAction = z.discriminatedUnion("action", [
   z.object({action:z.literal("removeItem"),kind:z.enum(["rooms","subjects","notifications"]),itemId:id}),
   z.object({action:z.literal("removeFromClass"),kind:z.enum(["class_sessions","assignments","enrollments"]),courseId:id,itemId:id}),
@@ -29,6 +32,12 @@ export const schoolAction = z.discriminatedUnion("action", [
   z.object({action:z.literal("deleteAccount"),profileId:id}),
   z.object({action:z.literal("assignLecturer"),courseId:id,lecturerId:id}),
   z.object({action:z.literal("assign"),courseId:id,email,code:name,capacity:z.coerce.number().int().min(1).max(1000),semester:name.optional(),subjectId:id.optional()}),
+  // Giảng viên sửa lớp mình dạy: không đổi được người phụ trách.
+  z.object({action:z.literal("classEdit"),courseId:id,code:name,semester:name,capacity:z.coerce.number().int().min(1).max(1000),roomId:z.union([id,z.literal("")]),
+    name:name.optional(),credits:z.coerce.number().int().min(1).max(10).optional()}),
+  z.object({action:z.literal("deviceRevoke"),profileId:id,note:z.string().trim().min(3).max(500)}),
+  z.object({action:z.literal("roomAdd"),name,lat:coordinate(90),lng:coordinate(180),radius:z.coerce.number().int().min(10).max(1000),
+    ipRanges:z.array(z.string().trim().max(18).refine(isIpRange)).max(20)}),
   z.object({action:z.literal("renameSemester"),from:z.string().min(1).max(120),to:name}),
   z.object({action:z.literal("classNotice"),courseId:id,title:z.string().trim().min(2).max(100),body:z.string().trim().min(1).max(5000)}),
   z.object({action:z.literal("deviceRequest"),reason:z.string().trim().min(3).max(500)}),

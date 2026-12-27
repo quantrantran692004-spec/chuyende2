@@ -1,3 +1,4 @@
+import { RoomForm } from "@/app/(portal)/quan-tri/phong/RoomForm";
 import { Card,PageTitle } from "@/components/common/PageParts";
 import { SchoolForm } from "@/components/common/SchoolForm";
 import { SemesterField } from "@/components/common/SemesterField";
@@ -25,6 +26,7 @@ export default async function QuickClass() {
           {data.map(room => <option value={room.id} key={room.id}>{room.name}</option>)}
         </select></label>
       </SchoolForm>
+      <details className="mt-4"><summary className="text-link cursor-pointer">+ Thêm phòng học chưa có trong danh sách</summary><div className="mt-3"><RoomForm addOnly /></div></details>
     </Card>
   </>;
 }

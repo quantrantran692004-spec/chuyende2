@@ -83,7 +83,6 @@ export default async function CourseListPage({searchParams}:{searchParams:Promis
             <Link href="/quan-tri/nhap?loai=batchClass" className="btn-outline">Nhập từ Excel</Link>
             <Link href="/quan-tri/lop" className="btn-primary">+ Tạo lớp</Link>
           </> : <>
-            <Link href="/bai-tap" className="btn-outline">Bài tập mọi lớp</Link>
             <Link href="/giang-vien/lop/moi" className="btn-primary">+ Tạo lớp nhanh</Link>
           </>}
         </div>}
@@ -121,6 +120,12 @@ export default async function CourseListPage({searchParams}:{searchParams:Promis
             const href = `/giang-vien/lop/${course.id}`;
             return <div key={course.id} className="card flex h-full flex-col p-4">
               {info}
+              {archive!=="1" && <nav className="class-links" aria-label={"Mở nhanh trong lớp " + course.code}>
+                <Link prefetch={false} href={href+"/sinh-vien"}>Sổ lớp</Link>
+                <Link prefetch={false} href={href+"/diem"}>Sổ điểm</Link>
+                <Link prefetch={false} href={"/bai-tap?course="+course.id}>Bài tập</Link>
+                <Link prefetch={false} href={href+"/lich"}>Lịch</Link>
+              </nav>}
               {archive!=="1" && <div className="mt-auto flex flex-wrap gap-2 pt-4">
                 <Link className="btn-primary" prefetch={false} href={open ? `/giang-vien/buoi/${open}` : students ? `/giang-vien/buoi/moi?course=${course.id}` : href+"/sinh-vien"}>
                   {open ? "Đang mở · Vào bảng QR" : students ? "Mở điểm danh" : "Thêm sinh viên"}

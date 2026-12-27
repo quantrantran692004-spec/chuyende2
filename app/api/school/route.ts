@@ -5,6 +5,7 @@ import { accountHistory } from "@/lib/common/account-history";
 import { cleanCode, codeKey } from "@/lib/common/codes";
 import { fetchAll } from "@/lib/common/fetch-all";
 import { findClash } from "@/lib/common/schedule-clash";
+import { audited, hasSignedIn, mayResetPassword, ownStudent } from "@/lib/common/lecturer-powers";
 
 const courseList = () => fetchAll<{id:string;code:string;semester:string;archived:boolean}>((from,to)=>
   createAdminSupabaseClient().from("courses").select("id,code,semester,archived").order("id").range(from,to));
@@ -104,7 +105,38 @@ async function rejectClash(...args:Parameters<typeof findClash>) {
   if(clash) throw new HttpError(409,clash);
 }
 
-async function handle(input:ReturnType<typeof schoolAction.parse>,actor:Awaited<ReturnType<typeof requireUserForApi>>) {
+/** Học phần sinh ra khi tạo lớp nhanh và chỉ lớp này dùng, nên sửa tên không ảnh hưởng lớp khác. */
+async function ownSubject(db:ReturnType<typeof createAdminSupabaseClient>,subjectId:string,code:string) {
+  if(!code.startsWith("QR-")) return false;
+  const used=await db.from("courses").select("id",{head:true,count:"exact"}).eq("subject_id",subjectId);
+  check(used.error);
+  return used.count===1;
+}
+
+/** Giảng viên lưu trữ, khôi phục hoặc xóa lớp trống của chính mình. */
+async function manageOwnClass(db:ReturnType<typeof createAdminSupabaseClient>,actor:Actor,courseId:string,state:"archive"|"restore"|"delete") {
+  const found=await db.from("courses").select("code,semester,lecturer_id,archived,archived_by").eq("id",courseId).maybeSingle();
+  check(found.error);
+  if(!found.data || found.data.lecturer_id!==actor.id) throw new HttpError(403,"Bạn không phụ trách lớp này.");
+  const {code,semester,archived,archived_by}=found.data;
+  if(archived && archived_by!==actor.id) throw new HttpError(403,"Lớp do quản trị lưu trữ nên chỉ quản trị mở lại hoặc xóa được.");
+  if(archived===(state==="archive") && state!=="delete") throw new HttpError(409,"Trạng thái lớp đã đổi. Hãy tải lại trang.");
+  if(state!=="restore"){
+    const live=await db.from("class_sessions").select("id").eq("course_id",courseId).eq("status","open").limit(1);
+    check(live.error);
+    if(live.data?.length) throw new HttpError(409,"Hãy chốt buổi đang mở trước.");
+  }
+  const verb={archive:"Lưu trữ",restore:"Khôi phục",delete:"Xóa"}[state];
+  return audited(db,actor,{action:"class-"+state,courseId,detail:`${verb} lớp ${code} · ${semester}`},async()=>{
+    const op=state==="delete"?db.from("courses").delete():db.from("courses").update(state==="archive"?{archived:true,archived_by:actor.id}:{archived:false});
+    // Kiểm tra lại người phụ trách ngay trong câu lệnh, phòng khi quản trị vừa đổi người.
+    check((await op.eq("id",courseId).eq("lecturer_id",actor.id).eq("archived",archived).select("id").single()).error);
+    return Response.json({message:{archive:"Đã lưu trữ lớp.",restore:"Đã khôi phục lớp.",delete:"Đã xóa lớp."}[state]});
+  });
+}
+
+type Actor=Awaited<ReturnType<typeof requireUserForApi>>;
+async function handle(input:ReturnType<typeof schoolAction.parse>,actor:Actor) {
 
     const db = createAdminSupabaseClient();
     const ok = (message: string) => Response.json({ message });
@@ -117,25 +149,51 @@ async function handle(input:ReturnType<typeof schoolAction.parse>,actor:Awaited<
       const pending=await db.from("service_requests").select("id").eq("student_id",actor.id).eq("status","pending")
         .like("content",DEVICE_REQUEST_PREFIX+"%").limit(1);
       check(pending.error);
-      if(pending.data?.length) return ok("Bạn đã gửi yêu cầu. Chờ quản trị duyệt.");
+      if(pending.data?.length) return ok("Bạn đã gửi yêu cầu. Chờ giảng viên hoặc quản trị duyệt.");
       check((await db.from("service_requests").insert({student_id:actor.id,kind:"khac",content:DEVICE_REQUEST_PREFIX+input.reason})).error);
-      return ok("Đã gửi yêu cầu gỡ máy cũ. Quản trị duyệt xong bạn sẽ nhận thông báo.");
+      return ok("Đã gửi yêu cầu gỡ máy cũ. Giảng viên hoặc quản trị duyệt xong bạn sẽ nhận thông báo.");
     }
     if(input.action==="deviceResolve"){
-      if(actor.role!=="admin") throw new HttpError(403,"Chỉ quản trị.");
+      if(actor.role==="student") throw new HttpError(403,"Chỉ giảng viên hoặc quản trị.");
       const found=await db.from("service_requests").select("student_id,content,status").eq("id",input.requestId).maybeSingle();
       check(found.error);
       if(!found.data || found.data.status!=="pending" || !found.data.content.startsWith(DEVICE_REQUEST_PREFIX))
         throw new HttpError(409,"Yêu cầu đã được xử lý.");
+      const owner=found.data.student_id;
+      const mine=actor.role==="admin"?null:await ownStudent(db,actor,owner);
       const approve=input.approve==="yes";
-      if(approve) check((await db.from("devices").update({revoked_at:new Date().toISOString()})
-        .eq("user_id",found.data.student_id).is("revoked_at",null)).error);
-      check((await db.from("service_requests").update({status:approve?"done":"rejected",admin_note:input.note||null,updated_at:new Date().toISOString()})
-        .eq("id",input.requestId)).error);
-      check((await db.from("notifications").insert({user_id:found.data.student_id,created_by:actor.id,
-        title:approve?"Đã gỡ thiết bị cũ":"Chưa gỡ được thiết bị",
-        body:approve?"Hãy mở Hồ sơ, chọn Thiết bị điểm danh để gắn máy mới.":input.note||"Gặp quản trị để xác minh."})).error);
+      await audited(db,actor,{action:"deviceResolve",courseId:mine?.courseId,studentId:owner,
+        detail:(approve?"Đồng ý đổi máy. Lý do sinh viên ghi: "+found.data.content.slice(DEVICE_REQUEST_PREFIX.length):"Từ chối đổi máy. "+(input.note??"")).trim()},async()=>{
+        if(approve) check((await db.from("devices").update({revoked_at:new Date().toISOString()})
+          .eq("user_id",owner).is("revoked_at",null)).error);
+        check((await db.from("service_requests").update({status:approve?"done":"rejected",admin_note:input.note||null,updated_at:new Date().toISOString()})
+          .eq("id",input.requestId)).error);
+        check((await db.from("notifications").insert({user_id:owner,created_by:actor.id,
+          title:approve?"Đã gỡ thiết bị cũ":"Chưa gỡ được thiết bị",
+          body:approve?"Hãy mở Hồ sơ, chọn Thiết bị điểm danh để gắn máy mới.":input.note||"Gặp giảng viên hoặc quản trị để xác minh."})).error);
+      });
       return ok(approve?"Đã gỡ máy cũ và báo cho sinh viên.":"Đã từ chối và báo cho sinh viên.");
+    }
+    if(input.action==="deviceRevoke"){
+      if(actor.role!=="lecturer") throw new HttpError(403,"Quản trị gỡ máy ở trang hồ sơ sinh viên.");
+      const mine=await ownStudent(db,actor,input.profileId);
+      return audited(db,actor,{action:"deviceRevoke",courseId:mine.courseId,studentId:input.profileId,detail:"Gỡ máy đang gắn. Lý do: "+input.note},async()=>{
+        const gone=await db.from("devices").update({revoked_at:new Date().toISOString()}).eq("user_id",input.profileId).is("revoked_at",null).select("id");
+        check(gone.error);
+        if(!gone.data?.length) throw new HttpError(409,"Sinh viên chưa gắn máy nào.");
+        check((await db.from("notifications").insert({user_id:input.profileId,created_by:actor.id,title:"Đã gỡ thiết bị cũ",
+          body:`${actor.full_name} đã gỡ máy điểm danh của bạn. Lý do: ${input.note}. Hãy mở Hồ sơ, chọn Thiết bị điểm danh để gắn máy mới.`})).error);
+        return ok("Đã gỡ máy cũ và báo cho sinh viên.");
+      });
+    }
+    if(input.action==="roomAdd"){
+      if(actor.role==="student") throw new HttpError(403,"Không có quyền thêm phòng.");
+      return audited(db,actor,{action:"roomAdd",detail:`Thêm phòng ${input.name} (${input.lat}, ${input.lng}), bán kính ${input.radius} m`},async()=>{
+        const added=await db.from("rooms").insert({name:input.name,lat:input.lat,lng:input.lng,radius_m:input.radius,allowed_ip_cidrs:input.ipRanges});
+        if(added.error?.code==="23505") throw new HttpError(409,"Phòng này đã có. Hãy chọn trong danh sách phòng.");
+        check(added.error);
+        return ok("Đã thêm phòng "+input.name+".");
+      });
     }
     if(input.action==="renameSemester"){
       if(actor.role!=="admin") throw new HttpError(403,"Chỉ quản trị.");
@@ -170,19 +228,24 @@ async function handle(input:ReturnType<typeof schoolAction.parse>,actor:Awaited<
       return ok("Đã rút yêu cầu.");
     }
     if(input.action==="accountEmail"){
-      if(actor.role!=="admin")throw new HttpError(403,"Chỉ quản trị.");
-      const profile=await db.from("profiles").select("id,email").eq("id",input.profileId).in("role",["lecturer","student"]).maybeSingle();
+      if(actor.role==="student")throw new HttpError(403,"Không có quyền đổi email.");
+      const mine=actor.role==="admin"?null:await ownStudent(db,actor,input.profileId);
+      const profile=await db.from("profiles").select("id,email").eq("id",input.profileId).in("role",actor.role==="admin"?["lecturer","student"]:["student"]).maybeSingle();
       check(profile.error);
       if(!profile.data)throw new HttpError(404,"Không tìm thấy tài khoản.");
       if(profile.data.email===input.email)return ok("Email chưa thay đổi.");
+      if(mine&&await hasSignedIn(db,input.profileId))throw new HttpError(403,"Sinh viên đã đăng nhập bằng email này nên chỉ quản trị đổi được.");
+      const before=profile.data.email;
+      return audited(db,actor,{action:"accountEmail",courseId:mine?.courseId,studentId:input.profileId,detail:`Đổi email ${before??"(trống)"} thành ${input.email}`},async()=>{
       const updated=await db.auth.admin.updateUserById(input.profileId,{email:input.email,email_confirm:true});
       if(updated.error)throw new HttpError(409,"Không cập nhật được email. Kiểm tra địa chỉ đã được sử dụng.");
       const saved=await db.from("profiles").update({email:input.email}).eq("id",input.profileId).select("id").single();
       if(saved.error){
-        const rollback=profile.data.email?await db.auth.admin.updateUserById(input.profileId,{email:profile.data.email,email_confirm:true}):null;
+        const rollback=before?await db.auth.admin.updateUserById(input.profileId,{email:before,email_confirm:true}):null;
         throw new HttpError(409,rollback&&!rollback.error?"Chưa lưu được email, đã giữ email cũ.":"Email đăng nhập đã đổi nhưng chưa đồng bộ hồ sơ. Hãy lưu lại email mới.");
       }
       return ok("Đã cập nhật email đăng nhập.");
+      });
     }
     if(input.action==="removeItem" || input.action==="subjectEdit" || input.action==="noticeEdit"){
       if(actor.role!=="admin")throw new HttpError(403,"Chỉ quản trị");
@@ -192,7 +255,8 @@ async function handle(input:ReturnType<typeof schoolAction.parse>,actor:Awaited<
       return ok("Đã cập nhật.");
     }
     if(input.action==="manageClass"){
-      if(actor.role!=="admin")throw new HttpError(403,"Chỉ quản trị");
+      if(actor.role==="student")throw new HttpError(403,"Không có quyền.");
+      if(actor.role==="lecturer")return manageOwnClass(db,actor,input.courseId,input.state);
       const live=await db.from("class_sessions").select("id").eq("course_id",input.courseId).eq("status","open").limit(1);
       check(live.error);
       if(live.data?.length)throw new HttpError(409,"Hãy chốt buổi đang mở trước.");
@@ -297,9 +361,33 @@ async function handle(input:ReturnType<typeof schoolAction.parse>,actor:Awaited<
         check(enrolled.error);
         if ((enrolled.count ?? 0) >= data.capacity) throw new HttpError(409, "Lớp đã đủ sĩ số.");
       }
-    } else if (actor.role !== "admin") throw new HttpError(403, "Chỉ quản trị được thực hiện thao tác này.");
+    } else if (actor.role !== "admin" && !(actor.role === "lecturer" && ["profile","reset","reissue"].includes(input.action)))
+      throw new HttpError(403, "Chỉ quản trị được thực hiện thao tác này.");
 
     switch (input.action) {
+      case "classEdit": {
+        const [course,roster]=await Promise.all([
+          db.from("courses").select("code,semester,capacity,lecturer_id,subject_id,subjects(code,name,credits)").eq("id",input.courseId).single(),
+          db.from("enrollments").select("student_id",{head:true,count:"exact"}).eq("course_id",input.courseId),
+        ]);
+        check(course.error); check(roster.error);
+        if((roster.count??0)>input.capacity) throw new HttpError(409,"Sức chứa thấp hơn sĩ số.");
+        const old=course.data as any;
+        const free=await freeCourseCode(input.code,input.semester,input.courseId);
+        if(free.semester!==old.semester) await rejectClash(db,{courseId:input.courseId,semester:free.semester,lecturerId:old.lecturer_id,newTerm:true});
+        const newName=input.name??old.subjects.name, newCredits=input.credits??old.subjects.credits;
+        const renamed=newName!==old.subjects.name||newCredits!==old.subjects.credits;
+        if(renamed && !(await ownSubject(db,old.subject_id,old.subjects.code)))
+          throw new HttpError(409,"Học phần này thuộc danh mục chung nên chỉ quản trị sửa được tên và số tín chỉ.");
+        return audited(db,actor,{action:"classEdit",courseId:input.courseId,
+          detail:`${old.code} · ${old.semester} · sĩ số ${old.capacity} · ${old.subjects.name} (${old.subjects.credits} tín chỉ) → ${free.code} · ${free.semester} · sĩ số ${input.capacity} · ${newName} (${newCredits} tín chỉ)`},async()=>{
+          let saving=db.from("courses").update({code:free.code,semester:free.semester,capacity:input.capacity,room_id:input.roomId||null}).eq("id",input.courseId).eq("archived",false);
+          if(actor.role==="lecturer") saving=saving.eq("lecturer_id",actor.id);
+          check((await saving.select("id").single()).error);
+          if(renamed) check((await db.from("subjects").update({name:newName,credits:newCredits}).eq("id",old.subject_id).select("id").single()).error);
+          return ok("Đã lưu thông tin lớp.");
+        });
+      }
       case "removeFromClass":{
         let q=db.from(input.kind).delete().eq("course_id",input.courseId).eq(input.kind==="enrollments"?"student_id":"id",input.itemId);
         if(input.kind==="class_sessions")q=q.eq("status","draft");
@@ -350,6 +438,11 @@ async function handle(input:ReturnType<typeof schoolAction.parse>,actor:Awaited<
         return ok("Đã xử lý.");
       }
       case "profile": {
+        const mine = actor.role === "admin" ? null : await ownStudent(db,actor,input.profileId);
+        if (mine && (mine.studentCode ?? "") !== input.studentCode && await hasSignedIn(db,input.profileId))
+          throw new HttpError(403, "Sinh viên đã dùng tài khoản nên chỉ quản trị đổi được mã ĐTC.");
+        return audited(db,actor,{action:"profile",courseId:mine?.courseId,studentId:input.profileId,
+          detail:`${mine?.studentCode ?? ""} ${mine?.name ?? ""} → ${input.studentCode} ${input.name} · lớp ${input.className} · sinh ${input.birthday}`},async()=>{
         const changed = await db.from("profiles").update({
           full_name:input.name,student_code:input.studentCode,class_name:input.className,
           date_of_birth:input.birthday,faculty:input.faculty || null,phone:input.phone || null,
@@ -357,27 +450,40 @@ async function handle(input:ReturnType<typeof schoolAction.parse>,actor:Awaited<
         check(changed.error);
         if (!changed.data) throw new HttpError(404, "Không tìm thấy sinh viên.");
         return ok("Đã cập nhật hồ sơ sinh viên.");
+        });
       }
       case "reissue":
       case "reset": {
+        const mine = actor.role === "admin" ? null : await ownStudent(db,actor,input.profileId);
         const profile = await db.from("profiles").select("role,must_change_password,archived").eq("id",input.profileId)
-          .in("role",["student","lecturer"]).maybeSingle();
+          .in("role",mine?["student"]:["student","lecturer"]).maybeSingle();
         check(profile.error);
         if (!profile.data) throw new HttpError(403, "Chỉ cấp lại cho sinh viên hoặc giảng viên.");
         if (input.action === "reissue" && (profile.data.archived || !profile.data.must_change_password))
           throw new HttpError(409, "Người này đã tự đặt mật khẩu hoặc đã bị khóa, giữ nguyên.");
+        if (mine) await mayResetPassword(db,input.profileId,mine.joinedAt);
+        const issued = profile.data;
+        return audited(db,actor,{action:input.action,courseId:mine?.courseId,studentId:input.profileId,
+          detail:`Cấp mật khẩu tạm cho ${mine?.studentCode ?? ""} ${mine?.name ?? ""}`},async()=>{
         // Lock portal access before issuing the new credential.
         check((await db.from("profiles").update({must_change_password:true}).eq("id",input.profileId)
-          .eq("role",profile.data.role).select("id").single()).error);
+          .eq("role",issued.role).select("id").single()).error);
         const result = await db.auth.admin.updateUserById(input.profileId, {password:input.temporaryPassword,
           app_metadata:{password_issued_at:new Date().toISOString()}});
         if (result.error) {
-          if (!profile.data.must_change_password) {
+          if (!issued.must_change_password) {
             check((await db.from("profiles").update({must_change_password:false}).eq("id",input.profileId)).error);
           }
           throw new HttpError(400, "Chưa cấp lại được. Hãy kiểm tra mật khẩu và thử lại.");
         }
+        // Chủ tài khoản phải biết ai đã đổi. Mật khẩu đã đổi rồi nên lỗi gửi thông báo không được báo thành thất bại.
+        if (mine && !issued.must_change_password) {
+          const told = await db.from("notifications").insert({user_id:input.profileId,created_by:actor.id,title:"Mật khẩu của bạn đã được cấp lại",
+            body:`${actor.full_name} đã cấp lại mật khẩu tạm cho bạn. Nếu bạn không yêu cầu, hãy báo quản trị.`});
+          if (told.error) console.error("Chưa báo được cho sinh viên", told.error.code);
+        }
         return ok("Đã cấp lại mật khẩu tạm. Người nhận phải đổi mật khẩu khi đăng nhập.");
+        });
       }
       case "subject":
         check((await db.from("subjects").insert({ code: await freeSubjectCode(input.code), name: input.name, credits: input.credits })).error);
