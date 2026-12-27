@@ -30,7 +30,7 @@ export default async function ClassTimes({params}: {params: Promise<{id:string}>
       <Card main title="Lịch học hằng tuần">
         {!schedules.data.length ? <EmptyMessage>Chưa có lịch học.</EmptyMessage> :
           <table className="sheet">
-            <thead><tr><th>Thứ</th><th>Tiết</th><th>Phòng</th>{editable && <th></th>}</tr></thead>
+            <thead><tr><th>Thứ</th><th>Tiết</th><th>Phòng</th>{editable && <th>Thao tác</th>}</tr></thead>
             <tbody>{schedules.data.map((s:any) => <tr key={s.id}>
               <th scope="row">{WEEKDAY_NAMES[s.weekday]}</th>
               <td className="num">{s.start_period}–{s.start_period+s.periods-1}</td>
@@ -63,7 +63,7 @@ export default async function ClassTimes({params}: {params: Promise<{id:string}>
       <Card title="Lịch thi">
         {!exams.data.length ? <EmptyMessage>Chưa có lịch thi.</EmptyMessage> :
           <table className="sheet">
-            <thead><tr><th>Ngày giờ</th><th>Phòng</th><th>Hình thức</th>{editable && <th></th>}</tr></thead>
+            <thead><tr><th>Ngày giờ</th><th>Phòng</th><th>Hình thức</th>{editable && <th>Thao tác</th>}</tr></thead>
             <tbody>{exams.data.map(s => <tr key={s.id}>
               <th scope="row">{formatDateTime(s.exam_at)}</th>
               <td>{s.room}</td>

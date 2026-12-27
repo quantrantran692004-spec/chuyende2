@@ -100,9 +100,11 @@ select.mark:hover { border-color:var(--blue); }
 @media (max-width:40rem) { .grade-form { grid-template-columns:minmax(0,1fr); } }
 
 /* Tab lịch: sửa ngay trên dòng, khung thêm luôn mở. */
-.row-edit { display:flex; flex-wrap:wrap; align-items:flex-start; gap:4px 12px; }
+.row-edit { display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:4px 14px; }
 .row-edit details[open] { flex-basis:100%; min-width:16rem; }
-.row-edit form { margin-top:4px; }
+.row-edit summary::after { display:none; }
+.row-edit details form { margin-top:4px; }
+.row-edit > form { margin:0; }
 .add-block { margin-top:18px; padding-top:16px; border-top:1px solid var(--rule); }
 .add-block h3 { margin-bottom:12px; font-weight:700; color:var(--navy); }
 
