@@ -10,7 +10,7 @@ import { Remove } from "@/components/common/Remove";
 import { AccountFields, SchoolForm } from "@/components/common/SchoolForm";
 import { JoinRequests } from "@/components/common/SessionActions";
 import { Pager } from "@/components/common/Pager";
-import { isOverAbsence } from "@/lib/common/absence";
+import { absenceTally, isOverAbsence } from "@/lib/common/absence";
 import { vietnamDate } from "@/lib/common/excel-style";
 import { pageOf, plain } from "@/lib/common/list-search";
 import { loadClass } from "@/lib/common/load-class";
@@ -23,20 +23,19 @@ export default async function ClassStudents({ params, searchParams }: { params: 
   const asked = await searchParams;
   const { q = "", sort = "" } = asked;
   const { page: wanted, size } = pageOf(asked);
-  const [enrollments, pending, marks, closed] = await Promise.all([
+  const [enrollments, pending, marks] = await Promise.all([
     db.from("enrollments").select("profiles(id, full_name, student_code, class_name, email, must_change_password, date_of_birth)").eq("course_id", courseId),
     createAdminSupabaseClient().from("join_requests").select("student_id,profiles(full_name,student_code,class_name)").eq("course_id", courseId).order("created_at"),
     closedMarks(db, courseId),
-    db.from("class_sessions").select("id", { count: "exact", head: true }).eq("course_id", courseId).eq("status", "closed"),
   ]);
   if (enrollments.error || pending.error) throw enrollments.error || pending.error;
-  const absences = new Map<string, number>();
-  for (const mark of marks) if (mark.status === "absent") absences.set(mark.student_id, (absences.get(mark.student_id) ?? 0) + 1);
+  const tally = absenceTally(marks);
+  const missed = (id: string) => tally.get(id) ?? { absent: 0, total: 0 };
   const students = (enrollments.data ?? []).map((row: any) => row.profiles).filter(Boolean)
     .sort((a: any, b: any) => (a.student_code ?? "").localeCompare(b.student_code ?? ""));
   if (sort === "name") students.sort((a: any, b: any) => a.full_name.split(" ").at(-1).localeCompare(b.full_name.split(" ").at(-1), "vi") || a.full_name.localeCompare(b.full_name, "vi"));
   if (sort === "class") students.sort((a: any, b: any) => (a.class_name ?? "").localeCompare(b.class_name ?? "", "vi"));
-  if (sort === "absent") students.sort((a: any, b: any) => (absences.get(b.id) ?? 0) - (absences.get(a.id) ?? 0));
+  if (sort === "absent") students.sort((a: any, b: any) => missed(b.id).absent - missed(a.id).absent);
   const filtered = students.filter((s: any) => plain([s.full_name, s.student_code, s.class_name, s.email].join(" ")).includes(plain(q.trim())));
   const page = Math.min(wanted, Math.max(1, Math.ceil(filtered.length / size)));
   const visible = filtered.slice((page - 1) * size, page * size);
@@ -75,9 +74,9 @@ export default async function ClassStudents({ params, searchParams }: { params: 
       </Form>
       {!students.length ? <EmptyMessage>Lớp chưa có sinh viên.</EmptyMessage> : !filtered.length ? <EmptyMessage>Không tìm thấy.</EmptyMessage> :
         <div className="table-scroll"><table className="table table-compact">
-          <thead><tr><th>Sinh viên</th><th>Mã ĐTC</th><th>Ngày sinh</th><th>Email</th><th>Lớp</th><th>Số buổi vắng</th><th></th></tr></thead>
+          <thead><tr><th>Sinh viên</th><th>Mã ĐTC</th><th>Ngày sinh</th><th>Email</th><th>Lớp</th><th>Vắng</th><th></th></tr></thead>
           <tbody>{visible.map((student: any) => {
-            const absent = absences.get(student.id) ?? 0;
+            const { absent, total } = missed(student.id);
             return <tr key={student.id}>
               <td>{user.role === "admin" ? <Link className="text-link" prefetch={false} href={"/quan-tri/sinh-vien/" + student.id}>{student.full_name}</Link> : <strong>{student.full_name}</strong>}
                 {student.must_change_password && <small className="block text-amber-800">Chưa đổi mật khẩu</small>}</td>
@@ -85,7 +84,7 @@ export default async function ClassStudents({ params, searchParams }: { params: 
               <td>{vietnamDate(student.date_of_birth)}</td>
               <td>{student.email && <span className="copy-line">{student.email}<CopyButton value={student.email} what={"email của " + student.full_name} /></span>}</td>
               <td>{student.class_name}</td>
-              <td className={isOverAbsence(absent, closed.count ?? 0) ? "font-semibold text-ictu-red" : ""}>{absent}</td>
+              <td className={isOverAbsence(absent, total) ? "font-semibold text-ictu-red" : ""}>{total ? `${absent}/${total}` : "—"}</td>
               <td>{!course.archived && <Remove courseId={courseId} kind="enrollments" itemId={student.id} label="Gỡ khỏi lớp" />}</td>
             </tr>;
           })}</tbody>

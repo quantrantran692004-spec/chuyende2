@@ -4,6 +4,7 @@ import { ClassHeader } from "@/components/common/ClassHeader";
 import { Card, EmptyMessage, PageTitle, StatusBadge } from "@/components/common/PageParts";
 import { SchoolForm } from "@/components/common/SchoolForm";
 import { requireUserForPage } from "@/lib/auth/current-user";
+import { fetchAll } from "@/lib/common/fetch-all";
 import { myCourses } from "@/lib/common/courses";
 import { formatDateTime } from "@/lib/common/format-display";
 import { loadClass } from "@/lib/common/load-class";
@@ -17,11 +18,14 @@ export default async function Assignments({searchParams}:{searchParams:Promise<{
   const {course} = await searchParams;
   const selected = courses.find(c => c.id === course);
   const ids = selected ? [selected.id] : courses.map(c => c.id);
-  const [{data:tasks,error}] = await Promise.all([
-    ids.length ? db.from("assignments").select("id,course_id,title,due_at,submissions(student_id)").in("course_id",ids).order("due_at", { ascending: false }) : {data:[],error:null},
+  const everyClass = user.role === "admin" && !selected;
+  const [tasks] = await Promise.all([
+    ids.length ? fetchAll((from,to) => {
+      const all = db.from("assignments").select("id,course_id,title,due_at,submissions(student_id),courses!inner(archived)").order("due_at", { ascending: false }).order("id").range(from,to);
+      return everyClass ? all.eq("courses.archived",false) : all.in("course_id",ids);
+    }) : [],
     !student && selected ? loadClass(selected.id) : null, // tải đầu trang lớp cùng lúc
   ]);
-  if (error) throw error;
   const now = Date.now();
   const ordered = [...tasks].sort((a,b) => {
     const left = Date.parse(a.due_at), right = Date.parse(b.due_at);

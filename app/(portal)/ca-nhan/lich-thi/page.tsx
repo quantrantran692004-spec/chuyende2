@@ -3,6 +3,8 @@
  * Trang: /ca-nhan/lich-thi
  * Mục đích: sinh viên xem lịch thi của các lớp mình học.
  */
+import Link from "next/link";
+import { fetchAll } from "@/lib/common/fetch-all";
 import { myCourses } from "@/lib/common/courses";
 import { Card, EmptyMessage, PageTitle } from "@/components/common/PageParts";
 import { TimeTabs } from "@/components/common/TimeTabs";
@@ -15,11 +17,12 @@ export default async function ExamSchedulePage() {
   const supabase = await createServerSupabaseClient();
 
   const myCourseIds = (await myCourses(supabase, currentUser)).map(c => c.id);
-  const { data: exams, error } = myCourseIds.length
-    ? await supabase.from("exams").select("id, exam_at, room, form, courses(code, subjects(name))").in("course_id", myCourseIds).order("exam_at")
-    : { data: [] as any[], error:null };
-
-  if (error) throw error;
+  const admin = currentUser.role === "admin";
+  const exams = myCourseIds.length
+    ? await fetchAll((from, to) => {
+      const all = supabase.from("exams").select("id, course_id, exam_at, room, form, courses!inner(code, archived, subjects(name))").order("exam_at").order("id").range(from, to);
+      return admin ? all.eq("courses.archived", false) : all.in("course_id", myCourseIds);
+    }) : [];
   return (
     <>
       <PageTitle title="Lịch thi" />
@@ -40,7 +43,9 @@ export default async function ExamSchedulePage() {
                 <tr key={exam.id}>
                   <td>{formatDateTime(exam.exam_at)}</td>
                   <td>
-                    {exam.courses?.subjects?.name} <span className="text-xs text-slate-500">({exam.courses?.code})</span>
+                    {exam.courses?.subjects?.name} {admin
+                      ? <Link className="text-link" prefetch={false} href={`/giang-vien/lop/${exam.course_id}/lich`}>{exam.courses?.code} · Sửa</Link>
+                      : <span className="text-xs text-slate-500">({exam.courses?.code})</span>}
                   </td>
                   <td>{exam.room}</td>
                   <td>{exam.form}</td>

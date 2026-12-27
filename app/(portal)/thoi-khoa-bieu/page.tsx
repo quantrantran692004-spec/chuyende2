@@ -19,31 +19,33 @@ export default async function Timetable({searchParams}:{searchParams:Promise<{se
   const selected = terms.find(term => term === semester) ?? terms[0];
   const admin = user.role === "admin";
   // Quản trị thấy mọi lớp, nên cần lọc theo giảng viên hoặc phòng mới đọc được lịch.
-  const [teachers, rooms, taught] = admin ? await Promise.all([
+  const [teachers, rooms] = admin ? await Promise.all([
     fetchAll((a,b)=>db.from("profiles").select("id,full_name").eq("role","lecturer").eq("archived",false).order("full_name").order("id").range(a,b)),
     db.from("rooms").select("id,name").order("name"),
-    lecturer ? db.from("courses").select("id").eq("lecturer_id",lecturer) : { data: null, error: null },
-  ]) : [[] as any[],{data:[]},{data:null}];
+  ]) : [[] as any[],{data:[]}];
   const current = courses.filter(c => c.semester === selected);
-  const only = taught.data && new Set(taught.data.map(c => c.id));
-  const ids = current.filter(c => !only || only.has(c.id)).map(c => c.id);
-  let query = db.from("course_schedules").select("id,course_id,weekday,start_period,periods,rooms(name)").in("course_id",ids).order("start_period");
-  if (admin && room) query = query.eq("room_id",room);
-  const {data,error} = ids.length ? await query : {data:[],error:null};
-  if (error) throw error;
+  const data = !current.length ? [] : await fetchAll((a,b) => {
+    const slots = db.from("course_schedules").select("id,course_id,weekday,start_period,periods,rooms(name),courses!inner(semester,archived,lecturer_id)").order("start_period").order("id").range(a,b);
+    if (!admin) return slots.in("course_id",current.map(c => c.id));
+    // Hàng trăm lớp thì lọc theo học kỳ, không liệt kê từng mã lớp trên địa chỉ.
+    let all = slots.eq("courses.semester",selected).eq("courses.archived",false);
+    if (lecturer) all = all.eq("courses.lecturer_id",lecturer);
+    if (room) all = all.eq("room_id",room);
+    return all;
+  });
   const today = getVietnameseWeekday();
   return <>
     <PageTitle title={admin ? "Lịch học" : "Thời khóa biểu"} actions={user.role === "lecturer" && <Link className="btn-outline" href="/giang-vien/lop">Sửa lịch trong từng lớp</Link>}/>
     <TimeTabs />
     {admin && <details className="card mb-4 p-4">
       <summary className="text-link cursor-pointer">+ Thêm lịch học cho một lớp</summary>
-      <div className="mt-4 max-w-2xl">{!current.length || !rooms.data?.length
-        ? <p className="text-sm">Cần có lớp học phần và phòng học trước. <Link className="text-link" href={current.length ? "/quan-tri/danh-muc?tab=phong" : "/quan-tri/lop"}>{current.length ? "Thêm phòng" : "Tạo lớp"}</Link></p>
+      <div className="mt-4 max-w-2xl">{!current.length
+        ? <p className="text-sm">Cần có lớp học phần trước. <Link className="text-link" href="/quan-tri/lop">Tạo lớp</Link></p>
         : <SchoolForm action="schedule" label="Thêm lịch học">
           <div className="col-span-full">Lớp học phần, học kỳ {selected}<SearchSelect name="courseId" key={selected} label="Lớp học phần" required placeholder="Gõ mã lớp hoặc tên học phần" emptyLabel="Chọn lớp"
             options={current.map(c => ({ value: c.id, label: `${c.code} · ${c.subjects?.name}` }))} /></div>
           <label>Ngày học<select name="weekday" className="input">{WEEKDAY_NAMES.slice(2).map((day,i) => <option key={day} value={i+2}>{day}</option>)}</select></label>
-          <label>Phòng<select name="roomId" className="input" required>{rooms.data.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}</select></label>
+          <label>Phòng<select name="roomId" className="input"><option value="">Chưa xếp phòng</option>{rooms.data?.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}</select></label>
           <label>Tiết bắt đầu<input type="number" min={1} max={15} className="input" name="start" required/></label>
           <label>Số tiết<input type="number" min={1} max={6} className="input" name="periods" required/></label>
         </SchoolForm>}</div>
