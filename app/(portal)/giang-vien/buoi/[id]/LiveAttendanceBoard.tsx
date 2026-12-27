@@ -212,46 +212,58 @@ export function LiveAttendanceBoard({ classSession, students }: { classSession: 
   const isClosed = classSession.status === "closed";
   const left=Math.max(0,Math.ceil((Date.parse(classSession.closes_at)-now)/1000));
 
+  // Có mặt trên tổng sĩ số, để thanh tiến độ nhìn từ xa cũng hiểu.
+  const present=countWithStatus("present");
+  const percent=students.length?Math.round(present/students.length*100):0;
+  const state=expired?"expired":classSession.status;
+
   return (
     <div className="roll-board space-y-4">
-      {isOpen && <p className="text-sm font-semibold text-ictu">{expired?"Đã hết giờ. Đóng điểm danh để chốt sổ hoặc gia hạn.":"Còn "+Math.floor(left/60)+" phút "+left%60+" giây để điểm danh"}</p>}
-      <div className="card flex flex-wrap items-center gap-3 p-4">
-        <StatusBadge status={expired?"expired":classSession.status}>{CLASS_SESSION_STATUS_NAMES[expired ? "expired" : classSession.status]}</StatusBadge>
-        <span className="text-sm text-slate-600">
-          {classSession.courses?.code} · {classSession.rooms?.name ?? "Không kiểm tra phòng"} · {formatTime(classSession.opens_at)}–{formatTime(classSession.closes_at)} · đổi mã{" "}
-          {classSession.rotate_seconds}s
-        </span>
-        {!archived && <div className="ml-auto flex flex-wrap gap-2">
-          <SessionActions id={classSession.id} courseId={classSession.course_id} status={classSession.status} title={classSession.title} inBoard/>
-          {!isClosed ? (
-            <button className="btn-primary" disabled={isBusy} onClick={() => changeSessionState("open")}>
-              {isOpen ? "Gia hạn 15 phút" : "Mở điểm danh"}
-            </button>
-          ) : null}
-          {isOpen && !expired ? (
-            <Link href={`/chieu/${classSession.id}`} target="_blank" rel="noopener" className="btn-outline">
-              Chiếu mã QR
-            </Link>
-          ) : null}
-          {isOpen ? (
-            <button className="btn-danger" disabled={isBusy} onClick={() => changeSessionState("close")}>
-              Đóng điểm danh
-            </button>
-          ) : null}
-        </div>}
-      </div>
-
-      {isOpen && !expired ? <SessionQrPreview sessionId={classSession.id} /> : null}
+      <section className={"card live-head "+state}>
+        {isOpen && !expired ? <SessionQrPreview sessionId={classSession.id} /> : null}
+        <div className="live-info">
+          <div className="flex flex-wrap items-center gap-3">
+            <StatusBadge status={state}>{CLASS_SESSION_STATUS_NAMES[state]}</StatusBadge>
+            <span className="text-sm text-slate-600">
+              {classSession.courses?.code} · {classSession.rooms?.name ?? "Không kiểm tra phòng"} · {formatTime(classSession.opens_at)}–{formatTime(classSession.closes_at)} · đổi mã {classSession.rotate_seconds} giây
+            </span>
+          </div>
+          <div className="live-numbers">
+            {isOpen && !expired && <p className="countdown" role="timer"><b>{Math.floor(left/60)}:{String(left%60).padStart(2,"0")}</b><small>còn lại để quét</small></p>}
+            <p><b>{loaded?present:"—"}<span>/{students.length}</span></b><small>sinh viên có mặt</small></p>
+          </div>
+          <div className="live-progress" role="progressbar" aria-label="Tỷ lệ có mặt" aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent}><i style={{width:percent+"%"}}/></div>
+          {expired && <p className="class-note">Đã hết giờ. Đóng điểm danh để chốt sổ hoặc gia hạn thêm.</p>}
+          {!archived && <div className="flex flex-wrap items-center gap-2">
+            {!isClosed ? (
+              <button className="btn-primary" disabled={isBusy} onClick={() => changeSessionState("open")}>
+                {isOpen ? "Gia hạn 15 phút" : "Mở điểm danh"}
+              </button>
+            ) : null}
+            {isOpen && !expired ? (
+              <Link href={`/chieu/${classSession.id}`} target="_blank" rel="noopener" className="btn-outline">
+                Chiếu mã QR
+              </Link>
+            ) : null}
+            {isOpen ? (
+              <button className="btn-danger" disabled={isBusy} onClick={() => changeSessionState("close")}>
+                Đóng điểm danh
+              </button>
+            ) : null}
+            <SessionActions id={classSession.id} courseId={classSession.course_id} status={classSession.status} title={classSession.title} inBoard/>
+          </div>}
+        </div>
+      </section>
 
       {!archived && (isOpen || isClosed) && <RollRequests session={classSession.id} course={classSession.course_id} active={isOpen}
         onReviewed={()=>{router.refresh();setRefreshKey(k=>k+1)}}/>}
 
       {/* Ô thống kê, bấm để lọc bảng */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+      <div className="roll-filters">
         {summaryBoxes.map((box) => (
-          <button data-filter={box.filter} aria-pressed={listFilter === box.filter} key={box.filter} onClick={() => {resetView();setListFilter(box.filter)}} className={`card p-3 text-left ${listFilter === box.filter ? "ring-2 ring-ictu" : ""}`}>
-            <div className="text-sm font-medium text-slate-600">{box.label}</div>
-            <div className="text-2xl font-bold text-ictu-dark">{loaded ? box.count : "—"}</div>
+          <button type="button" data-filter={box.filter} aria-pressed={listFilter === box.filter} key={box.filter} onClick={() => {resetView();setListFilter(box.filter)}}>
+            <div>{box.label}</div>
+            <div>{loaded ? box.count : "—"}</div>
           </button>
         ))}
       </div>

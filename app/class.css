@@ -1,0 +1,101 @@
+/* Giao diện phần giảng viên và trang trong lớp. Dùng lại màu khai báo ở globals.css. */
+
+/* Tab của lớp: ô lớn, mỗi tab một hình, tab đang mở tô đặc. */
+.class-tabs { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:20px; padding:6px; background:var(--surface); border:1px solid var(--rule); border-radius:10px; }
+.class-tabs a { flex:1 1 8.5rem; display:flex; align-items:center; justify-content:center; gap:8px; min-height:48px; padding:8px 12px; border-radius:6px; font-size:.9rem; font-weight:600; color:var(--deep); white-space:nowrap; }
+.class-tabs a:hover { background:var(--pale); }
+.class-tabs a[aria-current] { background:var(--blue); color:#fff; }
+.class-tabs svg { width:20px; height:20px; flex-shrink:0; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; }
+.class-tabs b { background:var(--danger); color:#fff; border-radius:10px; padding:1px 7px; font-size:.72rem; }
+.class-note { margin-bottom:16px; padding:10px 14px; border:1px solid #e3c998; border-radius:8px; background:#fdf7ea; color:#7a4300; font-size:.875rem; }
+
+/* Bảng kiểu Excel: kẻ ô, ghim cột tên. */
+.sheet-scroll { overflow:auto; max-height:70vh; border:1px solid var(--control); border-radius:6px; background:var(--surface); }
+.sheet { width:100%; border-collapse:separate; border-spacing:0; font-size:.875rem; }
+.sheet th, .sheet td { padding:6px 10px; border-right:1px solid var(--rule); border-bottom:1px solid var(--rule); text-align:center; white-space:nowrap; }
+.sheet thead th { position:sticky; top:0; z-index:2; background:#e8f0f8; color:var(--navy); font-weight:700; font-size:.8125rem; border-bottom-color:var(--control); }
+.sheet .pin { position:sticky; left:0; z-index:1; background:var(--surface); text-align:left; min-width:12rem; box-shadow:1px 0 var(--control); font-weight:600; }
+.sheet thead .pin { z-index:3; background:#e8f0f8; }
+.sheet .pin small { display:flex; align-items:center; gap:4px; font-weight:400; font-size:.75rem; color:var(--muted); }
+.sheet .pin .copy-btn { min-width:24px; min-height:24px; }
+.sheet tbody tr:hover > * { background:#f4f8fc; }
+.sheet .stt { color:var(--muted); width:3rem; }
+.sheet .count { font-weight:700; }
+.sheet .over { color:var(--danger); font-weight:700; background:#fdf0f0; }
+.sheet td.info { text-align:left; color:var(--muted); }
+.sheet .total { font-weight:700; font-size:.95rem; }
+.sheet .day { padding:3px; min-width:4.25rem; }
+.sheet thead .day a { display:block; padding:3px 6px; }
+.sheet thead .day a:hover { text-decoration:underline; }
+.sheet thead .day small { display:block; font-weight:400; color:var(--muted); }
+.sheet thead .live small { color:var(--success); font-weight:600; }
+.mark { display:inline-block; width:100%; min-height:32px; padding:4px 2px; border:1px solid transparent; border-radius:4px; text-align:center; text-align-last:center; font-weight:700; font-size:.9rem; line-height:1.4; background:transparent; color:var(--muted); }
+select.mark { appearance:none; cursor:pointer; }
+select.mark:hover { border-color:var(--blue); }
+.mark.present { color:var(--success); }
+.mark.absent { color:var(--danger); background:#fdf0f0; }
+.mark.excused { color:var(--blue); background:var(--pale); }
+.mark.suspect { color:var(--warning); background:#fdf7ea; }
+.score-input { width:4.5rem; min-height:36px; padding:4px 6px; border:1px solid var(--control); border-radius:4px; text-align:center; font-size:.9rem; background:var(--surface); }
+.score-input::placeholder { color:var(--muted); }
+.score-input[aria-invalid=true] { border-color:var(--danger); background:#fdf0f0; }
+.score-input:disabled { border-color:transparent; background:transparent; }
+
+/* Tỷ lệ có mặt của một buổi. */
+.rate { display:inline-flex; align-items:center; gap:8px; white-space:nowrap; }
+.rate-bar { width:72px; height:6px; border-radius:3px; background:var(--pale); overflow:hidden; }
+.rate-bar i { display:block; height:100%; background:var(--success); }
+
+/* Tạo buổi điểm danh. */
+.session-setup { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,20rem); gap:20px; align-items:start; }
+.setup-block { display:grid; gap:14px; padding:20px; }
+.setup-block h2 { display:flex; align-items:center; font-weight:700; color:var(--navy); }
+.quick-pick { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+.quick-pick button { min-height:46px; min-width:5.5rem; border:1px solid var(--control); border-radius:6px; background:var(--surface); font-weight:600; color:var(--deep); }
+.quick-pick button:hover { border-color:var(--blue); }
+.quick-pick button[aria-pressed=true] { background:var(--blue); border-color:var(--blue); color:#fff; }
+.quick-pick label { display:flex; align-items:center; gap:8px; margin-left:6px; font-size:.875rem; color:var(--muted); }
+.quick-pick .input { width:5.5rem; }
+.check-row { display:flex; gap:12px; align-items:flex-start; padding:12px; border:1px solid var(--rule); border-radius:8px; cursor:pointer; }
+.check-row input { margin-top:2px; }
+.check-row strong { display:block; font-size:.9rem; font-weight:600; }
+.check-row small { display:block; color:var(--muted); font-size:.8125rem; }
+.check-row:has(input:checked) { border-color:var(--blue); background:var(--pale); }
+.setup-summary { position:sticky; top:80px; display:grid; gap:14px; padding:20px; border-top:4px solid var(--blue); }
+.summary-time { font-size:2.75rem; font-weight:700; line-height:1.1; color:var(--navy); text-align:center; }
+.summary-time small { display:block; font-size:.875rem; font-weight:500; color:var(--muted); }
+.setup-summary dl { font-size:.875rem; }
+.setup-summary dl div { display:flex; justify-content:space-between; gap:12px; padding:8px 0; border-top:1px solid var(--rule); }
+.setup-summary dt { color:var(--muted); }
+.setup-summary dd { text-align:right; font-weight:600; min-width:0; overflow-wrap:anywhere; }
+.setup-summary .big { min-height:52px; font-size:1rem; }
+@media (max-width:60rem) {
+  .session-setup { grid-template-columns:minmax(0,1fr); }
+  .setup-summary { position:static; }
+}
+
+/* Đầu bảng điểm danh trực tiếp: mã QR, đồng hồ, tiến độ. */
+.live-head { display:flex; flex-wrap:wrap; align-items:stretch; overflow:hidden; border-top:4px solid var(--control); }
+.live-head.open { border-top-color:var(--success); }
+.live-head.expired { border-top-color:var(--warning); }
+.live-qr { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px; padding:20px; border-right:1px solid var(--rule); font-size:.8125rem; color:var(--muted); min-width:248px; }
+.live-info { flex:1 1 20rem; display:flex; flex-direction:column; justify-content:center; gap:16px; padding:20px 24px; min-width:0; }
+.live-numbers { display:flex; flex-wrap:wrap; gap:16px 48px; }
+.live-numbers b { display:block; font-size:3rem; line-height:1.05; font-weight:700; color:var(--navy); }
+.live-numbers b span { font-size:1.5rem; color:var(--muted); }
+.live-numbers small { color:var(--muted); font-size:.875rem; }
+.live-progress { height:10px; border-radius:5px; background:var(--pale); overflow:hidden; }
+.live-progress i { display:block; height:100%; background:var(--success); transition:width .4s; }
+@media (max-width:40rem) { .live-qr { width:100%; border-right:0; border-bottom:1px solid var(--rule); } }
+.roll-filters { display:flex; flex-wrap:wrap; gap:6px; }
+.roll-filters button { flex:1 1 6.5rem; display:flex; align-items:baseline; justify-content:space-between; gap:8px; min-height:48px; padding:10px 14px; border:1px solid var(--rule); border-radius:8px; background:var(--surface); font-size:.875rem; font-weight:500; color:var(--muted); }
+.roll-filters button div:last-child { font-size:1.25rem; font-weight:700; color:var(--navy); }
+.roll-filters button:hover { border-color:var(--blue); }
+.roll-filters button[aria-pressed=true] { border-color:var(--blue); background:var(--pale); box-shadow:inset 0 -3px var(--blue); color:var(--ink); }
+
+/* Chấm bài. */
+.grade-form { display:grid; grid-template-columns:6rem minmax(0,1fr) auto; gap:10px; align-items:end; margin-bottom:8px; }
+.grade-form label { font-size:.8125rem; color:var(--muted); }
+.grade-form span { grid-column:1/-1; }
+.grade-result { margin-bottom:12px; padding:12px 14px; border:1px solid var(--rule); border-left:4px solid var(--success); border-radius:8px; font-size:.875rem; }
+@media (max-width:40rem) { .grade-form { grid-template-columns:minmax(0,1fr); } }

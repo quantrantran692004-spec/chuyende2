@@ -1,54 +1,60 @@
 /**
  * File: app/(portal)/giang-vien/lop/[id]/diem/page.tsx
  * Trang: /giang-vien/lop/<mã lớp>/diem
- * Mục đích: giảng viên nhập điểm quá trình và điểm thi cho cả lớp.
+ * Mục đích: sổ điểm của lớp: chuyên cần, các bài kiểm tra, quá trình, thi và tổng.
  */
 import { GradeEditor, type GradeRow } from "./GradeEditor";
 import { ClassHeader } from "@/components/common/ClassHeader";
 import { Card } from "@/components/common/PageParts";
+import { absenceTally } from "@/lib/common/absence";
+import { hasColumn } from "@/lib/common/has-column";
 import { loadClass } from "@/lib/common/load-class";
 import { closedMarks } from "@/lib/common/roll-marks";
 
 export default async function GradeEntryPage({ params }: { params: Promise<{ id: string }> }) {
   const { id: courseId } = await params;
-  const { db: supabase, course } = await loadClass(courseId);
+  const { db, course, user } = await loadClass(courseId);
 
-  const [{ data: enrollments }, { data: savedGrades }, marks] = await Promise.all([
-    supabase.from("enrollments").select("profiles(id, full_name, student_code)").eq("course_id", courseId),
-    supabase.from("grades").select("student_id, process_score, exam_score, total_score").eq("course_id", courseId),
-    closedMarks(supabase, courseId),
+  const [enrollments, saved, marks, full] = await Promise.all([
+    db.from("enrollments").select("profiles(id, full_name, student_code)").eq("course_id", courseId),
+    db.from("grades").select("*").eq("course_id", courseId),
+    closedMarks(db, courseId),
+    hasColumn(db, "grades", "test_scores"),
   ]);
-  const gradeByStudent = new Map((savedGrades ?? []).map((grade) => [grade.student_id, grade]));
-
+  if (enrollments.error || saved.error) throw enrollments.error || saved.error;
+  const gradeByStudent = new Map(saved.data.map((grade) => [grade.student_id, grade]));
   // Vắng tính trên số buổi đã chốt mà sinh viên có bản ghi (vào lớp muộn không tính buổi trước).
-  const tally = new Map<string, { absent: number; total: number }>();
-  for (const mark of marks) {
-    const count = tally.get(mark.student_id) ?? { absent: 0, total: 0 };
-    count.total++;
-    if (mark.status === "absent") count.absent++;
-    tally.set(mark.student_id, count);
-  }
+  const tally = absenceTally(marks);
 
-  // Mỗi sinh viên một dòng, kèm điểm đã lưu (nếu có)
-  const gradeRows: GradeRow[] = (enrollments ?? [])
+  const gradeRows: GradeRow[] = (enrollments.data ?? [])
     .map((enrollment: any) => enrollment.profiles)
     .filter(Boolean)
     .sort((first: any, second: any) => (first.student_code ?? "").localeCompare(second.student_code ?? ""))
-    .map((student: any) => ({
-      studentId: student.id,
-      fullName: student.full_name,
-      studentCode: student.student_code,
-      processScore: gradeByStudent.get(student.id)?.process_score ?? null,
-      examScore: gradeByStudent.get(student.id)?.exam_score ?? null,
-      absent: tally.get(student.id)?.absent ?? 0,
-      total: tally.get(student.id)?.total ?? 0,
-    }));
+    .map((student: any) => {
+      const grade = gradeByStudent.get(student.id);
+      return {
+        studentId: student.id,
+        fullName: student.full_name,
+        studentCode: student.student_code,
+        processScore: grade?.process_score ?? null,
+        examScore: grade?.exam_score ?? null,
+        attendanceScore: grade?.attendance_score ?? null,
+        attendanceManual: !!grade?.attendance_manual,
+        testScores: grade?.test_scores ?? [],
+        absent: tally.get(student.id)?.absent ?? 0,
+        total: tally.get(student.id)?.total ?? 0,
+      };
+    });
 
   return (
     <>
       <ClassHeader id={courseId} tab="diem" />
-      <Card title={course.subjects?.name} headerRight={!!gradeRows.length && <a className="btn-outline" href={`/api/courses/${courseId}/roster?loai=diem`}>Xuất điểm đã lưu</a>}>
-        <GradeEditor courseId={courseId} initialRows={gradeRows} />
+      {!full && <p className="class-note">
+        Chưa nhập được điểm chuyên cần và bài kiểm tra vì cơ sở dữ liệu chưa được cập nhật.{" "}
+        {user.role === "admin" ? "Chạy file supabase/migrations/20261227040000_gradebook.sql trong Supabase." : "Nhờ quản trị cập nhật."} Điểm quá trình và điểm thi vẫn lưu được.
+      </p>}
+      <Card title={`Sổ điểm · ${course.subjects?.name}`} headerRight={!!gradeRows.length && <a className="btn-outline" href={`/api/courses/${courseId}/roster?loai=diem`}>Xuất điểm đã lưu</a>}>
+        <GradeEditor courseId={courseId} initialRows={gradeRows} full={full} archived={course.archived} />
       </Card>
     </>
   );

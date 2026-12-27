@@ -4,6 +4,7 @@
  */
 import { createErrorResponse, HttpError, requireUserForApi } from "@/lib/auth/current-user";
 import { fetchAll } from "@/lib/common/fetch-all";
+import { hasColumn } from "@/lib/common/has-column";
 import { canManage } from "@/lib/common/school";
 import { xlsxResponse } from "@/lib/common/xlsx";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin-client";
@@ -27,14 +28,19 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     const note = `Học kỳ ${course.semester} · ${students.length} sinh viên`;
 
     if (new URL(request.url).searchParams.get("loai") === "diem") {
+      const full = await hasColumn(db, "grades", "test_scores");
       const grades = await fetchAll((from, to) => db.from("grades")
-        .select("student_id,process_score,exam_score,total_score").eq("course_id", id).order("student_id").range(from, to));
+        .select("*").eq("course_id", id).order("student_id").range(from, to));
       const byStudent = new Map(grades.map(grade => [grade.student_id, grade]));
-      return xlsxResponse("diem-" + name, { title: "Bảng điểm lớp " + label, note, center: [1, 2, 5, 6, 7],
-        headers: ["STT", "Mã ĐTC", "Họ tên", "Lớp hành chính", "Điểm quá trình", "Điểm thi", "Điểm tổng"],
+      const extra = full ? ["Chuyên cần", "KT1", "KT2", "KT3"] : [];
+      return xlsxResponse("diem-" + name, { title: "Bảng điểm lớp " + label, note,
+        center: [1, 2, ...Array.from({ length: extra.length + 3 }, (_, i) => i + 5)],
+        headers: ["STT", "Mã ĐTC", "Họ tên", "Lớp hành chính", ...extra, "Điểm quá trình", "Điểm thi", "Điểm tổng"],
         rows: students.map((s, i) => {
           const grade = byStudent.get(s.id);
-          return [i + 1, s.student_code, s.full_name, s.class_name, grade?.process_score ?? null, grade?.exam_score ?? null, grade?.total_score ?? null];
+          return [i + 1, s.student_code, s.full_name, s.class_name,
+            ...(full ? [grade?.attendance_score ?? null, ...[0, 1, 2].map(n => grade?.test_scores?.[n] ?? null)] : []),
+            grade?.process_score ?? null, grade?.exam_score ?? null, grade?.total_score ?? null];
         }) });
     }
     return xlsxResponse("danh-sach-lop-" + name, { title: "Danh sách lớp " + label, note, center: [1, 2],

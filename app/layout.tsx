@@ -4,6 +4,7 @@
  */
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
+import "./class.css";
 import { RestoreGuard } from "@/components/layout/RestoreGuard";
 
 export const metadata: Metadata = {
