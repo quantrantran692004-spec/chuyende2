@@ -2,6 +2,11 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { ApproveTable } from "@/components/common/ApproveTable";
+import { formatDateTime } from "@/lib/common/format-display";
+import type { PendingLeave } from "@/lib/common/leave-list";
+
+type LeaveRow = PendingLeave & { id: string };
 
 /** Gửi JSON tới một API của cổng, hiện câu trả lời và tải lại trang khi thành công. */
 export function useSend(url: string) {
@@ -39,20 +44,17 @@ export function SendLeave({ attendanceId, label = "Xin phép vắng" }: { attend
   </details>;
 }
 
-export function DecideLeave({ requestId }: { requestId: string }) {
-  const { busy, send, status } = useSend("/api/leave");
-  return <div className="flex flex-wrap items-start gap-3">
-    <button className="btn-primary" disabled={busy} onClick={() => send({ action: "accept", requestId })}>Cho phép</button>
-    <details>
-      <summary className="text-link cursor-pointer">Từ chối</summary>
-      <form className="mt-2 flex flex-wrap items-end gap-2" onSubmit={event => {
-        event.preventDefault();
-        send({ action: "reject", requestId, note: new FormData(event.currentTarget).get("note") });
-      }}>
-        <label className="grow text-sm">Lý do gửi cho sinh viên<input name="note" className="input mt-1" required minLength={3} maxLength={500} /></label>
-        <button className="btn-outline" disabled={busy}>Xác nhận từ chối</button>
-      </form>
-    </details>
-    {status}
-  </div>;
+/** Đơn xin nghỉ đang chờ: cho phép từng đơn, nhiều đơn đã chọn hoặc tất cả. */
+export function LeaveTable({ leaves }: { leaves: PendingLeave[] }) {
+  const calls = (rows: LeaveRow[], note?: string) => rows.map(row => ({ url: "/api/leave", size: 1, name: row.name,
+    body: note === undefined ? { action: "accept", requestId: row.id } : { action: "reject", requestId: row.id, note } }));
+  return <ApproveTable<LeaveRow> rows={leaves.map(leave => ({ ...leave, id: leave.requestId }))} approve={calls} reject={calls}
+    verb="Cho phép" what="đơn" confirmNote="Các buổi trong đơn chuyển từ vắng thành nghỉ có phép."
+    columns={[
+      { head: "Mã SV", className: "whitespace-nowrap", cell: row => row.studentCode },
+      { head: "Họ và tên", className: "font-semibold", wide: true, cell: row => row.name },
+      { head: "Buổi", wide: true, cell: row => <>{row.sessionTitle}<small className="block">{formatDateTime(row.sessionAt)}</small></> },
+      { head: "Lý do", className: "whitespace-pre-wrap", wide: true, cell: row => row.reason },
+      { head: "Gửi lúc", className: "num", label: "Gửi lúc", cell: row => formatDateTime(row.sentAt) },
+    ]} />;
 }

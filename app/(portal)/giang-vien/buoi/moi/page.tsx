@@ -27,7 +27,7 @@ export default async function NewSessionPage({ searchParams }: { searchParams: P
 
   return (
     <>
-      <PageTitle title="Mở buổi điểm danh" course={preselectedCourseId && courses?.[0] ? {id:courses[0].id,code:courses[0].code} : undefined} />
+      <PageTitle title="Tạo mã QR điểm danh" course={preselectedCourseId && courses?.[0] ? {id:courses[0].id,code:courses[0].code} : undefined} />
       <NewSessionForm courseOptions={courseOptions} rooms={(rooms ?? []).map((room) => ({ id: room.id, name: room.name, hasNetwork: !!room.allowed_ip_cidrs?.length }))} preselectedCourseId={preselectedCourseId} />
     </>
   );

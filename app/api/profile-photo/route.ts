@@ -3,6 +3,7 @@ import { portraitSchema } from "@/lib/common/validation-schemas";
 import { z } from "zod";
 import { createErrorResponse, HttpError, requireUserForApi } from "@/lib/auth/current-user";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin-client";
+import { createServerSupabaseClient } from "@/lib/supabase/server-client";
 
 export async function POST(request:Request) {
   try {
@@ -19,5 +20,19 @@ export async function POST(request:Request) {
     const {error}=await db.from("profile_photos").upsert({user_id:id,photo:normalized,updated_at:new Date().toISOString()});
     if (error) throw error;
     return Response.json({ok:true});
+  } catch(error) {return createErrorResponse(error);}
+}
+
+/** Ảnh hồ sơ để đối chiếu khi duyệt điểm danh. RLS chỉ trả về người mà tài khoản đang đăng nhập được xem. */
+export async function GET(request:Request) {
+  try {
+    await requireUserForApi(["lecturer","admin"]);
+    const id=z.string().uuid().parse(new URL(request.url).searchParams.get("id"));
+    const {data,error}=await (await createServerSupabaseClient()).from("profile_photos").select("photo").eq("user_id",id).maybeSingle();
+    if(error) throw error;
+    if(!data?.photo) return new Response(null,{status:404});
+    return new Response(new Uint8Array(Buffer.from(data.photo.split(",")[1],"base64")),{headers:{
+      "Content-Type":"image/jpeg","Cache-Control":"private, max-age=300","X-Content-Type-Options":"nosniff","Cross-Origin-Resource-Policy":"same-origin",
+    }});
   } catch(error) {return createErrorResponse(error);}
 }

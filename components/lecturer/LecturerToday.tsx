@@ -9,6 +9,7 @@ import type { UserProfile } from "@/lib/auth/current-user";
 import { myCourses } from "@/lib/common/courses";
 import { formatDate, formatDateTime, getVietnameseWeekday, WEEKDAY_NAMES } from "@/lib/common/format-display";
 import { nextLesson } from "@/lib/common/next-lesson";
+import { waitingByClass } from "@/lib/common/roll-pending";
 import { showDay, vietnamToday } from "@/lib/common/week";
 import { pendingLeaves } from "@/lib/common/leave-list";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin-client";
@@ -22,18 +23,15 @@ export async function LecturerToday({ user }: { user: UserProfile }) {
   const ids = courses.map(c => c.id);
   const empty = { data: [] as any[], error: null };
   const admin = createAdminSupabaseClient(); // yêu cầu vào lớp chỉ máy chủ đọc được; luôn lọc theo lớp của mình
-  const [schedules, sessions, suspects, joins, guests, taught] = ids.length ? await Promise.all([
+  const [schedules, sessions, joins, taught] = ids.length ? await Promise.all([
     db.from("course_schedules").select("id,course_id,weekday,start_period,periods,rooms(name)").in("course_id", ids).order("weekday").order("start_period"),
     db.from("class_sessions").select("id,course_id,title,status,opens_at,closes_at").in("course_id", ids).in("status", ["open", "draft"]).order("opens_at", { ascending: false }),
-    db.from("attendance").select("session_id,class_sessions!inner(course_id,title,opens_at)").in("class_sessions.course_id", ids).eq("status", "suspect").limit(500),
     admin.from("join_requests").select("course_id").in("course_id", ids).limit(500),
-    admin.from("roll_requests").select("session_id,class_sessions!inner(course_id,title,opens_at,deleted_at)").in("class_sessions.course_id", ids)
-      .eq("state", "pending").is("class_sessions.deleted_at", null).limit(500),
     db.from("class_sessions").select("id,course_id").in("course_id", ids).eq("status", "closed").gte("opens_at", vietnamToday(now) + "T00:00:00+07:00").order("opens_at", { ascending: false }),
-  ]) : [empty, empty, empty, empty, empty, empty];
-  if (schedules.error || sessions.error || suspects.error || joins.error || guests.error || taught.error) throw new Error("Không tải được dữ liệu hôm nay.");
+  ]) : [empty, empty, empty, empty];
+  if (schedules.error || sessions.error || joins.error || taught.error) throw new Error("Không tải được dữ liệu hôm nay.");
 
-  const [leaves, devices] = await Promise.all([pendingLeaves(ids), pendingDeviceRequests(ids)]);
+  const [leaves, devices, rolls] = await Promise.all([pendingLeaves(ids), pendingDeviceRequests(ids), waitingByClass(ids)]);
   const course = (id: string) => courses.find(c => c.id === id);
   const live = (sessions.data as any[]).filter(s => s.status === "open" && Date.parse(s.opens_at) <= +now && +now < Date.parse(s.closes_at));
   const liveOf = (courseId: string) => live.find(s => s.course_id === courseId);
@@ -46,15 +44,9 @@ export async function LecturerToday({ user }: { user: UserProfile }) {
   const coming = nextLesson(schedules.data as any[], weekday, now);
 
   const todos: { key: string; tag: string; title: string; code: string; detail: string; href: string; action: string }[] = [];
-  const waiting = new Map<string, { count: number; info: any }>();
-  // Lượt quét chờ duyệt và yêu cầu ngoài danh sách cùng duyệt ở trang buổi.
-  for (const row of [...suspects.data, ...guests.data] as any[]) {
-    const entry = waiting.get(row.session_id) ?? { count: 0, info: row.class_sessions };
-    entry.count++;
-    waiting.set(row.session_id, entry);
-  }
-  for (const [id, { count, info }] of waiting) todos.push({ key: "s" + id, tag: "Điểm danh", title: `${count} lượt chờ duyệt`,
-    code: course(info.course_id)?.code ?? "", detail: `${info.title}, ${formatDateTime(info.opens_at)}`, href: "/giang-vien/buoi/" + id, action: "Duyệt" });
+  // Mỗi lớp một dòng cho mỗi loại việc; bấm vào là tới trang duyệt của lớp đó.
+  for (const { courseId, count, sessions: held } of rolls) todos.push({ key: "s" + courseId, tag: "Điểm danh", title: `${count} lượt chờ duyệt`,
+    code: course(courseId)?.code ?? "", detail: `${held} buổi, có ảnh đối chiếu`, href: `/giang-vien/lop/${courseId}/duyet`, action: "Duyệt" });
   for (const s of sessions.data as any[]) {
     if (live.includes(s)) continue;
     const draft = s.status === "draft";
@@ -71,8 +63,10 @@ export async function LecturerToday({ user }: { user: UserProfile }) {
   for (const [id, count] of excuses) todos.push({ key: "p" + id, tag: "Xin phép", title: `${count} đơn xin phép vắng`,
     code: course(id)?.code ?? "", detail: "", href: `/giang-vien/lop/${id}/don-nghi`, action: "Duyệt" });
 
-  for (const row of devices) todos.push({ key: "d" + row.id, tag: "Đổi máy", title: `${row.name} xin đổi máy`,
-    code: course(row.courseId)?.code ?? "", detail: row.reason, href: `/giang-vien/lop/${row.courseId}/yeu-cau`, action: "Duyệt" });
+  const swaps = new Map<string, number>();
+  for (const row of devices) swaps.set(row.courseId, (swaps.get(row.courseId) ?? 0) + 1);
+  for (const [id, count] of swaps) todos.push({ key: "d" + id, tag: "Đổi máy", title: `${count} sinh viên xin đổi máy`,
+    code: course(id)?.code ?? "", detail: "", href: `/giang-vien/lop/${id}/yeu-cau`, action: "Duyệt" });
 
   return <>
     <SessionRefresh />
@@ -95,7 +89,7 @@ export async function LecturerToday({ user }: { user: UserProfile }) {
               <Link className="btn-outline" prefetch={false} href={base}>Vào lớp</Link>
               {open ? <Link className="btn-primary" prefetch={false} href={"/giang-vien/buoi/" + open.id}>Vào buổi điểm danh</Link>
                 : done ? <Link className="btn-outline" prefetch={false} href={"/giang-vien/buoi/" + done.id}>Xem kết quả</Link>
-                : <Link className="btn-primary" prefetch={false} href={"/giang-vien/buoi/moi?course=" + lesson.courseId}>Mở điểm danh</Link>}
+                : <Link className="btn-primary" prefetch={false} href={"/giang-vien/buoi/moi?course=" + lesson.courseId}>Tạo mã QR</Link>}
             </span></td>
           </tr>;
         })}</tbody>

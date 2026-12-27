@@ -5,5 +5,5 @@ import { pendingDeviceRequests } from "@/lib/common/device-requests";
 export async function ClassDeviceRequests({ courseIds, studentId }: { courseIds: string[]; studentId?: string }) {
   const rows = (await pendingDeviceRequests(courseIds)).filter(row => !studentId || row.studentId === studentId);
   return <DeviceRequestCard rows={rows.map(row => ({ id: row.id, href: `/giang-vien/lop/${row.courseId}/sinh-vien/${row.studentId}`,
-    label: `${row.studentCode ?? ""} · ${row.name}`, reason: row.reason, sentAt: row.sentAt }))} />;
+    name: row.name, code: row.studentCode ?? "", reason: row.reason, sentAt: row.sentAt }))} />;
 }
