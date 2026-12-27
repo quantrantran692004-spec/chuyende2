@@ -93,7 +93,9 @@ it("kiểm tra phân quyền, QR, chụp ảnh, quét trùng và hai báo cáo v
     };
     return {
       data:rows[table],select(){return this},eq(){return this},is(){return this},lte(){return this},
-      in(){return this},order(){return this},range(){return this},maybeSingle(){return table==='class_sessions'?{data:session}:this},
+      in(){return this},order(){return this},
+      range(){return table==="courses"?{data:[]}:this}, // chưa có lớp nào mang mã này
+      maybeSingle(){return table==='class_sessions'?{data:session}:this},
       single(){return this},delete(){return this},
       update(row:object){if(table==="attendance") Object.assign(marks[0],row);return this},upsert(){return this},
       insert(row:object){expect(table).toBe("class_sessions");Object.assign(session,row);return this}

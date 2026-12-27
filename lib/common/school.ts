@@ -36,6 +36,8 @@ export const schoolAction = z.discriminatedUnion("action", [
   z.object({ action: z.literal("quick"), code:name, name, semester:name, roomId:z.union([id,z.literal("")]), credits:z.coerce.number().int().min(1).max(10) }),
   z.object({ action: z.literal("profile"), profileId:id, name, ...studentDetails }),
   z.object({ action: z.literal("reset"), profileId: id, temporaryPassword }),
+  // Cấp cả nhóm: chỉ cho người còn dùng mật khẩu tạm.
+  z.object({ action: z.literal("reissue"), profileId: id, temporaryPassword }),
   z.object({ action: z.literal("lecturer"), email, name, temporaryPassword }),
   z.object({ action: z.literal("student"), courseId: id, ...studentDetails, name, email, temporaryPassword }),
   z.object({ action: z.literal("enroll"), courseId: id, studentCode, email }),

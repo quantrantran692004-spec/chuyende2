@@ -1,3 +1,5 @@
+import { SearchSelect } from "@/components/common/SearchSelect";
+import { fetchAll } from "@/lib/common/fetch-all";
 import Form from "next/form";
 import Link from "next/link";
 import { Card, EmptyMessage, PageTitle } from "@/components/common/PageParts";
@@ -17,10 +19,10 @@ export default async function Timetable({searchParams}:{searchParams:Promise<{se
   const admin = user.role === "admin";
   // Quản trị thấy mọi lớp, nên cần lọc theo giảng viên hoặc phòng mới đọc được lịch.
   const [teachers, rooms, taught] = admin ? await Promise.all([
-    db.from("profiles").select("id,full_name").eq("role","lecturer").eq("archived",false).order("full_name"),
+    fetchAll((a,b)=>db.from("profiles").select("id,full_name").eq("role","lecturer").eq("archived",false).order("full_name").order("id").range(a,b)),
     db.from("rooms").select("id,name").order("name"),
     lecturer ? db.from("courses").select("id").eq("lecturer_id",lecturer) : { data: null, error: null },
-  ]) : [{data:[]},{data:[]},{data:null}];
+  ]) : [[] as any[],{data:[]},{data:null}];
   const only = taught.data && new Set(taught.data.map(c => c.id));
   const ids = courses.filter(c => c.semester === selected && (!only || only.has(c.id))).map(c => c.id);
   let query = db.from("course_schedules").select("id,course_id,weekday,start_period,periods,rooms(name)").in("course_id",ids).order("start_period");
@@ -33,7 +35,7 @@ export default async function Timetable({searchParams}:{searchParams:Promise<{se
     <TimeTabs />
     {admin && <Form action="" className="mb-4 flex flex-wrap items-center gap-3">
       <input type="hidden" name="semester" value={selected ?? ""}/>
-      <select className="input max-w-xs" name="lecturer" aria-label="Giảng viên" defaultValue={lecturer}><option value="">Mọi giảng viên</option>{teachers.data?.map(t => <option key={t.id} value={t.id}>{t.full_name}</option>)}</select>
+      <div className="min-w-0 basis-64"><SearchSelect name="lecturer" key={lecturer} defaultValue={lecturer} label="Giảng viên" placeholder="Gõ tên giảng viên" emptyLabel="Mọi giảng viên" options={teachers.map(t => ({ value: t.id, label: t.full_name }))} /></div>
       <select className="input max-w-48" name="room" aria-label="Phòng" defaultValue={room}><option value="">Mọi phòng</option>{rooms.data?.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}</select>
       <button className="btn-outline">Lọc</button>
     </Form>}

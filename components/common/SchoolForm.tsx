@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { CopyButton } from "./CopyButton";
 import { TemporaryPasswordField } from "./TemporaryPasswordField";
 import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
@@ -11,6 +12,8 @@ export function SchoolForm({ action, label, children, compact, secondary }: {
 }) {
   const [pending, setPending] = useState(false);
   const [feedback, setFeedback] = useState<{ ok: boolean; message: string }>();
+  // Chỉ giữ trong trang đang mở để bàn giao ngay; tải lại là mất, không lưu ở đâu.
+  const [handover, setHandover] = useState<{ email: string; password: string }>();
   const router = useRouter();
   const pathname = usePathname();
 
@@ -26,6 +29,7 @@ export function SchoolForm({ action, label, children, compact, secondary }: {
     if(action==="manageClass"&&!confirm(label+"?"))return;
     for (const key of ["examAt", "dueAt"]) if (data[key]) data[key] += ":00+07:00";
     setFeedback(undefined);
+    setHandover(undefined);
     setPending(true);
     try {
       const response = await fetch("/api/school", {
@@ -34,11 +38,13 @@ export function SchoolForm({ action, label, children, compact, secondary }: {
       const { message, courseId } = await response.json();
       setFeedback({ ok: response.ok, message });
       if (response.ok) {
+        if (data.temporaryPassword) setHandover({ email: String(data.email || data.handoverEmail || ""), password: String(data.temporaryPassword) });
         if(action==="manageClass"){router.push("/giang-vien/lop");router.refresh();return;}
         if(action==="removeFromClass"&&data.kind==="assignments"){router.push("/bai-tap?course="+data.courseId);router.refresh();return;}
         if (action === "course" && courseId) router.push(`/giang-vien/lop/${courseId}/sinh-vien`);
         if (action === "quick" && courseId) router.push(`/giang-vien/lop/${courseId}/sinh-vien`);
         if (!data.itemId && action !== "submit" && action !== "profile" && action !== "assignLecturer" && action !== "assign" && action !== "reset") form.reset();
+        if (data.temporaryPassword) form.querySelector<HTMLButtonElement>("[data-clear-password]")?.click();
         router.refresh();
       }
     } catch { setFeedback({ ok: false, message: "Lỗi kết nối. Hãy tải lại để kiểm tra trước khi thử lại." }); }
@@ -54,6 +60,12 @@ export function SchoolForm({ action, label, children, compact, secondary }: {
       {feedback?.ok && action==="lecturer" && pathname!=="/quan-tri/lop" && <Link className="btn-outline" href="/quan-tri/lop">Tạo lớp cho giảng viên</Link>}
       {feedback && <p role="status" className={feedback.ok ? "text-sm text-emerald-700" : "text-sm text-ictu-red"}>{feedback.message}</p>}
     </div>
+    {handover && <div className="handover">
+      <strong>Bàn giao ngay, rời trang là không xem lại được mật khẩu này.</strong>
+      {handover.email && <span className="copy-line">Email: <code>{handover.email}</code><CopyButton value={handover.email} what="email" /></span>}
+      <span className="copy-line">Mật khẩu tạm: <code>{handover.password}</code><CopyButton value={handover.password} what="mật khẩu tạm" /></span>
+      <span><CopyButton label="Chép cả tin nhắn gửi" value={`Đăng nhập: ${location.origin}/dang-nhap\n${handover.email ? "Email: " + handover.email + "\n" : ""}Mật khẩu tạm: ${handover.password}\nĐổi mật khẩu khi đăng nhập lần đầu.`} /></span>
+    </div>}
   </form>;
 }
 

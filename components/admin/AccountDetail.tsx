@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { DeviceRequests } from "@/components/admin/DeviceRequests";
 import { RevokeDeviceButton } from "@/components/admin/RevokeDeviceButton";
+import { CopyButton } from "@/components/common/CopyButton";
 import { Card, EmptyMessage, PageTitle } from "@/components/common/PageParts";
 import { ProfilePhoto } from "@/components/common/ProfilePhoto";
 import { SchoolForm } from "@/components/common/SchoolForm";
@@ -28,7 +29,9 @@ export async function AccountDetail({ role, id }: { role: "student" | "lecturer"
 
   return <>
     <PageTitle title={person.full_name} actions={<Link className="btn-outline" href={student ? "/quan-tri/sinh-vien" : "/quan-tri/giang-vien"}>Về danh sách</Link>} />
-    <p className="mb-4 text-sm">{[person.student_code, person.email].filter(Boolean).join(" · ")} ·{" "}
+    <p className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+      {person.student_code && <span className="copy-line">{person.student_code}<CopyButton value={person.student_code} what="mã ĐTC" /></span>}
+      {person.email && <span className="copy-line">{person.email}<CopyButton value={person.email} what="email" /></span>}
       <strong>{person.archived ? "Đã khóa" : person.must_change_password ? "Chưa đổi mật khẩu tạm" : "Đang hoạt động"}</strong></p>
     {student && <DeviceRequests studentId={id} />}
     <div className="grid items-start gap-5 lg:grid-cols-2">
@@ -67,6 +70,7 @@ export async function AccountDetail({ role, id }: { role: "student" | "lecturer"
             <p className="my-3 text-sm">Xác minh đúng người, đặt mật khẩu tạm rồi bàn giao riêng. Người nhận đổi mật khẩu khi đăng nhập.</p>
             <SchoolForm action="reset" label="Cấp lại mật khẩu" secondary>
               <input type="hidden" name="profileId" value={person.id} />
+              <input type="hidden" name="handoverEmail" value={person.email ?? ""} />
               <TemporaryPasswordField label="Mật khẩu tạm mới (10–72 ký tự)" />
             </SchoolForm>
           </details>

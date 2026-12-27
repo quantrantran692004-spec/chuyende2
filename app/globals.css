@@ -489,3 +489,28 @@ a.stat.card { padding-right:3.25rem; }
   .session-table td:first-child { flex-basis:100%; }
   .session-table td:last-child { margin-left:auto; }
 }
+
+/* Danh sách dài: bảng gọn, nút chép, phân trang */
+.table-scroll { overflow-x:auto; }
+.table-compact td, .table-compact th { padding-block:7px; }
+/* Cột ô chọn hẹp lại, không ghim, để điện thoại còn thấy tên */
+.table.table-select th:first-child, .table.table-select td:first-child { position:static; min-width:0; width:44px; padding-right:0; }
+.table.table-select input[type=checkbox] { width:18px; height:18px; }
+.table th a { color:inherit; }
+.table th a[aria-current] { text-decoration:underline; text-underline-offset:4px; }
+.copy-btn { display:inline-flex; align-items:center; min-height:28px; padding:0 8px; border:1px solid var(--control); border-radius:6px; background:var(--surface); color:var(--deep); font-size:.75rem; font-weight:600; white-space:nowrap; cursor:pointer; }
+.copy-btn:hover { background:var(--pale); }
+.copy-line { display:inline-flex; align-items:center; gap:8px; max-width:100%; }
+.pager { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px 24px; margin-top:16px; font-size:.875rem; }
+.pager-group { display:inline-flex; align-items:center; gap:4px; }
+.pager-step { display:inline-flex; align-items:center; justify-content:center; min-width:36px; min-height:36px; padding:0 8px; border-radius:6px; color:var(--blue); font-weight:600; }
+a.pager-step:hover { background:var(--pale); }
+.pager-step.off { color:var(--muted); opacity:.5; }
+.pager-group b { padding:0 8px; }
+.bulk-bar { display:flex; flex-wrap:wrap; align-items:center; gap:10px; margin-bottom:12px; padding:10px 12px; border-radius:8px; background:var(--pale); font-size:.875rem; }
+.search-select { display:grid; gap:6px; margin-top:8px; }
+.search-select .input { margin-top:0 !important; }
+.search-select select[size] { height:auto; padding:4px; }
+.handover { grid-column:1/-1; display:grid; gap:8px; padding:12px; border:1px solid var(--control); border-radius:8px; background:var(--pale); font-size:.875rem; }
+.handover code { overflow-wrap:anywhere; font-size:.9375rem; }
+.table-compact td .text-link { white-space:nowrap; }

@@ -1,0 +1,35 @@
+/**
+ * GET /api/admin/accounts?role=student|lecturer&<bộ lọc>
+ * Cả danh sách theo bộ lọc (không phân trang): file Excel, hoặc JSON (format=json) cho thao tác cả nhóm.
+ * Không bao giờ có mật khẩu.
+ */
+import { createErrorResponse, HttpError, requireUserForApi } from "@/lib/auth/current-user";
+import { accountQuery, type AccountRole, type AccountSearch } from "@/lib/common/accounts";
+import { fetchAll } from "@/lib/common/fetch-all";
+import { xlsxResponse } from "@/lib/common/xlsx";
+import { createServerSupabaseClient } from "@/lib/supabase/server-client";
+
+export async function GET(request: Request) {
+  try {
+    await requireUserForApi(["admin"]);
+    const params = new URL(request.url).searchParams;
+    const role = params.get("role") as AccountRole;
+    if (role !== "student" && role !== "lecturer") throw new HttpError(400, "Sai loại tài khoản.");
+    const db = await createServerSupabaseClient();
+    const search = Object.fromEntries(params) as AccountSearch;
+    const people = await fetchAll((from, to) => accountQuery(db, role, search).range(from, to));
+
+    if (params.get("format") === "json") return Response.json({
+      people: people.map(p => ({ id: p.id, code: p.student_code, name: p.full_name, email: p.email, className: p.class_name, pending: p.must_change_password })),
+    }, { headers: { "cache-control": "private, no-store" } });
+
+    const state = (p: any) => p.archived ? "Đã khóa" : p.must_change_password ? "Chưa đổi mật khẩu" : "Đang dùng";
+    return role === "student"
+      ? xlsxResponse("danh-sach-sinh-vien.xlsx",
+        ["STT", "Mã ĐTC", "Họ tên", "Ngày sinh", "Lớp hành chính", "Khoa", "Email", "Điện thoại", "Số lớp học phần", "Tài khoản"],
+        people.map((p, i) => [i + 1, p.student_code, p.full_name, p.date_of_birth, p.class_name, p.faculty, p.email, p.phone, p.enrollments.length, state(p)]))
+      : xlsxResponse("danh-sach-giang-vien.xlsx",
+        ["STT", "Họ tên", "Email", "Khoa", "Điện thoại", "Số lớp đang dạy", "Mã lớp", "Tài khoản"],
+        people.map((p, i) => [i + 1, p.full_name, p.email, p.faculty, p.phone, p.courses.length, p.courses.map((c: any) => c.code).join(", "), state(p)]));
+  } catch (error) { return createErrorResponse(error); }
+}

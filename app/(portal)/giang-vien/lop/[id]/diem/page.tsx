@@ -34,7 +34,7 @@ export default async function GradeEntryPage({ params }: { params: Promise<{ id:
   return (
     <>
       <ClassHeader id={courseId} tab="diem" />
-      <Card title={course.subjects?.name}>
+      <Card title={course.subjects?.name} headerRight={!!gradeRows.length && <a className="btn-outline" href={`/api/courses/${courseId}/roster?loai=diem`}>Xuất điểm đã lưu</a>}>
         <GradeEditor courseId={courseId} initialRows={gradeRows} />
       </Card>
     </>

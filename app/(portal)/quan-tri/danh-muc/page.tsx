@@ -1,19 +1,25 @@
 /** Danh mục dùng để tạo lớp: học phần, phòng học, học kỳ. */
+import Form from "next/form";
 import Link from "next/link";
 import { RoomForm } from "../phong/RoomForm";
+import { CopyButton } from "@/components/common/CopyButton";
+import { Pager } from "@/components/common/Pager";
 import { Card, EmptyMessage, PageTitle } from "@/components/common/PageParts";
 import { Remove } from "@/components/common/Remove";
 import { SchoolForm } from "@/components/common/SchoolForm";
 import { requireUserForPage } from "@/lib/auth/current-user";
+import { duplicateCodes } from "@/lib/common/codes";
+import { fetchAll } from "@/lib/common/fetch-all";
+import { pageOf, plain } from "@/lib/common/list-search";
 import { semesterCounts } from "@/lib/common/semesters";
 import { createServerSupabaseClient } from "@/lib/supabase/server-client";
 
 const tabs = [["hoc-phan","Học phần"],["phong","Phòng học"],["hoc-ky","Học kỳ"]] as const;
 
-export default async function CatalogPage({searchParams}:{searchParams:Promise<{tab?:string}>}) {
+export default async function CatalogPage({searchParams}:{searchParams:Promise<{tab?:string;q?:string;page?:string;size?:string}>}) {
   await requireUserForPage(["admin"]);
-  const { tab: asked } = await searchParams;
-  const tab = tabs.find(([key]) => key === asked)?.[0] ?? "hoc-phan";
+  const search = await searchParams;
+  const tab = tabs.find(([key]) => key === search.tab)?.[0] ?? "hoc-phan";
   const db = await createServerSupabaseClient();
 
   let content: React.ReactNode;
@@ -53,8 +59,13 @@ export default async function CatalogPage({searchParams}:{searchParams:Promise<{
       </div>)}
     </Card>;
   } else {
-    const { data: subjects, error } = await db.from("subjects").select("id,code,name,credits").order("name");
-    if (error) throw error;
+    const all = await fetchAll((a,b) => db.from("subjects").select("id,code,name,credits").order("name").order("id").range(a,b));
+    const q = (search.q ?? "").trim();
+    const found = q ? all.filter(s => plain(`${s.name} ${s.code.startsWith("QR-") ? "Tạo nhanh" : s.code}`).includes(plain(q))) : all;
+    const { page: wanted, size } = pageOf(search);
+    const page = Math.min(wanted, Math.max(1, Math.ceil(found.length / size)));
+    const subjects = found.slice((page - 1) * size, page * size);
+    const clashes = duplicateCodes(all.map(s => s.code).filter(code => !code.startsWith("QR-")));
     content = <div className="grid items-start gap-5 lg:grid-cols-3">
       <Card title="Thêm học phần">
         <SchoolForm action="subject" label="Thêm học phần">
@@ -63,11 +74,19 @@ export default async function CatalogPage({searchParams}:{searchParams:Promise<{
           <label className="col-span-full">Tên học phần<input name="name" className="input" required minLength={2}/></label>
         </SchoolForm>
       </Card>
-      <Card title={`Danh sách học phần · ${subjects.length}`} className="lg:col-span-2">
-        {!subjects.length && <EmptyMessage>Chưa có học phần.</EmptyMessage>}
+      <Card title={`Danh sách học phần · ${all.length}`} className="lg:col-span-2">
+        {!!clashes.length && <p role="alert" className="mb-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">Có mã đang trùng: {clashes.map(group => group.join(" và ")).join("; ")}. Sửa một trong hai mã bên dưới.</p>}
+        <Form action="" className="mb-3 flex flex-wrap items-center gap-3">
+          <input type="hidden" name="tab" value="hoc-phan"/>
+          <input key={q} className="input max-w-xs" type="search" name="q" defaultValue={q} placeholder="Tìm mã hoặc tên" aria-label="Tìm học phần"/>
+          <button className="btn-outline shrink-0">Tìm</button>
+          {q && <Link className="text-link" href="/quan-tri/danh-muc">Xóa lọc</Link>}
+        </Form>
+        {!subjects.length && <EmptyMessage>{q ? "Không tìm thấy." : "Chưa có học phần."}</EmptyMessage>}
         {subjects.map(subject => <details className="border-b py-3" key={subject.id}>
           <summary className="cursor-pointer text-sm"><strong>{subject.name}</strong> · {subject.code.startsWith("QR-") ? "Tạo nhanh" : subject.code} · {subject.credits} tín chỉ</summary>
           <div className="mt-3">
+            {!subject.code.startsWith("QR-") && <p className="mb-2"><span className="copy-line text-sm">{subject.code}<CopyButton value={subject.code} what={"mã " + subject.code}/></span></p>}
             <SchoolForm action="subjectEdit" label="Lưu học phần">
               <input type="hidden" name="itemId" value={subject.id}/>
               <label>Mã học phần<input name="code" className="input" required defaultValue={subject.code}/></label>
@@ -77,6 +96,7 @@ export default async function CatalogPage({searchParams}:{searchParams:Promise<{
             <Remove kind="subjects" itemId={subject.id} label="Xóa học phần chưa dùng"/>
           </div>
         </details>)}
+        <Pager path="/quan-tri/danh-muc" params={{ tab: "hoc-phan", q }} page={page} size={size} total={found.length}/>
       </Card>
     </div>;
   }

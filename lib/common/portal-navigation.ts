@@ -95,7 +95,7 @@ export type Visit={path:string;href:string};
 export function visit(path:string,query:string):Visit {
   const filters=new URLSearchParams();
   const params=new URLSearchParams(query);
-  for(const key of ["q","p","page","archive","by","course","semester","tab","lop","locked","lecturer","room","result"]){
+  for(const key of ["q","p","page","archive","by","course","semester","tab","lop","khoa","state","sort","dir","size","lecturer","room","result"]){
     const value=params.get(key);
     if(value) filters.set(key,value);
   }

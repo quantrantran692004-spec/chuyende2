@@ -3,7 +3,9 @@ import { notFound } from "next/navigation";
 import { ClassHeader } from "@/components/common/ClassHeader";
 import { Card } from "@/components/common/PageParts";
 import { SchoolForm } from "@/components/common/SchoolForm";
+import { SearchSelect } from "@/components/common/SearchSelect";
 import { SemesterField } from "@/components/common/SemesterField";
+import { fetchAll } from "@/lib/common/fetch-all";
 import { loadClass } from "@/lib/common/load-class";
 import { semesterCounts } from "@/lib/common/semesters";
 
@@ -12,12 +14,11 @@ export default async function ClassSettings({params}:{params:Promise<{id:string}
   const { user, db, course } = await loadClass(id);
   if (user.role !== "admin") notFound();
   const [teachers, subjects, roster, terms] = await Promise.all([
-    db.from("profiles").select("email,full_name").eq("role","lecturer").eq("archived",false).order("full_name"),
-    db.from("subjects").select("id,code,name").order("name"),
+    fetchAll((a,b)=>db.from("profiles").select("email,full_name").eq("role","lecturer").eq("archived",false).order("full_name").order("id").range(a,b)),
+    fetchAll((a,b)=>db.from("subjects").select("id,code,name").order("name").order("id").range(a,b)),
     db.from("enrollments").select("student_id",{count:"exact",head:true}).eq("course_id",id),
     semesterCounts(db),
   ]);
-  if (teachers.error || subjects.error) throw new Error("Không tải được dữ liệu lớp");
   return <>
     <ClassHeader id={id} tab="thiet-lap" />
     <div className="grid items-start gap-5 lg:grid-cols-3">
@@ -27,11 +28,10 @@ export default async function ClassSettings({params}:{params:Promise<{id:string}
           <label>Mã lớp<input required className="input" name="code" defaultValue={course.code}/></label>
           <label>Sĩ số tối đa<input required className="input" name="capacity" type="number" max={1000} min={roster.count||1} defaultValue={course.capacity}/></label>
           <SemesterField terms={terms.map(([term])=>term)} defaultValue={course.semester}/>
-          <label>Học phần<select className="input" name="subjectId" defaultValue={course.subject_id}>{subjects.data.map(s=><option key={s.id} value={s.id}>{s.name}{s.code.startsWith("QR-")?"":" · "+s.code}</option>)}</select></label>
-          <label className="col-span-full">Giảng viên phụ trách<select required className="input" name="email" defaultValue={course.profiles?.email || ""}>
-            <option value="">Chọn giảng viên</option>
-            {teachers.data.map(t=><option key={t.email} value={t.email}>{t.full_name} ({t.email})</option>)}
-          </select></label>
+          <div>Học phần<SearchSelect name="subjectId" label="Học phần" required placeholder="Gõ tên hoặc mã học phần" emptyLabel="Chọn học phần" defaultValue={course.subject_id}
+            options={subjects.map(s=>({value:s.id,label:s.name+(s.code.startsWith("QR-")?"":" · "+s.code)}))}/></div>
+          <div className="col-span-full">Giảng viên phụ trách<SearchSelect name="email" label="Giảng viên phụ trách" required placeholder="Gõ tên hoặc email giảng viên" emptyLabel="Chọn giảng viên" defaultValue={course.profiles?.email || ""}
+            options={teachers.map(t=>({value:t.email,label:`${t.full_name} (${t.email})`}))}/></div>
         </SchoolForm>
       </Card>
       <Card title="Lưu trữ hoặc xóa">

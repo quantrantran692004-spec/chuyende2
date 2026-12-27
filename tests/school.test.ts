@@ -28,7 +28,7 @@ function request(body: object) {
 const insert = vi.fn();
 const upsert = vi.fn();
 function result(data: unknown, count = 0) {
-  return { select: vi.fn().mockReturnThis(), eq: vi.fn().mockReturnThis(), maybeSingle: async () => ({data}), insert, upsert, count };
+  return { select: vi.fn().mockReturnThis(), eq: vi.fn().mockReturnThis(), in: vi.fn().mockReturnThis(), maybeSingle: async () => ({data}), insert, upsert, count };
 }
 
 beforeEach(() => {
@@ -97,6 +97,31 @@ describe("Lịch và bài nộp", () => {
     mocks.db.from.mockReturnValueOnce(result({course_id:courseId,due_at:"2099-01-01T00:00:00Z"})).mockReturnValue(result({student_id:"self"}));
     expect((await request({action:"submit",assignmentId:courseId,studentId:"another",content:"Test"})).status).toBe(200);
     expect(upsert).toHaveBeenCalledWith(expect.objectContaining({student_id:"self"}),expect.anything());
+  });
+});
+
+describe("Mã không được trùng và cấp mật khẩu cả nhóm",()=>{
+  const list=(rows:unknown[])=>({select:vi.fn().mockReturnThis(),order:vi.fn().mockReturnThis(),range:async()=>({data:rows}),insert});
+  it("chặn mã học phần chỉ khác hoa thường và khoảng trắng",async()=>{
+    mocks.actor.role="admin";
+    mocks.db.from.mockReturnValue(list([{id:"a",code:"CS101",name:"Cũ"}]));
+    expect((await request({action:"subject",code:"  cs 101 ",name:"Mới",credits:3})).status).toBe(409);
+    expect(insert).not.toHaveBeenCalled();
+    expect((await request({action:"subject",code:" cs102 ",name:"Mới",credits:3})).status).toBe(200);
+    expect(insert).toHaveBeenCalledWith({code:"CS102",name:"Mới",credits:3});
+  });
+  it("chặn mã lớp trùng trong cùng học kỳ",async()=>{
+    mocks.actor.role="admin";
+    mocks.db.from.mockReturnValueOnce(result({id:"teacher"})).mockReturnValue(list([{id:"a",code:"ATTT-01",semester:"HK1 2026",archived:false}]));
+    expect((await request({action:"batchClass",code:"attt-01",semester:"hk1  2026",email:"gv@example.invalid",name:"Môn",credits:3})).status).toBe(409);
+    expect(mocks.db.rpc).not.toHaveBeenCalled();
+  });
+  it("cấp cả nhóm không đụng người đã tự đặt mật khẩu, giảng viên không dùng được",async()=>{
+    mocks.db.from.mockReturnValue(result({role:"student",must_change_password:false,archived:false}));
+    expect((await request({action:"reissue",profileId:courseId,temporaryPassword:"only-for-unit-tests"})).status).toBe(403);
+    mocks.actor.role="admin";
+    expect((await request({action:"reissue",profileId:courseId,temporaryPassword:"only-for-unit-tests"})).status).toBe(409);
+    expect(mocks.db.auth.admin.updateUserById).not.toHaveBeenCalled();
   });
 });
 
