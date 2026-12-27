@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { type Memory, type Reading, understand } from "@/lib/chatbot/brain/understand";
-import { sentences } from "./cau-giao-viec";
+import { sentences } from "@/lib/chatbot/brain/examples";
 import { strange as first } from "./cau-la/1";
 import { strange as second } from "./cau-la/2";
 import { strange as third } from "./cau-la/3";
@@ -16,7 +16,8 @@ it.each([["đã dùng để chỉnh luật", sentences], ["lạ, lượt 1", fir
   for (const [id, byRole] of Object.entries(set)) for (const [who, list] of Object.entries(byRole)) for (const role of who === "staff" ? ["lecturer", "admin"] as const : [who as Role]) for (const text of list!) {
     total++;
     const got = nameOf(await understand(text, world(role)));
-    if (!id.split("|").includes(got)) wrong.push(`${role} · ${text} → ${got}, đúng là ${id}`);
+    // Chuyện ngoài web: trả lời khéo hay nói chưa hiểu đều được, miễn là không chạy nhầm việc.
+    if (!id.split("|").includes(got) && !(id === "@khong_hieu" && got === "@noi")) wrong.push(`${role} · ${text} → ${got}, đúng là ${id}`);
   }
   console.log(`${total - wrong.length}/${total}\n` + wrong.join("\n"));
   expect(wrong).toEqual([]);

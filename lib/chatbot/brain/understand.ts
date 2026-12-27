@@ -5,7 +5,9 @@ import { asksHow, guide, ONLY_OWN, type Said } from "@/lib/chatbot/brain/guide";
 import { markClasses, markPeople, nearNames } from "@/lib/chatbot/brain/names";
 import { type Mark, Sentence, split, w, type Word } from "@/lib/chatbot/brain/sentence";
 import { nearest } from "@/lib/chatbot/brain/similar";
+import { recall, type Situation } from "@/lib/chatbot/brain/situations";
 import { type Field, type Query, type Skill, scores, skills } from "@/lib/chatbot/brain/skills";
+import { type AccountKind, check, FIELD_NAMES, fixedEmail, type Profile, type ProfileField, readProfile, REQUIRED } from "@/lib/chatbot/brain/people";
 import { codesIn, emailsIn, fullReason } from "@/lib/chatbot/brain/values";
 import { plain } from "@/lib/common/list-search";
 
@@ -16,9 +18,9 @@ export type World = {
   people(classId?: string): Promise<Person[]>; lecturers(): Promise<Person[]>; classesOf(personId: string): Promise<string[]>;
 };
 export type Option = { label: string; value: any };
-export type Memory = { ask?: { skill: string; args: Record<string, any>; field: string; options?: Option[]; again?: boolean }; /** Các việc còn lại trong câu, làm tiếp khi hỏi xong. */ next?: string[]; last?: { lop?: string; nguoi?: string; skill?: string; args?: Record<string, any> } };
+export type Memory = { ask?: { skill: string; args: Record<string, any>; field: string; options?: Option[]; again?: boolean }; /** Các việc còn lại trong câu, làm tiếp khi hỏi xong. */ next?: string[]; last?: { lop?: string; nguoi?: string; skill?: string; args?: Record<string, any>; /** Lý do việc vừa rồi không làm được, để trả lời "sao không được?". */ why?: string } };
 export type Reading =
-  | { kind: "run"; skill: Skill; args: Record<string, any>; q: Query; /** Làm lần lượt cho nhiều lớp. */ classes?: string[]; note?: string }
+  | { kind: "run"; skill: Skill; args: Record<string, any>; q: Query; /** Làm lần lượt cho nhiều lớp. */ classes?: string[]; note?: string; /** Tình huống đi kèm số liệu: thêm đường dẫn và gợi ý. */ said?: Said; /** Sửa lại việc vừa giao: thẻ xác nhận cũ hết dùng. */ fixes?: boolean }
   | { kind: "ask"; skill: Skill; args: Record<string, any>; field: string; text: string; options?: Option[]; again?: boolean }
   | { kind: "say"; said: Said }
   | { kind: "unknown"; near: Skill[] };
@@ -86,9 +88,19 @@ export async function understand(text: string, world: World, memory: Memory = {}
   }
   const lop = firstClass(now, world) ?? memory.last?.lop;
   if (NEGATED.test(now.q.head)) return { kind: "say", said: { text: "Được, mình không làm gì cả." } };
+  const again = await followUp(now, world, memory) ?? await changedMind(text, world, memory) ?? await corrected(text, now, world, memory);
+  if (again) return again;
+  // Chỉ gõ một tên người: xem hồ sơ người đó.
+  if (world.role !== "student" && now.words.length <= 4 && now.words.every(word => /^\p{Lu}/u.test(word.raw))) {
+    const found = markPeople([{ text: "ban", raw: "bạn", start: 0, end: 0 }, ...now.words], await world.people());
+    if (found[0]?.entity.found.length && found[0].to - found[0].from === now.words.length) return await fill(skillOf("tim_nguoi")!, { tim: found[0].entity.found.length === 1 ? found[0].entity.found[0].id : now.s.raw.trim() }, now, world, memory);
+  }
   let skill = pick(now.q);
+  const met = recall(now.q.head, world.role), asking = now.q.s.has(ASKING);
+  if (met && met.score >= SURE) return await reply(met.item, now, world, memory);
   const talk = guide(now.q, { lop, picked: skill?.id });
   if (talk) return { kind: "say", said: talk };
+  if (met && met.score >= (!skill ? LOOSE : asking || VAGUE.has(skill.id) ? FAIR : FIRM)) return await reply(met.item, now, world, memory);
 
   // "Còn lớp WEB02 thì sao?", "thế hôm qua?": làm lại việc vừa rồi với thông tin mới.
   const last = memory.last?.skill && skillOf(memory.last.skill);
@@ -120,7 +132,83 @@ export async function understand(text: string, world: World, memory: Memory = {}
   const near = nearest(now.s.t, world.role);
   if (near[0] && near[0].score >= (skill ? 0.72 : 0.6) && near[0].score - (near[1]?.score ?? 0) >= 0.08 && READ_ONLY.has(near[0].skill.tool) && keepsNames(near[0].skill, now) && !ASKED_IF_DONE.test(now.q.head)) return await fill(near[0].skill, {}, now, world, memory);
   if (skill) return await fill(skill, {}, now, world, memory);
-  return { kind: "unknown", near: near.filter(item => item.score >= 0.22).slice(0, 3).map(item => item.skill) };
+  const close = near.filter(item => item.score >= 0.22).slice(0, 3).map(item => item.skill);
+  return { kind: "unknown", near: close.length ? close : aboutSame(now.s, world.role) };
+}
+
+/** Câu cụt ("sinh viên", "phòng", "cái điểm ấy"): gợi ý các việc cùng chủ đề. */
+function aboutSame(s: Sentence, role: UserRole): Skill[] {
+  const topic = s.words.map(word => word.text).find(text => /^(?:diem|vang|nghi|lich_hoc|lich_thi|lich|lop|bai_tap|bai|sinh_vien|giang_vien|tai_khoan|mat_khau|thiet_bi|may|phong|thong_bao|buoi|qr|diem_danh|excel|file|don|yeu|hoc_ky|hoc_phan|mon|cham)$/.test(text));
+  if (!topic) return [];
+  const same = ({ nghi: "vang|nghi", vang: "vang|nghi", mon: "hoc_phan|mon|lop", may: "thiet_bi|may", yeu: "yeu cau|don", file: "excel|file", excel: "excel|file", qr: "qr|diem_danh" } as Record<string, string>)[topic] ?? topic;
+  return skills.filter(skill => skill.roles.includes(role) && w(same).test(new Sentence(skill.say, split(skill.say)).t)).slice(0, 5);
+}
+
+const REDO = /^(?:(?:hay|ban|giup|thu|cho|toi|minh|em|,) )*(?:lam lai|chay lai|thu lai|lam nhu cu|nhu cu|xem lai|kiem_tra lai|lam lan nua|mot lan nua|lam them lan nua|cap nhat lai|tai lai so_? lieu)(?: (?:di|nhe|giup|xem|cho toi|cho minh|cho em|cai do_|viec do_|nua|a|voi|luon|di nhe))*$/;
+const WHY_NOT = /^(?:(?:oi|a|o|ua|the|vay|nhung_?|ma) )*(?:tai_sao|sao|vi sao|ly_do|ly_do gi|sao vay|sao the)(?: (?:lai|vay|the|no|khong|chua|duoc|bi|tu_choi|loi|lam|la|gi|nhi|a|ha|toi|em|minh|\?))*$/;
+/** "Làm lại đi", "xem lại", "sao không được?": nói về việc vừa làm. */
+async function followUp(now: Read, world: World, memory: Memory): Promise<Reading | null> {
+  const t = now.s.t.replace(/ [!?.]+$/, ""), last = memory.last;
+  if (WHY_NOT.test(t) && last?.why) return { kind: "say", said: { text: `Vì: ${last.why}\nSửa đúng chỗ đó rồi nhắn “làm lại đi”, mình làm tiếp.` } };
+  const skill = last?.skill ? skillOf(last.skill) : undefined;
+  if (!REDO.test(t) || !skill || !last?.args || !skill.roles.includes(world.role)) return null;
+  if (skill.direct && !last.why) return { kind: "say", said: { text: `Việc vừa rồi đã chạy xong, mình không tự làm lần nữa để khỏi bị trùng. Muốn làm thêm thì nhắn lại cả câu, ví dụ “${skill.say}”.` } };
+  return { kind: "run", skill, args: last.args, q: now.q, ...(READ_ONLY.has(skill.tool) ? {} : { fixes: true }) };
+}
+
+/** "à không, Huy": tên đứng một mình thì thêm chữ "bạn" để không lẫn với từ thường. */
+const withName = (text: string) => text.replace(/^((?:nhầm|nham|à không|a khong|không phải|ý (?:tôi|mình|em) là)[\s,]+)(?:bạn\s+)?(\p{Lu}\p{L}*(?:\s\p{Lu}\p{L}*){0,3})[\s.]*$/iu, (whole, lead, name) => /^\p{Lu}/u.test(name) ? `${lead}bạn ${name}` : whole).replace(/^(?:à|a) (?:không|khong)/iu, "nhầm");
+const TURN = /^(.{6,}?)[\s,.;]+(?:(?:à|a|ơ|ấy|ay|ủa|khoan|thôi|thoi|ý lộn|y lon)[\s,]+)*((?:nhầm|nham|à không|a khong|không phải|khong phai|ý (?:tôi|mình|em) là|y (?:toi|minh|em) la|đổi thành|doi thanh|đổi lại thành|doi lai thanh|sửa thành|sua thanh|đúng hơn là|dung hon la)[\s,]+.{2,})$/iu;
+/** Đổi ý ngay trong câu: "tạo mã QR cs101 15 phút, à nhầm, 20 phút". */
+async function changedMind(text: string, world: World, memory: Memory): Promise<Reading | null> {
+  const parts = TURN.exec(text.normalize("NFC"));
+  if (!parts || /["“:]/.test(parts[1])) return null;
+  const first = await understand(parts[1], world, { last: memory.last });
+  if (first.kind !== "run" || first.skill.id in ACCOUNT_SKILLS || READ_ONLY.has(first.skill.tool) && VAGUE.has(first.skill.id) || first.fixes || READ_ONLY.has(first.skill.tool) && /^(?:sửa|sua|đổi|doi)/i.test(parts[2])) return null;
+  // Phần sau không thêm được gì (nhập nhằng với câu đổi tên, đổi lịch) thì để cách hiểu thường xử lý.
+  const later = withName(parts[2]), next = await read(later, world), fresh = takeAll(first.skill, next.q, {});
+  if (!Object.keys(fresh).length && !next.marks.length || /^(?:sua|doi)_/.test(first.skill.id) && /^(?:sửa|sua|đổi|doi)/i.test(parts[2])) return null;
+  const fixed = await corrected(later, next, world, { last: { ...memory.last, skill: first.skill.id, args: first.args } });
+  return fixed?.kind === "run" ? { ...fixed, fixes: undefined } : fixed;
+}
+
+/** Độ giống cần có để trả lời bằng một tình huống đã dạy: chắc chắn; thắng một việc đã nhận ra; câu hỏi vì sao, cách làm; chưa nhận ra việc nào. */
+const SURE = 0.86, FIRM = 0.75, FAIR = 0.62, LOOSE = 0.42;
+const ASKING = "tai_sao|sao|lam_sao|the_nao|khong|chua|loi|nham|lo|duoc khong|gi";
+
+/** Trả lời một tình huống; có số liệu đi kèm thì tra luôn, thiếu lớp thì chỉ trả lời, không hỏi ngược. */
+async function reply(item: Situation, now: Read, world: World, memory: Memory): Promise<Reading> {
+  const said: Said = { text: item.text, links: item.links, choices: item.choices }, skill = item.run ? skillOf(item.run) : undefined;
+  if (!skill?.roles.includes(world.role)) return { kind: "say", said };
+  const reading = await fill(skill, {}, now, world, memory);
+  return reading.kind === "run" ? { ...reading, note: item.text, said } : { kind: "say", said: { ...said, text: item.text.replace(/\s*[^.\n]*:$/, "") } };
+}
+
+/* ---------- Đổi ý, sửa lại việc vừa giao ---------- */
+
+const FIX = /^(?:(?:a|u|uh|o|oi|ay|ay chet|chet|e|khoan|thoi_?|xin loi|sorry|,|\.) )*(?:(?:toi|minh|em) )?(?:(?:bi )?(?:go|viet|ghi|noi|bam|lam)? ?nham(?: roi| lop| ten| ngay| nguoi| buoi| phong)?|sai(?: roi| lop| ten| ngay| nguoi)?|khong phai|y (?:toi|minh|em)(?: la)?|(?:sua|doi|chinh)(?: lai)?(?: thanh| la)|dung__? hon la|sua lai|doi lai|chinh lai|phai la)(?= |$)/;
+
+/** "À nhầm, lớp WEB02", "ý tôi là Minh chứ không phải Lan", "sửa lại ngày sinh 7/9/2004": giữ việc vừa giao, thay phần vừa nói. */
+async function corrected(text: string, now: Read, world: World, memory: Memory): Promise<Reading | null> {
+  const last = memory.last?.skill ? skillOf(memory.last.skill) : undefined, before = memory.last?.args;
+  if (!last || !before || !last.roles.includes(world.role) || !FIX.test(now.s.t) || ASKED_IF_DONE.test(now.s.t)) return null;
+  // "Minh chứ không phải Lan", "không phải Lan mà là Minh": chỉ giữ phần đúng.
+  const kept = text.normalize("NFC").replace(/\s*(?:chứ|chu)\s+(?:không|khong|ko|k)\s+(?:phải|phai).*$/iu, "").replace(/^.*?(?:không|khong|ko|k)\s+(?:phải|phai)\s.+?\s(?:mà|ma)\s+(?:là\s+|la\s+)?/iu, "");
+  if (last.id in ACCOUNT_SKILLS) {
+    const given = readProfile(kept.replace(/^[^\p{L}]*(?:à|ấy|ơ|nhầm|nham|sai|sửa|sua|đổi|doi|chỉnh|lại|lai|rồi|roi|thành|là|[\s,.])+/iu, ""), world.classes.map(c => c.code));
+    if (!Object.keys(given).length) return null;
+    const made = before.ma && (await world.people()).find(p => p.student_code === before.ma);
+    const change = skillOf("sua_sinh_vien");
+    if (made && change) { const { profile } = check(given, "student"); return { kind: "run", skill: change, args: { sinh_vien: made.id, ...profile }, q: now.q, fixes: true }; }
+    const { lop, ...profile } = before, reading = await fill(last, { ho_so: profile, moi: given, ...(lop ? { lop } : {}) }, now, world, memory, true);
+    return reading.kind === "run" ? { ...reading, fixes: true } : reading;
+  }
+  const again = await read(withName(kept), world), fresh = takeAll(last, again.q, {}), args = { ...before };
+  if (!Object.keys(fresh).length && !again.marks.some(mark => mark.entity.found.length)) return pick(now.q) ? null : { kind: "say", said: { text: "Bạn muốn sửa chỗ nào? Nhắn phần đúng là được, ví dụ “nhầm, lớp WEB02” hoặc “nhầm, 20 phút”. Thẻ vừa hiện mà chưa bấm thì chưa có gì thay đổi." } };
+  if (again.marks.some(mark => mark.entity.kind === "lop")) for (const [name, field] of Object.entries(last.fields ?? {})) if (field.kind === "lop") delete args[name];
+  if (again.marks.some(mark => mark.entity.kind === "nguoi")) for (const [name, field] of Object.entries(last.fields ?? {})) if (/nguoi|giang_vien/.test(field.kind)) delete args[name];
+  const reading = await fill(last, { ...args, ...fresh }, again, world, memory);
+  return reading.kind === "run" ? { ...reading, fixes: true } : reading;
 }
 
 /** Câu có nhắc tới người mà việc này không dùng tới người thì chắc chắn chưa đúng ý. */
@@ -147,6 +235,18 @@ async function resume(now: Read, world: World, memory: Memory): Promise<Reading 
     const exact = options.filter(option => plain(option.label) === typed), partly = options.filter(option => typed.length > 1 && plain(option.label).includes(typed.replace(/^(lop|ban|sinh vien|buoi) /, "")));
     const chosen = exact[0] ?? (order ? options[/^\d/.test(order) ? Number(order) - 1 : order.startsWith("cuoi") ? options.length - 1 : 0] : undefined) ?? (partly.length === 1 ? partly[0] : undefined);
     if (chosen && !(order && field.kind === "so")) return await set(chosen.value);
+  }
+  if (name === "ho_so") {
+    const given = readProfile(now.s.raw, world.classes.map(c => c.code)), only = Object.keys(given).join() === "ho_ten", busy = pick(now.q);
+    if (/email (?:truong|cua truong|ictu)/.test(plain(now.s.raw))) return await set({ dat: { email_truong: true } });
+    if (busy && !VAGUE.has(busy.id) && busy.id !== id && (only || !Object.keys(given).length)) return null;
+    const missing = check(args.ho_so ?? {}, ACCOUNT_SKILLS[id]).missing;
+    // Chỉ còn thiếu một thứ thì cả câu là câu trả lời, sai thì nói rõ sai ở đâu.
+    if (!Object.keys(given).length && missing.length === 1 && now.s.words.length <= 8 && !/\?|(?<![^ ])(?:khong|chua|gi|sao)(?![^ ])/.test(t)) given[missing[0]] = plainAnswer(now.s);
+    if (Object.keys(given).length || now.marks.some(mark => mark.entity.kind === "lop")) return await fill(skill, { ...args, moi: given }, now, world, memory, true);
+    if (again) return null;
+    const asked = askProfile(ACCOUNT_SKILLS[id], args.ho_so ?? {}, missing, []);
+    return { kind: "ask", skill, args, field: name, text: "Mình chưa thấy thông tin nào dùng được trong câu vừa rồi. " + asked.text, options, again: true };
   }
   // Đang hỏi mà người dùng giao hẳn việc khác thì theo việc mới. Lý do và nội dung thì cả câu là câu trả lời.
   const other = pick(now.q);
@@ -207,6 +307,40 @@ export const classOptions = (world: World, archived = false): Option[] => {
   return list.length > 12 ? [] : list.map(c => ({ label: codes.filter(code => code === c.code).length > 1 ? `${c.code} · ${c.semester}` : c.code, value: c.id }));
 };
 
+/* ---------- Hồ sơ người mới ---------- */
+
+const ACCOUNT_SKILLS: Record<string, AccountKind> = { tao_sinh_vien: "student", tao_giang_vien: "lecturer" };
+const EXAMPLE: Record<ProfileField, string> = { ho_ten: "Nguyễn Văn An", ma: "DTC225240099", ngay_sinh: "6/9/2004", lop_hanh_chinh: "CNTT K21A", email: "an@ictu.edu.vn", khoa: "", dien_thoai: "" };
+export const SCHOOL_MAIL = "ictu.edu.vn";
+const MANY = /(?<![^ ])(?:(?:\d+|nhieu|hang loat|loat|danh_sach|may|vai|ca lop|tat_ca)(?: \S+)? (?:tai_khoan|sinh_vien|hoc sinh|ban|em|nguoi|giang_vien|moi)|(?:theo|tu|bang) (?:danh_sach|file|excel)|hang loat|danh_sach|file|excel)(?![^ ])/;
+
+function askProfile(kind: AccountKind, profile: Profile, missing: ProfileField[], wrong: { field: ProfileField; why: string }[]) {
+  const need = [...new Set([...wrong.map(item => item.field), ...missing])].sort((a, b) => (REQUIRED[kind] as readonly string[]).indexOf(a) - (REQUIRED[kind] as readonly string[]).indexOf(b));
+  const kept = (Object.keys(EXAMPLE) as ProfileField[]).filter(field => profile[field]).map(field => field === "ngay_sinh" ? profile[field]!.split("-").reverse().join("/") : profile[field]!), mail = wrong.find(item => item.field === "email") && fixedEmail(/"([^"]+)"/.exec(wrong.find(item => item.field === "email")!.why)?.[1] ?? "");
+  const left = missing.filter(field => !wrong.some(item => item.field === field));
+  return {
+    text: [kept.length ? `Đã ghi: ${kept.join(" · ")}.` : "", wrong.length ? `Chưa dùng được: ${wrong.map(item => item.why).join("; ")}.` : "", left.length ? `Còn thiếu: ${left.map(field => FIELD_NAMES[field]).join(", ")}.` : "",
+      `Gửi một tin là đủ, ví dụ: ${need.map(field => EXAMPLE[field]).filter(Boolean).join(", ")}`].filter(Boolean).join("\n"),
+    options: mail ? [{ label: `Dùng ${mail}`, value: { dat: { moi: { email: mail } } } }] : !profile.email && profile.ma && kind === "student" && !wrong.some(item => item.field === "email") ? [{ label: `Dùng email trường ${profile.ma.toLowerCase()}@${SCHOOL_MAIL}`, value: { dat: { email_truong: true } } }] : undefined,
+  };
+}
+
+/** Gộp thông tin vừa nói vào hồ sơ đang ghi. Đủ thì trải ra thành tham số của công cụ; chưa đủ hoặc có chỗ sai thì trả về câu hỏi lại. */
+function profileFor(skill: Skill, args: Record<string, any>, now: Read, world: World, answering: boolean): Reading | undefined {
+  const kind = ACCOUNT_SKILLS[skill.id], given: Profile = args.moi ?? (answering && args.ho_so ? {} : readProfile(now.s.raw, world.classes.map(c => c.code)));
+  const before: Profile = args.ho_so ?? {}, refused: string[] = args.lap ?? [], { profile, missing, wrong } = check({ ...before, ...given }, kind, [], refused);
+  if (args.email_truong && profile.ma && !profile.email) { profile.email = `${profile.ma.toLowerCase()}@${SCHOOL_MAIL}`; missing.splice(missing.indexOf("email"), 1); }
+  if (!answering && !profile.ma && !profile.email && MANY.test(now.s.t)) return { kind: "say", said: { text: kind === "student"
+    ? "Bạn gửi mình danh sách: bấm nút dưới để chọn file Excel, hoặc dán thẳng vào đây, mỗi dòng một người. Cần họ tên, mã ĐTC, ngày sinh, lớp hành chính, email.\nTạo xong mình đưa ngay file có đủ mật khẩu tạm của từng người."
+    : "Bạn gửi mình danh sách giảng viên: chọn file Excel hoặc dán vào đây, mỗi dòng một người gồm họ tên và email. Tạo xong mình đưa ngay file có đủ mật khẩu tạm.", upload: kind } };
+  delete args.moi; delete args.ho_so; delete args.lap; delete args.email_truong;
+  if (!missing.length && !wrong.length) { Object.assign(args, profile); return undefined; }
+  for (const { field } of wrong) delete profile[field];
+  const { text, options } = askProfile(kind, profile, missing, wrong), again = Object.keys(given).length || Object.keys(before).length;
+  const lapsed = wrong.map(({ field }) => check({ ...before, ...given }, kind).profile[field]!).filter(Boolean);
+  return { kind: "ask", skill, args: { ...args, ho_so: profile, lap: [...refused, ...lapsed] }, field: "ho_so", text: again ? text : `Bạn cho mình ${REQUIRED[kind].map(field => FIELD_NAMES[field]).join(", ")}. Gửi một tin là đủ, ví dụ:\n${REQUIRED[kind].map(field => EXAMPLE[field]).join(", ")}`, options };
+}
+
 async function fill(skill: Skill, given: Record<string, any>, now: Read, world: World, memory: Memory, answering = false): Promise<Reading> {
   const { q, s, marks } = now, fields = Object.entries(skill.fields ?? {});
   const fixed = answering ? {} : typeof skill.args === "function" ? skill.args(q) : skill.args ?? {};
@@ -248,6 +382,10 @@ async function fill(skill: Skill, given: Record<string, any>, now: Read, world: 
       else if (memory.last?.lop && running.some(c => c.id === memory.last!.lop) && (READ_ONLY.has(skill.tool) || ON_LAST_CLASS.has(skill.id))) args[name] = memory.last.lop;
       else if (!running.length) return { kind: "say", said: { text: archived ? "Không có lớp nào đang lưu trữ." : world.role === "student" ? "Bạn chưa ở trong lớp học phần nào. Nhắn “Gửi yêu cầu vào lớp …” kèm mã lớp để xin vào." : "Bạn chưa có lớp nào đang hoạt động." } };
     }
+  }
+  if (skill.id in ACCOUNT_SKILLS) {
+    const asked = profileFor(skill, args, now, world, answering);
+    if (asked) return asked;
   }
   if (skill.id === "thong_ke_vang" && args.lop === undefined && args.sinh_vien === undefined) args.lop = "tat ca";
   if (skill.id === "thong_ke_vang" && args.lop === undefined && world.role !== "student") args.lop = "tat ca";

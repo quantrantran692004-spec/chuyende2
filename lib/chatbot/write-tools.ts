@@ -5,9 +5,10 @@
  * `confirm`: xóa, mật khẩu, tài khoản, điểm, kết quả điểm danh, duyệt đơn và gửi cho nhiều người thì phải bấm xác nhận.
  */
 import { HttpError } from "@/lib/auth/current-user";
+import { classNames, planAccounts, planPasswords } from "@/lib/chatbot/accounts";
 import { type AssistantContext, type ClassInfo, classLabel, key, matchPeople, matchSessions, type Person, personLabel, pickOne, type SessionInfo, sessionLabel } from "@/lib/chatbot/context";
 import { CLASS_FIELD, classLink } from "@/lib/chatbot/read-tools";
-import { type Call, choice, EVERYONE, NEW_PASSWORD, number, type Plan, rows, STAFF, text, texts, type Tool, TYPED_PASSWORD, vietnamTime, yes } from "@/lib/chatbot/tool";
+import { type Call, choice, EVERYONE, number, type Plan, rows, STAFF, text, texts, type Tool, TYPED_PASSWORD, vietnamTime, yes } from "@/lib/chatbot/tool";
 import { type SentNotice, sentNotices } from "@/lib/common/class-notices";
 import { pendingDeviceRequests } from "@/lib/common/device-requests";
 import { formatDate, formatDateTime, formatTime, WEEKDAY_NAMES } from "@/lib/common/format-display";
@@ -398,11 +399,28 @@ export const writeTools: Tool[] = [
   {
     kind: "write", name: "tao_sinh_vien", roles: STAFF, step: "Chuẩn bị tạo tài khoản", description: "Tạo tài khoản sinh viên mới, có thể thêm luôn vào lớp. Giảng viên bắt buộc nêu lớp.",
     fields: { lop: text("Lớp học phần để thêm vào"), ma: text("Mã ĐTC"), ho_ten: text("Họ tên"), ngay_sinh: text("YYYY-MM-DD"), lop_hanh_chinh: text("Lớp hành chính"), email: text("Email đăng nhập"), khoa: text("Khoa"), dien_thoai: text("Điện thoại") }, required: ["ma", "ho_ten", "ngay_sinh", "lop_hanh_chinh", "email"],
-    async plan(ctx, a) {
-      const c = a.lop || !ctx.isAdmin ? await liveClass(ctx, a.lop) : null;
-      return { title: `Tạo tài khoản sinh viên ${a.ho_ten} (${a.ma})`, confirm: true, details: [`Email ${a.email}`, `Sinh ${formatDate(a.ngay_sinh)} · lớp ${a.lop_hanh_chinh}`, ...(c ? ["Thêm vào lớp " + classLabel(c)] : []), "Mật khẩu tạm lấy sau bằng nút Xuất file kèm mật khẩu ở trang danh sách"],
-        calls: [school({ action: c ? "student" : "newStudent", ...(c ? { courseId: c.id } : {}), studentCode: a.ma, name: a.ho_ten, birthday: a.ngay_sinh, className: a.lop_hanh_chinh, email: a.email, faculty: a.khoa ?? "", phone: a.dien_thoai ?? "", temporaryPassword: NEW_PASSWORD })], done: c ? "Đã tạo tài khoản và thêm vào lớp." : "Đã tạo tài khoản sinh viên.",
-        links: [c ? { label: "Xem sổ lớp", href: `/giang-vien/lop/${c.id}/sinh-vien` } : { label: "Danh sách sinh viên", href: "/quan-tri/sinh-vien" }] };
+    async plan(ctx, { lop, ...profile }) {
+      return planAccounts(ctx, { kind: "student", course: lop || !ctx.isAdmin ? await liveClass(ctx, lop) : null, rows: [{ line: 1, profile }], accepted: [profile.ma.toUpperCase()] });
+    },
+  },
+  {
+    kind: "write", name: "tao_nhieu_tai_khoan", roles: STAFF, step: "Kiểm tra danh sách", description: "Tạo tài khoản cho nhiều sinh viên (hoặc giảng viên, chỉ quản trị) trong một lượt, có thể thêm luôn vào lớp. Giảng viên bắt buộc nêu lớp.",
+    fields: { loai: choice("Loại tài khoản", ["sinh_vien", "giang_vien"]), lop: text("Lớp học phần để thêm vào"), danh_sach: rows("Mỗi người một dòng", { dong: number("Số thứ tự dòng"), ma: text("Mã ĐTC"), ho_ten: text("Họ tên"), ngay_sinh: text("YYYY-MM-DD"), lop_hanh_chinh: text("Lớp hành chính"), email: text("Email đăng nhập"), khoa: text("Khoa"), dien_thoai: text("Điện thoại") }, []) }, required: ["danh_sach"],
+    async plan(ctx, { loai, lop, danh_sach }) {
+      const kind = loai === "giang_vien" ? "lecturer" as const : "student" as const;
+      if (kind === "lecturer" && !ctx.isAdmin) throw new HttpError(403, "Chỉ quản trị tạo được tài khoản giảng viên.");
+      return planAccounts(ctx, { kind, course: kind === "student" && (lop || !ctx.isAdmin) ? await liveClass(ctx, lop) : null, rows: danh_sach.map(({ dong, ...profile }: any, index: number) => ({ line: dong ?? index + 1, profile })) });
+    },
+  },
+  {
+    kind: "write", name: "cap_mat_khau_ca_lop", roles: STAFF, step: "Tìm người cần mật khẩu", description: "Cấp mật khẩu tạm cho cả lớp học phần, cả lớp hành chính (quản trị) hoặc mọi giảng viên (quản trị) và trả file Excel. Ai đã tự đổi mật khẩu thì giữ nguyên.",
+    fields: { lop: text("Lớp học phần"), lop_hanh_chinh: text("Lớp hành chính, chỉ quản trị"), loai: choice("Loại tài khoản", ["sinh_vien", "giang_vien"]) },
+    async plan(ctx, { lop, lop_hanh_chinh, loai }) {
+      const kind = loai === "giang_vien" ? "lecturer" as const : "student" as const;
+      if (kind === "lecturer" && !ctx.isAdmin) throw new HttpError(403, "Chỉ quản trị cấp được mật khẩu cho giảng viên.");
+      const className = lop_hanh_chinh && ctx.isAdmin ? (await classNames(ctx)).find(name => key(name) === key(lop_hanh_chinh)) : undefined;
+      if (lop_hanh_chinh && ctx.isAdmin && !className) throw new HttpError(404, `Không có lớp hành chính "${lop_hanh_chinh}".`);
+      return planPasswords(ctx, { kind, className, course: kind === "student" && !className && (lop || !ctx.isAdmin) ? await liveClass(ctx, lop) : null });
     },
   },
   {
@@ -460,10 +478,7 @@ export const writeTools: Tool[] = [
   {
     kind: "write", name: "tao_giang_vien", roles: ["admin"], step: "Chuẩn bị tạo tài khoản", description: "Tạo tài khoản giảng viên.",
     fields: { ho_ten: text("Họ tên"), email: text("Email đăng nhập") }, required: ["ho_ten", "email"],
-    async plan(_ctx, { ho_ten, email }) {
-      return { title: `Tạo tài khoản giảng viên ${ho_ten}`, confirm: true, details: ["Email " + email, "Mật khẩu tạm lấy sau bằng nút Xuất file kèm mật khẩu ở trang danh sách"],
-        calls: [school({ action: "lecturer", name: ho_ten, email, temporaryPassword: NEW_PASSWORD })], done: "Đã tạo giảng viên.", links: [{ label: "Danh sách giảng viên", href: "/quan-tri/giang-vien" }] };
-    },
+    async plan(ctx, { ho_ten, email }) { return planAccounts(ctx, { kind: "lecturer", rows: [{ line: 1, profile: { ho_ten, email } }] }); },
   },
   {
     kind: "write", name: "sua_giang_vien", roles: ["admin"], step: "Chuẩn bị sửa hồ sơ", description: "Sửa họ tên, khoa, điện thoại, email của giảng viên.",

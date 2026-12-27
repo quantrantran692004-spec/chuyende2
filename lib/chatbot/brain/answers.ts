@@ -1,5 +1,6 @@
 /** Viết kết quả công cụ thành câu trả lời tiếng Việt, đúng phần người dùng hỏi: hỏi số thì trả lời số, hỏi ai thì liệt kê tên. */
 import { type Query, sessionAsked } from "@/lib/chatbot/brain/skills";
+import { toNumber } from "@/lib/chatbot/brain/values";
 import type { Link } from "@/lib/chatbot/tool";
 import { formatDate, getVietnameseWeekday, WEEKDAY_NAMES } from "@/lib/common/format-display";
 
@@ -20,6 +21,20 @@ const link = (label: string, href?: string): Link | undefined => href ? { label,
 const wantsCount = (q: Query, what = "\\S+") => q.s.has(`(?:bao_nhieu|may|tong so|so luong|dem|si_so)(?: ${what})?`) && !q.s.has("danh_sach|liet ke|nhung ai|ai|la ai|ten");
 
 type Row = { ma?: string; ten?: string; lop?: string; vang: number; co_phep: number; co_mat: number; cho_duyet: number; so_buoi: number };
+
+/** Sinh viên hỏi "thi được 6 thì tổng bao nhiêu", "cần mấy điểm thi để qua môn": tính theo 30% quá trình + 70% thi. */
+function planned(list: any[], q: Query): string | null {
+  const s = q.s, guess = toNumber(/(?:thi|diem thi)(?: \S+){0,2}? (?:duoc |= |la )?(\d+(?:[.,]\d+)?)(?: diem)? (?:thi_?|la|tong|co)/.exec(s.t)?.[1]), needs = s.has("(?:can|phai|it nhat|toi thieu)(?: \\S+){0,3} (?:may|bao_nhieu)");
+  if (guess === undefined && !needs) return null;
+  const goal = ({ a: 8.5, b: 7, c: 5.5, d: 4 } as Record<string, number>)[/(?:duoc|dat|len|loai) (?:diem |loai )?([abcd])(?= |$)/.exec(s.t)?.[1] ?? ""] ?? toNumber(/(?:tong ket|tong|de duoc|de dat|dat) (?:duoc )?(\d+(?:[.,]\d+)?)/.exec(s.t)?.[1]) ?? 4;
+  return lines(list.map(c => {
+    const name = clean(c.ma);
+    if (c.qua_trinh === null) return `${name}: chưa có điểm quá trình nên chưa tính được`;
+    if (guess !== undefined && guess <= 10) { const total = Number(c.qua_trinh) * .3 + guess * .7; return `${name}: quá trình ${point(c.qua_trinh)}, thi ${point(guess)} thì tổng kết khoảng **${point(total)}**${total < 4 ? ", chưa đạt" : ", đạt"}`; }
+    const need = Math.max(0, Math.ceil((goal - Number(c.qua_trinh) * .3) / .7 * 10) / 10);
+    return c.thi !== null ? `${name}: đã thi ${point(c.thi)}, tổng kết ${point(c.tong)}` : need > 10 ? `${name}: quá trình ${point(c.qua_trinh)}, thi 10 cũng chưa tới ${point(goal)}` : `${name}: quá trình ${point(c.qua_trinh)}, cần thi từ **${point(need)}** để tổng kết đạt ${point(goal)}`;
+  })) + "\nCông thức: 30% quá trình + 70% thi.";
+}
 
 const answers: Record<string, (out: any, q: Query, args: Record<string, any>) => Answer> = {
   danh_sach_lop(out, q, args) {
@@ -75,6 +90,15 @@ const answers: Record<string, (out: any, q: Query, args: Record<string, any>) =>
     if (q.role === "student") {
       const total = rows.reduce((sum, row) => sum + row.vang, 0), risky = rows.filter(row => row.so_buoi && row.vang / row.so_buoi > .2);
       const one = rows.length === 1 && rows[0], detail = link("Chuyên cần cả kỳ", "/diem-danh/lich-su");
+      if (q.s.has("nghi (?:duoc |them )+(?:may|bao_nhieu|mot|\\d+)|(?:con|duoc)(?: duoc| phep)* (?:nghi|vang)(?: them)?(?: toi_da)? (?:may|bao_nhieu)|(?:nghi|vang) them")) {
+        const extra = toNumber(/(?:nghi|vang) them (?:duoc )?(\d+|mot|hai|ba|bon|nam)(?= )/.exec(q.s.t)?.[1]);
+        return say(`Tính theo mức cảnh báo 20% trên số buổi đã chốt tới nay:\n${lines(rows.map(row => {
+          let left = 0; while (left < 60 && (row.vang + left + 1) / (row.so_buoi + left + 1) <= .2) left++;
+          const over = row.so_buoi && row.vang / row.so_buoi > .2, name = clean(row.lop ?? "lớp này");
+          return extra ? `${name}: đang vắng ${row.vang}/${row.so_buoi}, nghỉ thêm ${extra} buổi là ${percent(row.vang + extra, row.so_buoi + extra)}${(row.vang + extra) / (row.so_buoi + extra) > .2 ? ", **vượt mức**" : ", chưa vượt"}`
+            : `${name}: đang vắng ${row.vang}/${row.so_buoi}, ${over ? "**đã vượt mức**, không nên nghỉ thêm" : left ? `nghỉ thêm tối đa **${left} buổi**` : "nghỉ thêm 1 buổi là vượt mức"}`;
+        }))}\nBuổi được duyệt có phép không tính vào đây.`, detail);
+      }
       if (one) return say(`Bạn ${state(one)}, có mặt ${one.co_mat} buổi${one.lop ? " ở lớp " + clean(one.lop) : where.startsWith("lớp") ? " ở " + where : ""}.${risky.length ? " Đã vượt mức 20%, bạn nên gặp giảng viên." : " Chưa vượt mức 20%."}`, detail);
       return say(`${total ? `Bạn vắng tổng cộng **${total} buổi**` : "Bạn **chưa vắng buổi nào**"}:\n${lines(rows.map(row => `${clean(row.lop)}: ${state(row)}`))}${risky.length ? `\nĐã vượt mức 20% ở lớp ${risky.map(row => clean(row.lop)).join(", ")}.` : ""}`, detail);
     }
@@ -151,6 +175,8 @@ const answers: Record<string, (out: any, q: Query, args: Record<string, any>) =>
       const row = (c: any) => `${clean(c.ma)} (${clean(c.hoc_phan)}): quá trình ${point(c.qua_trinh)}, thi ${point(c.thi)}, tổng kết **${point(c.tong)}**`;
       if (!list.length) return say("Bạn chưa ở lớp nào nên chưa có điểm.");
       if (list.every((c: any) => c.qua_trinh === null && c.thi === null && c.tong === null)) return say(list.length === 1 ? `Lớp ${clean(list[0].ma)} chưa có điểm nào của bạn.` : "Chưa có lớp nào nhập điểm cho bạn.", detail);
+      const plan = planned(list, q);
+      if (plan) return say(plan, detail);
       const done = list.filter((c: any) => c.tong !== null), failed = done.filter((c: any) => Number(c.tong) < 4);
       return say(lines(list.map(row)) + (q.s.has("qua mon|truot|rot|hoc lai|do__|dat") ? "\n" + (failed.length ? `Dưới 4 điểm (không đạt): ${failed.map((c: any) => clean(c.ma)).join(", ")}.` : done.length ? "Các lớp đã có tổng kết đều đạt từ 4 điểm trở lên." : "Chưa lớp nào có điểm tổng kết.") : ""), detail);
     }
@@ -165,7 +191,7 @@ const answers: Record<string, (out: any, q: Query, args: Record<string, any>) =>
     }
     if (!rows.length) return say(`Lớp ${lop} chưa có sinh viên.`);
     if (!rows.some(r => r.qua_trinh !== null || r.thi !== null)) return say(`Lớp ${lop} chưa nhập điểm.`, open);
-    if (q.s.has("pho diem|phan bo|xep loai|bao_nhieu (?:ban |em |sinh_vien |nguoi )?(?:duoc |loai )?(?:a|b|c|d|f)|ty le (?:qua|dat|truot|rot)")) {
+    if (q.s.has("pho diem|phan bo|xep loai|(?:bao_nhieu|may|ai|nhung ai) (?:ban |em |sinh_vien |nguoi )?(?:duoc |loai |diem )*(?:a|b|c|d|f)|ty le (?:qua|dat|truot|rot)")) {
       if (!having.length) return say(`Lớp ${lop} chưa có điểm ${name}.`, open);
       const steps: [string, number, number][] = [["A (từ 8,5)", 8.5, 11], ["B (7 tới 8,4)", 7, 8.5], ["C (5,5 tới 6,9)", 5.5, 7], ["D (4 tới 5,4)", 4, 5.5], ["Dưới 4, không đạt", -1, 4]];
       return say(`Phổ điểm ${name} lớp ${lop}, ${having.length}/${out.si_so} bạn đã có điểm:\n${lines(steps.map(([label, from, to]) => `${label}: ${having.filter(r => r[column] >= from && r[column] < to).length} bạn`))}`, open);

@@ -4,15 +4,16 @@
  */
 import { HttpError } from "@/lib/auth/current-user";
 import { holdPlan, runPlan } from "@/lib/chatbot/actions";
+import type { AccountBatch } from "@/lib/chatbot/accounts";
 import type { AssistantContext } from "@/lib/chatbot/context";
 import { cleanArgs, type Link, type Plan, type Tool } from "@/lib/chatbot/tool";
 
 /** Một dòng gửi về trình duyệt. */
 export type AgentEvent =
   | { type: "step"; label: string }
-  | { type: "confirm"; token: string; title: string; details: string[]; danger: boolean; passwordFor?: string }
+  | { type: "confirm"; token: string; title: string; details: string[]; danger: boolean; passwordFor?: string; accounts?: AccountBatch }
   | { type: "changed" }
-  | { type: "done"; text: string; links: Link[]; /** Câu trả lời bấm sẵn. */ choices?: string[]; /** Mạch chuyện đang dở, trình duyệt gửi lại ở câu sau. */ memory?: unknown }
+  | { type: "done"; text: string; links: Link[]; /** Câu trả lời bấm sẵn. */ choices?: string[]; upload?: "student" | "lecturer"; keepList?: boolean; replaces?: boolean; /** Mạch chuyện đang dở, trình duyệt gửi lại ở câu sau. */ memory?: unknown }
   | { type: "error"; message: string };
 
 const MAX_TOOL_CALLS = 30;
@@ -45,11 +46,11 @@ export class Hands {
   get allLinks() { return [...this.links.values()]; }
 
   private async change(plan: Plan, ask: boolean): Promise<unknown> {
-    if (ask || plan.confirm || plan.passwordFor || this.ctx.tainted || this.changes >= FREE_CHANGES) {
+    if (ask || plan.confirm || plan.passwordFor || plan.accounts || this.ctx.tainted || this.changes >= FREE_CHANGES) {
       const token = await holdPlan(this.ctx.user.id, plan);
       this.held++;
-      this.emit({ type: "confirm", token, title: plan.title, details: plan.details ?? [], danger: !!plan.danger, passwordFor: plan.passwordFor });
-      return { cho_xac_nhan: true, viec: plan.title };
+      this.emit({ type: "confirm", token, title: plan.title, details: plan.details ?? [], danger: !!plan.danger, passwordFor: plan.passwordFor, accounts: plan.accounts });
+      return { cho_xac_nhan: true, viec: plan.title, ...(plan.note ? { ghi_chu: plan.note } : {}), ...(plan.passwordFor || plan.accounts?.people.some(p => !p.keeps) ? { the_se_hien_mat_khau_tam: true } : {}) };
     }
     this.changes++;
     const result = await runPlan(plan);

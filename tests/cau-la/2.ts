@@ -1,5 +1,5 @@
 /** Bộ câu lạ thứ 2, viết sau khi luật đã xong. Lần đo đầu, trước khi sửa luật theo nó: 89% hiểu đúng. "a|b" là chấp nhận một trong hai việc. */
-import type { sentences } from "../cau-giao-viec";
+import type { sentences } from "@/lib/chatbot/brain/examples";
 
 export const strange: typeof sentences = {
   mo_qr: { staff: ["tới giờ học rồi, tạo mã qr cho cs101 giúp", "cho xin cái mã điểm danh lớp cs101", "chuẩn bị điểm danh lớp web02, quét trong 5 phút", "phát qr cs101 nào", "tạo mã quét lớp cs101 khoảng nửa tiếng"] },

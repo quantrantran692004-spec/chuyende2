@@ -17,8 +17,7 @@ import * as sessions from "@/app/api/sessions/route";
 import * as submissions from "@/app/api/submissions/route";
 import { createErrorResponse, HttpError, requireUserForApi } from "@/lib/auth/current-user";
 import { decryptText, encryptText } from "@/lib/chatbot/encryption";
-import { type Call, type Link, NEW_PASSWORD, type Plan, TYPED_PASSWORD } from "@/lib/chatbot/tool";
-import { temporaryPassword } from "@/lib/common/password";
+import { type Call, type Link, type Plan, TYPED_PASSWORD } from "@/lib/chatbot/tool";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin-client";
 import { createServerSupabaseClient } from "@/lib/supabase/server-client";
 
@@ -72,7 +71,7 @@ async function send(call: Call, password?: string): Promise<Outcome> {
   for (const [pattern, handlers] of ROUTES) {
     const match = pattern.exec(call.path), handler = handlers[call.method];
     if (!match || !handler) continue;
-    const body = call.body && JSON.stringify(call.body, (_key, value) => value === NEW_PASSWORD ? temporaryPassword() : value === TYPED_PASSWORD ? password : value);
+    const body = call.body && JSON.stringify(call.body, (_key, value) => value === TYPED_PASSWORD ? password : value);
     const response = await handler(new Request("http://tro-ly.local" + call.path, { method: call.method, headers: { "content-type": "application/json" }, body }), { params: Promise.resolve({ id: match[1] }) });
     const answer = await response.json().catch(() => ({}));
     return { ok: response.ok, message: answer.message, failed: answer.failed, ids: { id: answer.id, courseId: answer.courseId } };
@@ -104,6 +103,14 @@ export async function runPlan(plan: Plan, password?: string): Promise<Result> {
 
 export const linkLines = (links: Link[]) => links.map(link => `[${link.label}](${link.href})`).join("\n");
 
+/** Chạy một phần kế hoạch cấp tài khoản, mỗi việc nhận đúng mật khẩu mà trình duyệt đang giữ cho người đó. */
+async function runAccounts(plan: Plan, from: number, passwords: string[]) {
+  const rows = plan.calls.slice(from, from + passwords.length).map((call, index) => call.body!.temporaryPassword === undefined ? call.body : { ...call.body, temporaryPassword: passwords[index] });
+  const response = await school.POST(new Request("http://tro-ly.local/api/school", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(rows) })), answer = await response.json();
+  if (!response.ok) throw new HttpError(response.status, answer.message ?? "Không thực hiện được.");
+  return answer.results as { ok: boolean; message: string }[];
+}
+
 /* ---------- Việc chờ bấm xác nhận ---------- */
 
 const CONFIRM_MINUTES = 15;
@@ -127,8 +134,28 @@ function openToken(token: string, userId: string): { row: number; plan: Plan } {
   return held;
 }
 
+/** Lô tài khoản đầu tiên nhận thẻ; các lô sau chạy tiếp trên cùng thẻ. `made` gửi lần cuối để lịch sử ghi được kết quả. */
+export async function settleAccounts(token: string, userId: string, step: { from: number; passwords: string[] } | { made: number }): Promise<{ results: { ok: boolean; message: string }[]; links: Link[] }> {
+  const { row, plan } = openToken(token, userId), running = "Đang thực hiện: " + plan.title;
+  if (!plan.accounts) throw new HttpError(400, "Thẻ xác nhận không hợp lệ.");
+  const admin = createAdminSupabaseClient();
+  const move = async (before: string, after: string) => {
+    const { data, error } = await admin.from("chat_messages").update({ content: after, created_at: new Date().toISOString() }).eq("id", row).eq("user_id", userId).eq("content", before).select("id");
+    if (error) throw error;
+    return data.length > 0;
+  };
+  if ("made" in step) {
+    const total = plan.calls.length, made = Math.min(step.made, total), links = made ? plan.links ?? [] : [];
+    await move(running, [`${plan.title}: ${made === total ? "đã xong." : `xong ${made}/${total}.`}`, linkLines(links)].filter(Boolean).join("\n"));
+    return { results: [], links };
+  }
+  if (step.from === 0 ? !await move(waiting(plan.title), running) && !await move(running, running) : !await move(running, running)) throw new HttpError(409, "Việc này đã được xử lý rồi.");
+  return { results: await runAccounts(plan, step.from, step.passwords), links: [] };
+}
+
 export async function settlePlan(token: string, userId: string, answer: { accept: boolean; password?: string }): Promise<Result> {
   const { row, plan } = openToken(token, userId);
+  if (answer.accept && plan.accounts) throw new HttpError(400, "Tải lại trang rồi giao lại việc này giúp mình.");
   if (answer.accept && plan.passwordFor && !(answer.password && answer.password.length >= 10 && answer.password.length <= 72)) throw new HttpError(400, "Mật khẩu tạm cần 10–72 ký tự.");
   const admin = createAdminSupabaseClient();
   const write = (content: string) => admin.from("chat_messages").update({ content, created_at: new Date().toISOString() }).eq("id", row).eq("user_id", userId);

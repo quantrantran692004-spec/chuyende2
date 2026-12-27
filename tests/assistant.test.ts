@@ -20,7 +20,7 @@ vi.mock("@/lib/supabase/admin-client", () => ({ createAdminSupabaseClient: () =>
 const school = vi.hoisted(() => vi.fn());
 vi.mock("@/app/api/school/route", () => ({ POST: school }));
 
-import { holdPlan, runPlan, settlePlan } from "@/lib/chatbot/actions";
+import { holdPlan, runPlan, settleAccounts, settlePlan } from "@/lib/chatbot/actions";
 import { runAgent, toolsFor } from "@/lib/chatbot/agent";
 import type { AgentEvent } from "@/lib/chatbot/hands";
 import { matchClasses, matchPeople, matchSessions, pickOne } from "@/lib/chatbot/context";
@@ -117,14 +117,24 @@ describe("thực hiện và xác nhận", () => {
     expect(school).not.toHaveBeenCalled();
     expect(rows[0].content).toMatch(/^Đã hủy/);
   });
-  it("mật khẩu tự sinh ở máy chủ, một phần hỏng thì kể tên từng mục", async () => {
+  it("một phần hỏng thì kể tên từng mục; tài khoản mới nhận đúng mật khẩu trình duyệt giữ, không ghi vào lịch sử", async () => {
     const sent: any[] = [];
     school.mockImplementation(async (request: Request) => { const body = await request.json(); sent.push(body); return body.n === 2 ? Response.json({ message: "Lớp đầy." }, { status: 409 }) : Response.json({}); });
-    const result = await runPlan({ title: "", calls: [1, 2].map(n => ({ method: "POST" as const, path: "/api/school", label: "SV" + n, body: { n, temporaryPassword: NEW_PASSWORD } })) });
-    expect(sent[0].temporaryPassword).toMatch(/^.{12}$/);
-    expect(sent[0].temporaryPassword).not.toBe(sent[1].temporaryPassword);
+    const result = await runPlan({ title: "", calls: [1, 2].map(n => ({ method: "POST" as const, path: "/api/school", label: "SV" + n, body: { n } })) });
     expect(result).toMatchObject({ ok: true, message: "Xong 1/2 mục.", failures: ["SV2: Lớp đầy."] });
-    expect(JSON.stringify(result)).not.toContain(sent[0].temporaryPassword);
+    expect(sent).toHaveLength(2);
+
+    school.mockImplementation(async (request: Request) => { const body = await request.json(); sent.push(body); return Response.json({ results: body.map(() => ({ ok: true, message: "Đã tạo." })) }); });
+    const people = ["An", "Bình"].map(name => ({ code: null, name, email: name + "@x.vn", className: null }));
+    const token = await holdPlan("u1", { title: "Tạo 2 tài khoản", accounts: { role: "student", made: "tao", people, skipped: [] }, calls: people.map(p => ({ method: "POST" as const, path: "/api/school", body: { name: p.name, temporaryPassword: NEW_PASSWORD } })) });
+    await expect(settlePlan(token, "u1", { accept: true })).rejects.toThrow();
+    await expect(settleAccounts(token, "u2", { from: 0, passwords: ["MatKhau@111"] })).rejects.toThrow(/không phải của bạn/);
+    await settleAccounts(token, "u1", { from: 0, passwords: ["MatKhau@111"] });
+    await settleAccounts(token, "u1", { from: 1, passwords: ["MatKhau@222"] });
+    expect(sent.slice(2)).toEqual([[{ name: "An", temporaryPassword: "MatKhau@111" }], [{ name: "Bình", temporaryPassword: "MatKhau@222" }]]);
+    await settleAccounts(token, "u1", { made: 2 });
+    await expect(settleAccounts(token, "u1", { from: 0, passwords: ["MatKhau@333"] })).rejects.toThrow(/xử lý rồi/);
+    expect(JSON.stringify(rows)).not.toContain("MatKhau");
   });
   it("không gọi được địa chỉ ngoài danh sách", async () => {
     await expect(runPlan({ title: "", calls: [{ method: "POST", path: "/api/admin/ai-settings", body: {} }] })).rejects.toThrow();

@@ -1,5 +1,6 @@
 /** Khuôn chung cho công cụ của trợ lý: khai báo tham số, làm sạch tham số, và kế hoạch thay đổi dữ liệu. */
 import { HttpError, type UserRole } from "@/lib/auth/current-user";
+import type { AccountBatch } from "@/lib/chatbot/accounts";
 import type { AssistantContext } from "@/lib/chatbot/context";
 
 /** Chỉ dùng các từ khóa mà cả OpenAI, Claude và Gemini đều hiểu. */
@@ -28,6 +29,10 @@ export type Plan = {
   danger?: boolean;
   /** Email nhận mật khẩu tạm: người dùng tự đặt mật khẩu trên thẻ xác nhận, mô hình không thấy. */
   passwordFor?: string;
+  /** Tài khoản sẽ được cấp mật khẩu tạm, cùng thứ tự với `calls`. Chạy từng phần qua runAccounts để trình duyệt báo tiến độ. */
+  accounts?: AccountBatch;
+  /** Điều cần nói ngay trong câu trả lời, trước khi bấm xác nhận. */
+  note?: string;
   calls: Call[];
   done?: string;
   links?: Link[];

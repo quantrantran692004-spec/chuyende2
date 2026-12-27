@@ -18,7 +18,7 @@ const SHORT: Record<string, string> = {
   mk: "mat khau", pass: "mat khau", password: "mat khau", pw: "mat khau", tk: "tai khoan", acc: "tai khoan", account: "tai khoan", tb: "thong bao", ds: "danh sach", list: "danh sach", hp: "hoc phan", hk: "hoc ky", ki: "ky", hki: "hoc ky",
   add: "them", del: "xoa", delete: "xoa", remove: "xoa", edit: "sua", update: "sua", export: "xuat", download: "tai", down: "tai", import: "nhap", xls: "excel", xlsx: "excel", exel: "excel", exell: "excel", ecxel: "excel", show: "xem", check: "kiem tra", open: "mo", close: "dong",
   qrcode: "qr", mqr: "ma qr", stt: "trang thai", tc: "tin chi", ph: "phut", phuts: "phut", min: "phut", minutes: "phut", cn: "chu nhat", zup: "giup", dum: "giup", gium: "giup", j: "gi", z: "vay", v: "vay", dag: "dang", nha: "nhe", nghj: "nghi",
-  hum: "hom", bit: "biet", bik: "biet", mun: "muon", mih: "minh", mik: "minh", mjh: "minh", tui: "toi", t: "toi", hcoi: "hoi", diemdanh: "diem danh", sinhvien: "sinh vien", thongbao: "thong bao", baitap: "bai tap", matkhau: "mat khau", danhsach: "danh sach", wf: "wifi", dkien: "du kien", teacher: "giang vien", student: "sinh vien", mail: "email", gmail: "email",
+  wr: "qr", rq: "qr", hum: "hom", bit: "biet", bik: "biet", mun: "muon", mih: "minh", mik: "minh", mjh: "minh", tui: "toi", t: "toi", hcoi: "hoi", diemdanh: "diem danh", sinhvien: "sinh vien", thongbao: "thong bao", baitap: "bai tap", matkhau: "mat khau", danhsach: "danh sach", wf: "wifi", dkien: "du kien", teacher: "giang vien", student: "sinh vien", mail: "email", gmail: "email",
 };
 
 /** Chữ có dấu khác nghĩa hẳn khi bỏ dấu; chỉ dùng được khi người dùng có gõ dấu. */
@@ -143,6 +143,7 @@ function canonical(plainWords: Word[], marks: Mark[], fixTypos: boolean): Word[]
       else if (word.text === "dk" && /^(vao|lop|mon|hoc)$/.test(after)) text = "dang ky";
       else if (word.text === "ho") text = !after || /^(toi|minh|cai|di|nhe|em|t|voi)$/.test(after) ? "giup" : "ho";
       else if (Object.hasOwn(SHORT, word.text)) text = SHORT[word.text];
+      else if (!accented && telex(word.text) !== word.text) text = telex(word.text);
       else if (fixTypos && plain(word.raw) === word.raw.toLowerCase()) text = repair(word.text);
     }
     // Một chữ viết tắt thành nhiều từ: các từ đều trỏ về cùng một chỗ trong câu gốc.
@@ -161,6 +162,14 @@ function canonical(plainWords: Word[], marks: Mark[], fixTypos: boolean): Word[]
     break;
   }
   return words;
+}
+
+/** "dieemr danh", "taoj max qr": gõ kiểu Telex khi bộ gõ đang tắt. Chỉ đổi khi ra đúng một từ quen thuộc. */
+function telex(word: string) {
+  if (word.length < 3 || VOCABULARY.has(word) || !/^[a-z]+$/.test(word) || !/(?:aa|ee|oo|dd|w|[aeiouy][a-z]*[sfrxj])/.test(word)) return word;
+  const bare = word.replace(/dd/g, "d").replace(/([aeo])\1/g, "$1").replace(/w/g, "");
+  for (const text of [bare, bare.replace(/[sfrxj]$/, ""), bare.replace(/([aeiouy])[sfrxj]/, "$1")]) if (text !== word && (VOCABULARY.has(text) || text === "ma")) return text;
+  return word;
 }
 
 /** Tiếng thường gặp nhưng không thuộc việc nào; đừng sửa thành từ gần giống. */

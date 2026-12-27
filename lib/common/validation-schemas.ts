@@ -73,5 +73,7 @@ export const aiSettingsSchema = z.object({
   model: z.string().trim().min(1).max(100).optional(),
   apiKey: z.string().trim().min(16).max(500).optional(),
 });
-export const chatQuestionSchema = z.object({message:z.string().trim().min(1).max(8000), page:z.string().max(500).optional()});
-export const chatConfirmSchema = z.object({token:z.string().min(1).max(200000), accept:z.boolean(), password:z.string().max(72).optional()});
+export const chatQuestionSchema = z.object({message:z.string().trim().min(1).max(8000), page:z.string().max(500).optional(), list:z.string().max(400_000).optional()});
+export const chatConfirmSchema = z.object({token:z.string().min(1).max(2_000_000), accept:z.boolean(), password:z.string().max(72).optional(),
+  /** Cấp tài khoản: từng lô mật khẩu, bắt đầu từ người thứ `from`; `made` là số đã xong, gửi khi kết thúc. */
+  from:z.number().int().min(0).max(1000).optional(), passwords:z.array(z.string().min(10).max(72)).min(1).max(20).optional(), made:z.number().int().min(0).max(1000).optional()});

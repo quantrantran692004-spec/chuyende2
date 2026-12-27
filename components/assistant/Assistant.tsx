@@ -2,27 +2,31 @@
 
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { AccountCard } from "./AccountCard";
 import { ConfirmCard, type Confirmation } from "./ConfirmCard";
 import { KeySettings, type KeyStatus } from "./KeySettings";
+import { downloadSample, type PickedList, readListFile } from "./list-files";
 import { LiveQr } from "./LiveQr";
 import { AnswerLinkTo, MessageText } from "./MessageText";
 import { Robot } from "./Robot";
 import styles from "./assistant.module.css";
 import type { UserRole } from "@/lib/auth/current-user";
+import { splitList } from "@/lib/chatbot/brain/people";
 import type { AgentEvent } from "@/lib/chatbot/hands";
 import type { Link } from "@/lib/chatbot/tool";
 import { createBrowserSupabaseClient } from "@/lib/supabase/browser-client";
 
 type Item = { id: number } & (
   | { kind: "user"; text: string }
-  | { kind: "answer"; text: string; links: Link[]; choices?: string[]; fresh?: boolean }
+  | { kind: "answer"; text: string; links: Link[]; choices?: string[]; upload?: "student" | "lecturer"; fresh?: boolean }
   | { kind: "error"; text: string; question: string }
-  | { kind: "confirm"; confirmation: Confirmation });
+  | { kind: "confirm"; confirmation: Confirmation; stale?: boolean });
 
 const ICONS = {
   key: "M8 20a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9zM11.2 12.3 20 3.5M16.5 7l3 3M13.8 9.7l2 2",
   clear: "M4 7h16M9 7V4h6v3M6.5 7l1 13h9l1-13M10 11v5M14 11v5",
   close: "M6 6l12 12M18 6L6 18",
+  file: "M20 11.5l-8 8a5 5 0 0 1-7-7l8.5-8.5a3.3 3.3 0 0 1 4.7 4.7L9.8 17a1.7 1.7 0 0 1-2.4-2.4l7.6-7.6",
   send: "M4 12h15M13 6l6 6-6 6",
 };
 const Icon = ({ name }: { name: keyof typeof ICONS }) => <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={ICONS[name]} /></svg>;
@@ -47,6 +51,11 @@ export function Assistant({ role }: { role: UserRole }) {
   const path = usePathname(), router = useRouter();
   const nextId = useRef(1), list = useRef<HTMLDivElement>(null), input = useRef<HTMLTextAreaElement>(null), button = useRef<HTMLButtonElement>(null);
   const busy = steps !== null;
+  const [file, setFile] = useState<PickedList | null>(null);
+  const [fileError, setFileError] = useState("");
+  const picker = useRef<HTMLInputElement>(null);
+  /** Danh sách đang hỏi dở ("thêm vào lớp nào?"): gửi lại cùng câu trả lời, không lưu ở đâu khác. */
+  const heldList = useRef<string | undefined>(undefined);
   /** Trợ lý vừa hỏi gì, đang nói về lớp nào; gửi lại ở câu sau để hiểu "lớp đó", "bạn ấy". */
   const memory = useRef<unknown>(undefined);
 
@@ -92,24 +101,35 @@ export function Assistant({ role }: { role: UserRole }) {
     requestAnimationFrame(() => { input.current?.focus(); input.current?.setSelectionRange(gap, gap + 1); });
   }
 
+  async function choose(picked?: File) {
+    setFileError("");
+    if (!picked) return;
+    try { setFile(await readListFile(picked)); setDraft(current => current.trim() ? current : "Tạo tài khoản theo danh sách này"); input.current?.focus(); }
+    catch (error) { setFile(null); setFileError((error as Error).message); }
+  }
+
   async function ask(question: string) {
-    const text = question.trim();
-    if (!text || busy) return;
-    setDraft("");
+    const typed = question.trim();
+    if ((!typed && !file) || busy) return;
+    const pasted = !file && role !== "student" ? splitList(typed) : null, list = file?.list ?? pasted?.list ?? heldList.current;
+    const message = (pasted ? pasted.text : typed) || "Tạo tài khoản theo danh sách này", size = file?.count ?? pasted?.list.split("\n").filter(line => line.trim()).length;
+    if (message.length > 8000) { setFileError("Tin nhắn dài quá 8.000 ký tự. Rút ngắn hoặc gửi thành file Excel."); return; }
+    const text = message + (size ? `\n${file ? file.name : "Danh sách dán kèm"} · ${size} dòng` : "");
+    setDraft(""); setFile(null); setFileError("");
     setItems(current => [...current.map(item => item.kind === "answer" ? { ...item, fresh: false } : item), { id: nextId.current++, kind: "user", text }]);
     setSteps([]);
     const cards: Item[] = [];
-    let final: Item | null = null;
-    const failed = (message: string): Item => ({ id: nextId.current++, kind: "error", text: message, question: text });
+    let final: Item | null = null, replaces = false;
+    const failed = (reason: string): Item => ({ id: nextId.current++, kind: "error", text: reason, question: typed });
     const receive = (event: AgentEvent) => {
       if (event.type === "step") setSteps(current => current?.at(-1) === event.label ? current : [...(current ?? []), event.label]);
       else if (event.type === "confirm") cards.push({ id: nextId.current++, kind: "confirm", confirmation: event });
       else if (event.type === "changed") router.refresh();
-      else if (event.type === "done") { memory.current = event.memory; final = { id: nextId.current++, kind: "answer", text: event.text, links: event.links.filter(link => !event.text.includes(`](${link.href})`)), choices: event.choices, fresh: true }; }
+      else if (event.type === "done") { memory.current = event.memory; replaces = !!event.replaces; heldList.current = event.keepList ? list : undefined; final = { id: nextId.current++, kind: "answer", text: event.text, links: event.links.filter(link => !event.text.includes(`](${link.href})`)), choices: event.choices, upload: event.upload, fresh: true }; }
       else final = failed(event.message);
     };
     try {
-      const response = await fetch("/api/chat", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ message: text, page: (location.pathname + location.search).slice(0, 500), memory: memory.current }) });
+      const response = await fetch("/api/chat", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ message, list, page: (location.pathname + location.search).slice(0, 500), memory: memory.current }) });
       if (!response.ok || !response.body) throw new Error((await response.json().catch(() => ({}))).message ?? "Trợ lý chưa trả lời được. Hãy thử lại.");
       const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
       let rest = "";
@@ -124,7 +144,11 @@ export function Assistant({ role }: { role: UserRole }) {
     } catch (error) {
       final = failed(error instanceof TypeError ? "Mất kết nối. Hãy kiểm tra mạng rồi thử lại." : (error as Error).message);
     }
-    setItems(current => [...current, final!, ...cards]);
+    // Sửa thông tin rồi có thẻ mới cho cùng một người thì thẻ cũ hết dùng, tránh bấm nhầm.
+    const lastAsk = items.findLastIndex(item => item.kind === "user");
+    const same = (old: Item, index: number) => old.kind === "confirm" && (replaces && index > lastAsk || cards.some(card => card.kind === "confirm" && old.confirmation.accounts && card.confirmation.accounts && old.confirmation.accounts.made === card.confirmation.accounts.made
+      && old.confirmation.accounts.people.some(p => (card.confirmation as Confirmation).accounts!.people.some(q => (p.code && p.code === q.code) || (p.email && p.email === q.email)))));
+    setItems(current => [...current.map((old, index) => same(old, index) ? { ...old, stale: true } as Item : old), final!, ...cards]);
     setSteps(null);
   }
 
@@ -152,22 +176,29 @@ export function Assistant({ role }: { role: UserRole }) {
           <p>Cần làm gì cứ nhắn, mình tra dữ liệu và làm luôn.</p>
         </div>}
         {items.map(item => item.kind === "user" ? <div key={item.id} className={styles.mine}>{item.text}</div>
-          : item.kind === "confirm" ? <ConfirmCard key={item.id} item={item.confirmation} onDone={() => router.refresh()} onOpen={leave} />
+          : item.kind === "confirm" && item.confirmation.accounts ? <AccountCard key={item.id} item={item.confirmation} batch={item.confirmation.accounts} stale={item.stale} onDone={() => router.refresh()} onOpen={leave} />
+          : item.kind === "confirm" ? <ConfirmCard key={item.id} item={item.confirmation} stale={item.stale} onDone={() => router.refresh()} onOpen={leave} />
           : item.kind === "error" ? <div key={item.id} className={styles.answer} role="alert"><p className={styles.bad}>{item.text}</p>
               <button type="button" className={styles.link} disabled={busy} onClick={() => setDraft(item.question)}>Sửa và gửi lại</button></div>
           : <div key={item.id} className={styles.answer}>
               <MessageText text={item.text} onOpen={leave} />
               {open && item.fresh && item.links.flatMap(link => /^\/chieu\/([\w-]+)$/.exec(link.href)?.[1] ?? []).slice(0, 1).map(id => <LiveQr key={id} sessionId={id} />)}
               {item.links.length > 0 && <div className={styles.actions}>{item.links.map(link => <AnswerLinkTo key={link.href} className="btn-outline" link={link} onOpen={leave} />)}</div>}
+              {item.fresh && item.upload && <div className={styles.actions}>
+                <button type="button" className="btn-primary" disabled={busy} onClick={() => picker.current?.click()}>Chọn file danh sách</button>
+                <button type="button" className="btn-outline" onClick={() => void downloadSample(item.upload!)}>Tải file mẫu</button></div>}
               {item.fresh && item.choices && item.choices.length > 0 && <div className={styles.choices}>{item.choices.map(text => <button key={text} type="button" disabled={busy} onClick={() => pick(text)}>{text}</button>)}</div>}
             </div>)}
         {steps && <div className={styles.steps} role="status">{steps.length ? steps.map((step, index) => <span key={index} data-now={index === steps.length - 1 || undefined}>{step}{index === steps.length - 1 ? "…" : ""}</span>) : <span data-now>Đang đọc yêu cầu…</span>}</div>}
       </div>
       {!busy && !keysOpen && items.length === 0 && <div className={styles.suggest}>{suggestions(role, path).map(text => <button key={text} type="button" onClick={() => pick(text)}>{text}</button>)}</div>}
-      {!keysOpen && <><form onSubmit={event => { event.preventDefault(); void ask(draft); }}>
-        <textarea ref={input} className="input" rows={1} aria-label="Việc cần làm" placeholder="Giao việc hoặc hỏi…" maxLength={8000} value={draft} onChange={event => setDraft(event.target.value)}
+      {!keysOpen && <>{(file || fileError) && <div className={styles.file}>{file ? <><span>{file.name} · {file.count} dòng</span><button type="button" className={styles.link} onClick={() => setFile(null)}>Bỏ file</button></> : <span className={styles.bad} role="alert">{fileError}</span>}</div>}
+      <form onSubmit={event => { event.preventDefault(); void ask(draft); }}>
+        {role !== "student" && <><input ref={picker} type="file" accept=".xlsx,.csv" hidden aria-label="Chọn file danh sách" onChange={event => { const picked = event.target.files?.[0]; event.target.value = ""; void choose(picked); }} />
+          <button type="button" className={styles.clip} aria-label="Gửi kèm danh sách Excel" title="Gửi kèm danh sách Excel" disabled={busy} onClick={() => picker.current?.click()}><Icon name="file" /></button></>}
+        <textarea ref={input} className="input" rows={1} aria-label="Việc cần làm" placeholder="Giao việc hoặc hỏi…" maxLength={role === "student" ? 8000 : 400000} value={draft} onChange={event => setDraft(event.target.value)}
           onKeyDown={event => { if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); void ask(draft); } }} />
-        <button className="btn-primary" aria-label="Gửi" title="Gửi" disabled={busy || !draft.trim()}><Icon name="send" /></button>
+        <button className="btn-primary" aria-label="Gửi" title="Gửi" disabled={busy || (!draft.trim() && !file)}><Icon name="send" /></button>
       </form>
       <small>{keys && keys.source !== "none" ? `Trợ lý chạy ngay trong web. Câu chưa hiểu mới gửi tới ${keys.provider} bằng key dự phòng.` : "Trợ lý chạy ngay trong web, không gửi dữ liệu ra ngoài."}</small></>}
   </section>}

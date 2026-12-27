@@ -6,7 +6,7 @@ import { EVERYONE, STAFF } from "@/lib/chatbot/tool";
 import { classPageHref, classPages } from "@/lib/common/class-menu";
 import { formatDate, formatTime, getVietnameseWeekday, WEEKDAY_NAMES } from "@/lib/common/format-display";
 
-export type Said = { text: string; links?: { label: string; href: string }[]; choices?: string[] };
+export type Said = { text: string; links?: { label: string; href: string }[]; choices?: string[]; /** Kèm nút chọn file danh sách và tải file mẫu cho loại tài khoản này. */ upload?: "student" | "lecturer" };
 
 /** Trang trong web, theo chữ người dùng hay gọi. */
 const PAGES: [roles: UserRole[], words: string, label: string, href: string][] = [
@@ -42,8 +42,7 @@ const ANSWERS: [roles: UserRole[], on: (h: (source: string) => boolean) => boole
   [EVERYONE, h => h("tinh|cong thuc|cach tinh|he so|trong so|phan tram") && h("diem|qua_trinh|tong ket|chuyen_can") && h("the_nao|lam_sao|cach|cong thuc|ra sao|gi|bao_nhieu|he so|trong so"), "Điểm chuyên cần = tỷ lệ buổi không vắng × 10. Quá trình = (chuyên cần + 2 × trung bình các bài kiểm tra) / 3. Tổng kết = 30% quá trình + 70% thi. Từ 8,5 là A, 7 là B, 5,5 là C, 4 là D, dưới 4 là không đạt."],
   [EVERYONE, h => h("chong gian lan|gian lan|chong quet ho|chong diem_danh ho|bao mat|an toan") && h("the_nao|lam_sao|cach|gi|ra sao|co|khong"), "Mã QR đổi sau vài giây nên chụp gửi cho nhau không dùng được. Mỗi tài khoản gắn một máy, lượt quét được đối chiếu vị trí và wifi, có ảnh chụp lúc quét; lượt đáng ngờ chuyển cho giảng viên duyệt."],
   [STAFF, h => h("khong co dien_thoai|khong mang dien_thoai|het pin|quen dien_thoai|hong dien_thoai|khong quet duoc|chua co tai_khoan"), "Bạn nhắn: “Ghi Lan có mặt buổi hôm nay lớp CS101”, hoặc bấm ghi tay trong Bảng điểm danh của buổi. Người chưa có tài khoản thì gửi yêu cầu ngoài danh sách từ trang quét, bạn duyệt sau."],
-  [STAFF, h => h("nhap|import|them") && h("excel|file") && h("sinh_vien|danh_sach|lop|diem"), "Danh sách sinh viên: vào lớp, mở **Thêm sinh viên**, tải file mẫu, điền rồi tải lên. Điểm: vào lớp, mở **Nhập điểm từ Excel**. Mình không đọc được file đính kèm trong chat.", [{ label: "Danh sách lớp", href: "/giang-vien/lop" }]],
-  [STAFF, h => h("mat_khau") && h("excel|file|ca lop|danh_sach|tat_ca|hang loat|xuat"), "Trong Danh sách sinh viên có nút **Xuất file kèm mật khẩu**: web đặt mật khẩu tạm mới cho những người chưa đổi mật khẩu và tải file về.", [{ label: "Danh sách lớp", href: "/giang-vien/lop" }]],
+  [STAFF, h => h("nhap|import|them") && h("excel|file") && h("sinh_vien|danh_sach|lop|diem"), "Gửi thẳng file Excel vào đây (bấm biểu tượng kẹp giấy) hoặc dán danh sách, mỗi dòng một người. Mình kiểm tra từng dòng, báo dòng sai, rồi tạo tài khoản, thêm vào lớp hoặc nhập điểm theo đúng câu bạn nhắn kèm.", [{ label: "Danh sách lớp", href: "/giang-vien/lop" }]],
   [["lecturer"], h => h("(?:tao|mo|lap|them)(?: (?:cho|toi|mot|1|moi|them|giup|cai|gium|minh|em|dum))* (?:lop|\\{lop\\})") && !h("gia_han|phut|si_so|qr|diem_danh|bai|bai_tap|lich|lich_hoc|lich_thi|thong_bao|buoi|sinh_vien|\\{nguoi\\}|phong|\\{email\\}|lai|\\S*\\d{6,}|tai_khoan|diem|thi|vao|ban"), "Lớp học phần do quản trị tạo và giao cho bạn. Khi đã có lớp, bạn quản lý toàn bộ: sinh viên, điểm danh, điểm, bài tập, lịch, thông báo.", [{ label: "Lớp của tôi", href: "/giang-vien/lop" }]],
   [["admin"], h => h("key|api|openai|gemini|claude|chatgpt|gpt") , "Mình chạy được ngay trong web, không cần key. Key chỉ là dự phòng cho câu mình chưa hiểu; dán key của OpenAI, Claude hoặc Gemini ở Cấu hình AI.", [{ label: "Cấu hình AI", href: "/quan-tri/ai" }]],
   [EVERYONE, h => h("key|api|openai|gemini|claude|chatgpt|gpt"), "Mình chạy được ngay trong web, không cần key. Key chỉ là dự phòng cho câu mình chưa hiểu; muốn gắn thì bấm biểu tượng chìa khóa ở trên."],
@@ -116,7 +115,7 @@ export function guide(q: Query, options: { lop?: string; picked?: string }): Sai
 /** Trang của lớp mà giảng viên dùng, ứng với trang của sinh viên. */
 const STUDENT_PAGES: Record<string, string> = { "chuyen-can": "/diem-danh/lich-su", diem: "/ca-nhan/ket-qua", lich: "/thoi-khoa-bieu", "lich-thi": "/ca-nhan/lich-thi", "thong-bao": "/thong-bao" };
 /** Các câu này phải trả lời ngay cả khi có việc khác khớp, vì việc đó người hỏi không làm được. */
-const ALWAYS = new Set(ANSWERS.filter(([, , text]) => /^(Đơn đã gửi thì|Mình tạo từng lớp|Bạn không tự rời lớp|Lớp học phần do quản trị|Điểm do giảng viên|Việc này chỉ giảng viên|Mỗi người phải tự quét|Khóa và mở khóa|Mật khẩu của bạn|Ở màn đăng nhập|Mở Hồ sơ cá nhân|Danh sách sinh viên: vào|Trong Danh sách sinh viên|Thông tin hồ sơ)/.test(text)).map(([, , text]) => text));
+const ALWAYS = new Set(ANSWERS.filter(([, , text]) => /^(Đơn đã gửi thì|Mình tạo từng lớp|Bạn không tự rời lớp|Lớp học phần do quản trị|Điểm do giảng viên|Việc này chỉ giảng viên|Mỗi người phải tự quét|Khóa và mở khóa|Mật khẩu của bạn|Ở màn đăng nhập|Mở Hồ sơ cá nhân|Gửi thẳng file Excel|Thông tin hồ sơ)/.test(text)).map(([, , text]) => text));
 
 function overview(role: UserRole): Said {
   const lines = {
