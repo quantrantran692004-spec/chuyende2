@@ -51,7 +51,7 @@ type Applicant={student_id:string;profiles:{full_name:string;student_code:string
 /** Sinh viên xin vào lớp: nhận từng người, người đã chọn hoặc tất cả, theo thứ tự gửi đến khi đủ sĩ số. */
 export function JoinRequests({courseId,rows}:{courseId:string;rows:Applicant[]}){
   return <ApproveTable rows={rows.map(row=>({id:row.student_id,name:row.profiles.full_name,code:row.profiles.student_code,className:row.profiles.class_name}))}
-    what="yêu cầu" confirmNote="Nhận theo thứ tự gửi cho đến khi lớp đủ sĩ số."
+    what="yêu cầu" empty="Không có ai đang xin vào lớp." confirmNote="Nhận theo thứ tự gửi cho đến khi lớp đủ sĩ số."
     approve={list=>list.length===1?[{url:"/api/school",name:list[0].name,size:1,body:{action:"decision",decision:"accept",courseId,studentId:list[0].id}}]:[{url:"/api/school",name:"Xin vào lớp",size:list.length,body:{action:"acceptBatch",courseId,studentIds:list.map(row=>row.id)}}]}
     reject={(list,note)=>list.map(row=>({url:"/api/school",name:row.name,size:1,body:{action:"decision",decision:"reject",courseId,studentId:row.id,note}}))}
     columns={[

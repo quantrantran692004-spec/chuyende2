@@ -5,6 +5,7 @@
  */
 import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition } from "react";
+import { EmptyMessage } from "@/components/common/PageParts";
 import styles from "@/components/student/student.module.css";
 
 export type ApproveRow = { id: string; name: string };
@@ -15,10 +16,11 @@ export type ApproveCall = { url: string; body: unknown; name: string; size: numb
 const PAGE = 20;
 const PARALLEL = 4;
 
-export function ApproveTable<T extends ApproveRow>({ rows, columns, approve, reject, verb = "Duyệt", what, confirmNote }: {
+export function ApproveTable<T extends ApproveRow>({ rows, columns, approve, reject, verb = "Duyệt", what, confirmNote, empty }: {
   rows: T[]; columns: ApproveColumn<T>[];
   approve: (rows: T[]) => ApproveCall[]; reject: (rows: T[], note: string) => ApproveCall[];
   /** Chữ trên nút đồng ý, ví dụ "Duyệt", "Cho phép". */ verb?: string;
+  /** Câu hiện khi không còn dòng nào; bảng vẫn ở đó để thấy kết quả của lần duyệt cuối. */ empty?: string;
   /** Đơn vị đếm, ví dụ "lượt", "đơn". */ what: string;
   /** Điều cần nhớ trước khi duyệt nhiều dòng. */ confirmNote?: string;
 }) {
@@ -72,7 +74,7 @@ export function ApproveTable<T extends ApproveRow>({ rows, columns, approve, rej
     {message && <p role="status">{message}</p>}
     {!!problems.length && <div role="alert"><p>{problems.length} {what} chưa xử lý được:</p><ul>{problems.map(text => <li key={text}>{text}</li>)}</ul></div>}
   </div>;
-  if (!rows.length) return results || null;
+  if (!rows.length) return <>{results}{empty && <EmptyMessage>{empty}</EmptyMessage>}</>;
 
   return <>
     <div className="bulk-bar">
