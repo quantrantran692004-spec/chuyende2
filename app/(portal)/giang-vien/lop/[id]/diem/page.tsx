@@ -16,7 +16,7 @@ export default async function GradeEntryPage({ params }: { params: Promise<{ id:
   const { db, course, user } = await loadClass(courseId);
 
   const [enrollments, saved, marks, full] = await Promise.all([
-    db.from("enrollments").select("profiles(id, full_name, student_code)").eq("course_id", courseId),
+    db.from("enrollments").select("profiles(id, full_name, student_code, class_name)").eq("course_id", courseId),
     db.from("grades").select("*").eq("course_id", courseId),
     closedMarks(db, courseId),
     hasColumn(db, "grades", "test_scores"),
@@ -36,6 +36,7 @@ export default async function GradeEntryPage({ params }: { params: Promise<{ id:
         studentId: student.id,
         fullName: student.full_name,
         studentCode: student.student_code,
+        className: student.class_name ?? "",
         processScore: grade?.process_score ?? null,
         examScore: grade?.exam_score ?? null,
         attendanceScore: grade?.attendance_score ?? null,

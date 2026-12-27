@@ -43,12 +43,15 @@ export async function ClassOverview({ courses }: { courses: Course[] }) {
 
   return <div className="mt-5 space-y-5">
     <Card title={`Các lớp đang dạy (${courses.length})`}>
-      <table className="sheet class-summary">
-        <thead><tr><th>Lớp</th><th>Sĩ số</th><th>Buổi đã chốt</th><th>Tỷ lệ đi học</th><th>Vắng quá 20%</th>{gradable && <th>Bài chờ chấm</th>}<th>Mở nhanh</th></tr></thead>
-        <tbody>{rows.map(({ course, students, sessions, rate, over, ungraded }) => {
+      <div className="table-scroll"><table className="sheet class-summary">
+        <thead><tr><th>STT</th><th>Mã lớp</th><th>Tên học phần</th><th>Học kỳ</th><th>Sĩ số</th><th>Buổi đã chốt</th><th>Tỷ lệ đi học</th><th>Vắng quá 20%</th>{gradable && <th>Bài chờ chấm</th>}<th>Mở nhanh</th></tr></thead>
+        <tbody>{rows.map(({ course, students, sessions, rate, over, ungraded }, index) => {
           const base = "/giang-vien/lop/" + course.id;
           return <tr key={course.id}>
-            <th scope="row"><Link className="hover:underline" prefetch={false} href={base}>{course.subjects?.name}</Link><small>{course.code}, {course.semester}</small></th>
+            <td className="num">{index + 1}</td>
+            <td><Link className="text-link" prefetch={false} href={base}>{course.code}</Link></td>
+            <th scope="row">{course.subjects?.name}</th>
+            <td className="num">{course.semester}</td>
             <td className="num">{students}</td>
             <td className="num">{sessions}</td>
             <td className="num">{rate === null ? "—" : rate + "%"}</td>
@@ -61,14 +64,16 @@ export async function ClassOverview({ courses }: { courses: Course[] }) {
             </span></td>
           </tr>;
         })}</tbody>
-      </table>
+      </table></div>
     </Card>
     <Card title="Lịch thi và hạn nộp sắp tới">
-      {!soon.length && <EmptyMessage>Chưa có lịch thi hay bài tập nào sắp đến hạn.</EmptyMessage>}
-      {soon.map(item => <Link className="list-row" prefetch={false} key={item.key} href={item.href}>
-        <div><strong>{item.title}</strong><small>{item.code}</small></div>
-        <span><span className="chip">{item.kind}</span> {formatDateTime(item.at)}</span>
-      </Link>)}
+      {!soon.length ? <EmptyMessage>Chưa có lịch thi hay bài tập nào sắp đến hạn.</EmptyMessage> : <div className="table-scroll"><table className="sheet">
+        <thead><tr><th>Thời gian</th><th>Loại</th><th>Mã lớp</th><th>Nội dung</th></tr></thead>
+        <tbody>{soon.map(item => <tr key={item.key}>
+          <td className="num">{formatDateTime(item.at)}</td><td className="num">{item.kind}</td><td>{item.code}</td>
+          <td><Link className="text-link" prefetch={false} href={item.href}>{item.title}</Link></td>
+        </tr>)}</tbody>
+      </table></div>}
     </Card>
   </div>;
 }

@@ -5,15 +5,18 @@ import { Card, EmptyMessage } from "@/components/common/PageParts";
 import { SchoolForm } from "@/components/common/SchoolForm";
 import { formatDateTime, WEEKDAY_NAMES } from "@/lib/common/format-display";
 import { loadClass } from "@/lib/common/load-class";
+import { sentNotices } from "@/lib/common/class-notices";
+import { createAdminSupabaseClient } from "@/lib/supabase/admin-client";
 import { vietnamInput } from "@/lib/common/school";
 
 export default async function ClassTimes({params}: {params: Promise<{id:string}>}) {
   const { id } = await params;
-  const { db, course } = await loadClass(id);
-  const [rooms,schedules,exams] = await Promise.all([
+  const { user, db, course } = await loadClass(id);
+  const [rooms,schedules,exams,notices] = await Promise.all([
     db.from("rooms").select("id,name").order("name"),
     db.from("course_schedules").select("id,weekday,start_period,periods,room_id,rooms(name)").eq("course_id",id).order("weekday").order("start_period"),
     db.from("exams").select("id,room,form,exam_at").eq("course_id",id).order("exam_at"),
+    sentNotices(createAdminSupabaseClient(),user.id,course.code),
   ]);
   if (rooms.error || schedules.error || exams.error) throw new Error("Lỗi tải lịch");
   const courseField = <input name="courseId" value={id} type="hidden" />;
@@ -87,13 +90,31 @@ export default async function ClassTimes({params}: {params: Promise<{id:string}>
         </div>}
       </Card>
     </div>
-    {editable && <Card title="Gửi thông báo cho lớp" className="mt-5 max-w-3xl">
-      <p className="mb-3 text-sm text-slate-600">Chỉ sinh viên đang có tên trong lớp nhận được. Gửi rồi thì không thu hồi được.</p>
+    {editable && <div className="mt-4 grid items-start gap-4 lg:grid-cols-2"><Card title="Gửi thông báo cho lớp">
+      <p className="mb-3 text-sm text-slate-600">Chỉ sinh viên đang có tên trong lớp nhận được. Gửi nhầm thì sửa hoặc thu hồi ở bảng bên cạnh.</p>
       <SchoolForm action="classNotice" label="Gửi cho cả lớp">
         {courseField}
         <label className="col-span-full">Tiêu đề<input name="title" className="input" required minLength={2} maxLength={100}/></label>
         <label className="col-span-full">Nội dung<textarea name="body" className="input" rows={4} required maxLength={5000}/></label>
       </SchoolForm>
-    </Card>}
+    </Card>
+    <Card title={`Thông báo bạn đã gửi (${notices.length})`}>
+      {!notices.length ? <EmptyMessage>Chưa gửi thông báo nào cho lớp này.</EmptyMessage> : <div className="table-scroll max-h-[30rem] overflow-y-auto"><table className="sheet">
+        <thead><tr><th>Gửi lúc</th><th>Nội dung</th><th>Người nhận</th><th>Thao tác</th></tr></thead>
+        <tbody>{notices.map(notice => <tr key={notice.sentAt}>
+          <td className="num">{formatDateTime(notice.sentAt)}</td>
+          <td><strong>{notice.title}</strong><p className="line-clamp-3 whitespace-pre-wrap">{notice.body}</p></td>
+          <td className="num">{notice.people}</td>
+          <td><div className="row-edit">
+            <details><summary className="text-link">Sửa</summary><SchoolForm action="classNoticeEdit" label="Lưu thông báo">
+              {courseField}<input type="hidden" name="sentAt" value={notice.sentAt}/>
+              <label className="col-span-full">Tiêu đề<input name="title" className="input" required minLength={2} maxLength={100} defaultValue={notice.title}/></label>
+              <label className="col-span-full">Nội dung<textarea name="body" className="input" rows={4} required maxLength={5000} defaultValue={notice.body}/></label>
+            </SchoolForm></details>
+            <SchoolForm action="classNoticeRecall" compact label="Thu hồi">{courseField}<input type="hidden" name="sentAt" value={notice.sentAt}/></SchoolForm>
+          </div></td>
+        </tr>)}</tbody>
+      </table></div>}
+    </Card></div>}
   </>;
 }

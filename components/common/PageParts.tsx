@@ -19,7 +19,7 @@ type PageTitleProps = { title:string; note?:string; course?:CourseContext; actio
 export function PageTitle({title,note,course,actions}:PageTitleProps) {
   return <>
     <PortalTrail course={course}/>
-    <div className="page-heading mb-6 flex flex-wrap items-center justify-between gap-3">
+    <div className="page-heading mb-4 flex flex-wrap items-center justify-between gap-3">
       <div className="min-w-0">
         <h1 className="text-2xl font-bold text-ictu-dark">{title}</h1>
         {note && <p className="mt-1 text-sm text-slate-600">{note}</p>}

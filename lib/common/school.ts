@@ -39,6 +39,8 @@ export const schoolAction = z.discriminatedUnion("action", [
   z.object({action:z.literal("roomAdd"),name,lat:coordinate(90),lng:coordinate(180),radius:z.coerce.number().int().min(10).max(1000),
     ipRanges:z.array(z.string().trim().max(18).refine(isIpRange)).max(20)}),
   z.object({action:z.literal("renameSemester"),from:z.string().min(1).max(120),to:name}),
+  z.object({action:z.literal("classNoticeEdit"),courseId:id,sentAt:z.string().datetime({offset:true}),title:z.string().trim().min(2).max(100),body:z.string().trim().min(1).max(5000)}),
+  z.object({action:z.literal("classNoticeRecall"),courseId:id,sentAt:z.string().datetime({offset:true})}),
   z.object({action:z.literal("classNotice"),courseId:id,title:z.string().trim().min(2).max(100),body:z.string().trim().min(1).max(5000)}),
   z.object({action:z.literal("deviceRequest"),reason:z.string().trim().min(3).max(500)}),
   z.object({action:z.literal("deviceResolve"),requestId:id,approve:z.enum(["yes","no"]),note:z.string().trim().max(500).optional()}),

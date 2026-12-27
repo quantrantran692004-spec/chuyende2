@@ -13,16 +13,17 @@ export type ClassRow = {
   students: number; capacity: number; waiting: number; schedule: string[]; openSession?: string;
 };
 
-export function ClassTable({ rows, teachers, archived }: { rows: ClassRow[]; teachers: Option[]; archived: boolean }) {
+export function ClassTable({ rows, start, teachers, archived }: { rows: ClassRow[]; start: number; teachers: Option[]; archived: boolean }) {
   const router = useRouter();
   const [assigning, setAssigning] = useState("");
   return <div className="table-scroll"><table className="table table-compact">
-    <thead><tr><th>Mã lớp</th><th>Học phần</th><th>Học kỳ</th><th>Giảng viên</th><th>Sĩ số</th><th>Lịch học</th><th><span className="sr-only">Thao tác</span></th></tr></thead>
-    <tbody>{rows.map(row => {
+    <thead><tr><th>STT</th><th>Mã lớp</th><th>Học phần</th><th>Học kỳ</th><th>Giảng viên</th><th>Sĩ số</th><th>Lịch học</th><th>Thao tác</th></tr></thead>
+    <tbody>{rows.map((row, index) => {
       const href = "/giang-vien/lop/" + row.id;
       const open = assigning === row.id;
       return <Fragment key={row.id}>
         <tr className="open-row" onClick={event => openRow(event, () => router.push(href))}>
+          <td className="text-center">{start + index + 1}</td>
           <td><span className="copy-line"><Link className="text-link" prefetch={false} href={href}>{row.code}</Link><CopyButton value={row.code} what={"mã lớp " + row.code} /></span></td>
           <td>{row.subject}</td>
           <td className="whitespace-nowrap">{row.semester}</td>
@@ -38,7 +39,7 @@ export function ClassTable({ rows, teachers, archived }: { rows: ClassRow[]; tea
             <Link className="text-link" prefetch={false} href={href + "/thiet-lap"}>Sửa lớp</Link>
           </span></td>
         </tr>
-        {open && <tr className="row-form"><td colSpan={7}>
+        {open && <tr className="row-form"><td colSpan={8}>
           <SchoolForm action="assignLecturer" label="Lưu phân công">
             <input type="hidden" name="courseId" value={row.id} />
             <div className="col-span-full">Giảng viên phụ trách lớp {row.code}

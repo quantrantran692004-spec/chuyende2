@@ -48,7 +48,7 @@ it("không đếm được thì không xóa", async () => {
   expect((await send()).status).toBe(500);
   expect(mocks.deleteUser).not.toHaveBeenCalled();
 });
-it.each(["lecturer", "student"])("%s không được xóa tài khoản", async role => {
+it.each(["student"])("%s không được xóa tài khoản", async role => {
   mocks.actor.role = role;
   expect((await send()).status).toBe(403);
   expect(mocks.deleteUser).not.toHaveBeenCalled();

@@ -47,7 +47,7 @@ export default async function ClassRollPage({ params, searchParams }: { params: 
       headerRight={<Link className="btn-outline" href={`/giang-vien/lop/${courseId}/sinh-vien`}>Xem sổ cả lớp</Link>}>
       {!list.length ? <EmptyMessage>Chưa có buổi nào. Bấm “Mở QR điểm danh” ở trên để bắt đầu.</EmptyMessage> :
         <table className="table session-table">
-          <thead><tr><th>Buổi</th><th>Có mặt</th><th>Vắng</th><th>Trạng thái</th><th></th></tr></thead>
+          <thead><tr><th>Buổi</th><th>Có mặt</th><th>Vắng</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
           <tbody>{list.map(session => {
             const count = tally.get(session.id);
             const state = session.status === "open" && Date.parse(session.closes_at) <= Date.now() ? "expired" : session.status;

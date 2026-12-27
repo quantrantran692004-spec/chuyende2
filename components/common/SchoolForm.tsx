@@ -47,11 +47,12 @@ export function SchoolForm({ action, label, children, compact, secondary, danger
       if (response.ok) {
         if (data.temporaryPassword && !later) setHandover({ email: String(data.email || data.handoverEmail || ""), password: String(data.temporaryPassword) });
         if(action==="deleteAccount"){router.push(pathname.slice(0,pathname.lastIndexOf("/")));router.refresh();return;}
+        if(action==="removeFromClass"&&data.kind==="enrollments"&&pathname.endsWith("/"+data.itemId)){router.push(pathname.slice(0,pathname.lastIndexOf("/")));router.refresh();return;}
         if(action==="manageClass"){router.push("/giang-vien/lop");router.refresh();return;}
         if(action==="removeFromClass"&&data.kind==="assignments"){router.push("/bai-tap?course="+data.courseId);router.refresh();return;}
         if (action === "course" && courseId) router.push(`/giang-vien/lop/${courseId}/sinh-vien`);
         if (action === "quick" && courseId) router.push(`/giang-vien/lop/${courseId}/sinh-vien`);
-        if (!data.itemId && action !== "submit" && action !== "profile" && action !== "assignLecturer" && action !== "assign" && action !== "classEdit" && action !== "reset") form.reset();
+        if (!data.itemId && action !== "submit" && action !== "profile" && action !== "assignLecturer" && action !== "assign" && action !== "classEdit" && action !== "classNoticeEdit" && action !== "reset") form.reset();
         if (data.temporaryPassword) form.querySelector<HTMLButtonElement>("[data-clear-password]")?.click();
         router.refresh();
       }

@@ -3,9 +3,9 @@ import Form from "next/form";
 import Link from "next/link";
 import { ClassHeader } from "@/components/common/ClassHeader";
 import { PasswordFile } from "@/components/admin/PasswordFile";
+import { AddStudents } from "@/components/lecturer/AddStudents";
 import { ClassDeviceRequests } from "@/components/lecturer/ClassDeviceRequests";
 import { CopyButton } from "@/components/common/CopyButton";
-import { Disclosure } from "@/components/common/Disclosure";
 import { ImportList } from "@/components/common/ImportList";
 import { Card, EmptyMessage } from "@/components/common/PageParts";
 import { AccountFields, SchoolForm } from "@/components/common/SchoolForm";
@@ -55,18 +55,13 @@ export default async function ClassStudents({ params, searchParams }: { params: 
     {!!pending.data?.length && <Card className="mb-5" title={`Xin vào lớp (${pending.data.length})`}>
       <JoinRequests courseId={courseId} rows={pending.data as any} archived={course.archived} />
     </Card>}
-    {!course.archived && <Disclosure className="card mb-5 p-4" start={!students.length} summary="+ Thêm sinh viên vào lớp" summaryClass="cursor-pointer font-semibold text-ictu-dark">
-      <div className="mt-4 space-y-3">
-        <Disclosure start={!students.length} summary="Cả danh sách từ Excel (nhanh nhất)">
-          <div className="mt-3 max-w-2xl"><ImportList courseId={courseId} owner={user.id} /></div></Disclosure>
-        <details><summary className="text-link cursor-pointer">Một người đã có tài khoản</summary>
-          <div className="mt-3 max-w-2xl"><SchoolForm action="enroll" label="Thêm vào lớp">{courseField}<AccountFields student existing /></SchoolForm></div></details>
-        <details><summary className="text-link cursor-pointer">Một người chưa có tài khoản</summary>
-          <div className="mt-3 max-w-2xl"><SchoolForm action="student" label="Tạo tài khoản và thêm vào lớp">{courseField}<AccountFields student /></SchoolForm></div></details>
-      </div>
-      <p className="mt-4 text-sm text-slate-600">Sinh viên cũng tự xin vào được: mục <strong>Lớp của tôi</strong>, nhập mã <strong>{course.code}</strong> và học kỳ <strong>{course.semester}</strong>.{" "}
-        <CopyButton label="Chép lời mời" value={`Vào lớp ${course.code}: đăng nhập, mở "Lớp của tôi", nhập mã lớp ${course.code} và học kỳ ${course.semester}.`} /></p>
-    </Disclosure>}
+    {!course.archived && <AddStudents start={students.length ? "" : "excel"} ways={[
+      { key: "moi", label: "+ Thêm sinh viên mới", form: <SchoolForm action="student" label="Tạo tài khoản và thêm vào lớp">{courseField}<AccountFields student /></SchoolForm> },
+      { key: "excel", label: "Nhập từ Excel", form: <ImportList courseId={courseId} owner={user.id} /> },
+      { key: "co", label: "Thêm người đã có tài khoản", form: <SchoolForm action="enroll" label="Thêm vào lớp">{courseField}<AccountFields student existing /></SchoolForm> },
+    ]}>Sinh viên cũng tự xin vào được: mục <strong>Lớp của tôi</strong>, nhập mã <strong>{course.code}</strong> và học kỳ <strong>{course.semester}</strong>.{" "}
+      <CopyButton label="Chép lời mời" value={`Vào lớp ${course.code}: đăng nhập, mở "Lớp của tôi", nhập mã lớp ${course.code} và học kỳ ${course.semester}.`} />
+    </AddStudents>}
     <Card main title={`Sổ lớp (${students.length}/${course.capacity} sinh viên, ${closed.size} buổi đã chốt)`} headerRight={!!students.length && <div className="flex flex-wrap gap-2">
       <a className="btn-outline" href={`/api/courses/${courseId}/report`}>Excel chuyên cần cả kỳ</a>
       <a className="btn-outline" href={`/api/courses/${courseId}/roster`}>Xuất danh sách lớp</a>

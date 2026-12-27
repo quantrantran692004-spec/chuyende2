@@ -1,6 +1,7 @@
 /** Quyền của giảng viên với sinh viên lớp mình. Chỉ dùng ở máy chủ, với kết nối quản trị CSDL. */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { HttpError, type UserProfile } from "@/lib/auth/current-user";
+import { accountHistory } from "@/lib/common/account-history";
 
 type Actor = Pick<UserProfile, "id" | "role">;
 const DAY = 24 * 3600000;
@@ -33,6 +34,22 @@ export async function hasSignedIn(db: SupabaseClient, userId: string) {
 export async function mayResetPassword(db: SupabaseClient, studentId: string, joinedAt: string) {
   if (Date.now() - Date.parse(joinedAt) >= DAY || !(await hasSignedIn(db, studentId))) return;
   throw new HttpError(409, "Sinh viên mới vào lớp chưa đủ 24 giờ và đã dùng tài khoản, nên mật khẩu được giữ nguyên. Sinh viên có thể tự bấm Quên mật khẩu.");
+}
+
+/**
+ * Vì sao giảng viên không được xóa hẳn tài khoản này; rỗng là xóa được.
+ * Chỉ dành cho tài khoản tạo nhầm: chưa ai đăng nhập, chưa có dữ liệu và chỉ nằm trong lớp của chính giảng viên.
+ */
+export async function deleteBlock(db: SupabaseClient, actor: Actor, studentId: string): Promise<string> {
+  const [used, history, classes] = await Promise.all([
+    hasSignedIn(db, studentId), accountHistory(db, "student", studentId),
+    db.from("enrollments").select("course_id,courses!inner(lecturer_id)").eq("student_id", studentId),
+  ]);
+  if (classes.error) throw classes.error;
+  if (used) return "Sinh viên đã đăng nhập tài khoản này. Hãy gỡ khỏi lớp, hoặc nhờ quản trị nếu cần xóa hẳn.";
+  if (history.length) return `Tài khoản đã có ${history.join(", ")}. Hãy gỡ khỏi lớp để giữ dữ liệu.`;
+  if ((classes.data as any[]).some(row => row.courses.lecturer_id !== actor.id)) return "Sinh viên còn học lớp của giảng viên khác. Hãy gỡ khỏi lớp của bạn.";
+  return "";
 }
 
 export type AuditEntry = { action: string; detail: string; courseId?: string | null; studentId?: string | null };

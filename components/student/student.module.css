@@ -37,32 +37,6 @@
   .person > dl { width:100%; grid-template-columns:minmax(0,1fr); }
 }
 
-/* Thời khóa biểu tuần: cột là thứ, hàng là tiết */
-.week { display:grid; grid-template-columns:3.25rem repeat(7,minmax(0,1fr)); border:1px solid var(--rule); border-radius:8px; overflow:hidden; background:var(--surface); }
-.day { padding:10px 4px; text-align:center; font-weight:700; font-size:.875rem; color:var(--surface); background:var(--navy); }
-.day.today { background:var(--blue); }
-.day.today::after { content:"Hôm nay"; display:block; font-size:.6875rem; font-weight:500; }
-.period { display:flex; align-items:center; justify-content:center; min-height:46px; font-size:.75rem; font-weight:600; color:var(--muted); background:var(--action-soft); border-top:1px solid var(--rule); }
-.cell { border-top:1px solid var(--rule); border-left:1px solid var(--rule); }
-.cell.shade { background:var(--canvas); }
-.break { border-top:2px solid var(--control); }
-.cluster { display:flex; flex-direction:column; gap:4px; padding:3px; z-index:1; min-width:0; }
-.slot { flex:1; display:flex; flex-direction:column; gap:2px; padding:8px; border-radius:4px; border-left:4px solid var(--blue); background:#e7f1f9; font-size:.8125rem; line-height:1.4; overflow-wrap:anywhere; }
-.slot strong { color:var(--navy); font-size:.875rem; }
-.slot span { color:var(--muted); }
-a.slot:hover, a.slot:hover strong { color:var(--blue); }
-.slot div { display:flex; flex-wrap:wrap; gap:0 8px; margin-top:auto; }
-.slot div a { color:var(--blue); font-weight:600; text-decoration:underline; text-underline-offset:3px; min-height:30px; display:inline-flex; align-items:center; }
-.agenda { display:none; }
-@media (max-width:60rem) {
-  .week { display:none; }
-  .agenda { display:block; }
-  .agenda section { margin-bottom:16px; }
-  .agenda h3 { font-weight:700; color:var(--navy); margin-bottom:8px; }
-  .agenda .today h3 { color:var(--blue); }
-  .agenda .slot { margin-bottom:8px; }
-}
-
 /* Điện thoại: bảng danh sách đổi thành từng khối để không phải kéo ngang. */
 @media (max-width:40rem) {
   .stack:global(.sheet), .stack tbody { display:block; border:0; }
@@ -74,7 +48,7 @@ a.slot:hover, a.slot:hover strong { color:var(--blue); }
   .stack:global(.sheet) tbody :is(.name, .wide, th) { flex:1 1 100%; }
   .stack td[data-label]::before { content:attr(data-label) ": "; color:var(--muted); font-weight:400; }
   .stack:global(.sheet) tbody tr:global(.sum) { background:var(--action-soft); }
-  .stack:global(.sheet) tbody tr:global(.group) { background:var(--navy); }
+  .stack:global(.sheet) tbody tr:global(.group) { background:#d5e6f3; }
 }
 
 /* Điện thoại: ô số liệu xếp hai cột, tab của lớp nằm trên một hàng. */
@@ -86,6 +60,6 @@ a.slot:hover, a.slot:hover strong { color:var(--blue); }
 }
 
 /* Dòng tổng kết dưới mỗi học kỳ của bảng điểm */
-.termSum { display:grid; grid-template-columns:repeat(auto-fit,minmax(13rem,1fr)); gap:4px 32px; font-weight:400; }
+.termSum { display:grid; grid-template-columns:repeat(auto-fit,minmax(11rem,1fr)); gap:4px 28px; font-weight:400; }
 .termSum div { display:flex; justify-content:space-between; gap:12px; }
 .termSum dd { font-weight:700; }

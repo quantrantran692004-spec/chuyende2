@@ -4,8 +4,9 @@ import { createAdminSupabaseClient } from "@/lib/supabase/admin-client";
 import { accountHistory } from "@/lib/common/account-history";
 import { cleanCode, codeKey } from "@/lib/common/codes";
 import { fetchAll } from "@/lib/common/fetch-all";
+import { noticePattern, noticeTag } from "@/lib/common/class-notices";
 import { findClash } from "@/lib/common/schedule-clash";
-import { audited, hasSignedIn, mayResetPassword, ownStudent } from "@/lib/common/lecturer-powers";
+import { audited, deleteBlock, hasSignedIn, mayResetPassword, ownStudent } from "@/lib/common/lecturer-powers";
 
 const courseList = () => fetchAll<{id:string;code:string;semester:string;archived:boolean}>((from,to)=>
   createAdminSupabaseClient().from("courses").select("id,code,semester,archived").order("id").range(from,to));
@@ -282,7 +283,17 @@ async function handle(input:ReturnType<typeof schoolAction.parse>,actor:Actor) {
       return ok("Đã gửi yêu cầu. Báo giảng viên duyệt trước khi quét.");
     }
     if(input.action==="deleteAccount"){
-      if(actor.role!=="admin") throw new HttpError(403,"Chỉ quản trị.");
+      if(actor.role==="student") throw new HttpError(403,"Không có quyền xóa tài khoản.");
+      if(actor.role==="lecturer"){
+        const mine=await ownStudent(db,actor,input.profileId);
+        const reason=await deleteBlock(db,actor,input.profileId);
+        if(reason) throw new HttpError(409,reason);
+        return audited(db,actor,{action:"deleteAccount",courseId:mine.courseId,studentId:input.profileId,
+          detail:`Xóa tài khoản tạo nhầm ${mine.studentCode ?? ""} ${mine.name} · ${mine.email ?? ""}`},async()=>{
+          if((await db.auth.admin.deleteUser(input.profileId)).error) throw new HttpError(409,"Chưa xóa được vì tài khoản còn dữ liệu liên quan. Hãy gỡ khỏi lớp.");
+          return ok("Đã xóa tài khoản.");
+        });
+      }
       const person=await db.from("profiles").select("id,role").eq("id",input.profileId).in("role",["student","lecturer"]).maybeSingle();
       check(person.error);
       if(!person.data) throw new HttpError(404,"Không tìm thấy tài khoản sinh viên hoặc giảng viên này.");
@@ -406,6 +417,18 @@ async function handle(input:ReturnType<typeof schoolAction.parse>,actor:Actor) {
           user_id:row.student_id,created_by:actor.id,title:`[${course.data!.code}] ${input.title}`,body:input.body,
         })))).error);
         return ok(`Đã gửi tới ${roster.data.length} sinh viên.`);
+      }
+      case "classNoticeEdit":
+      case "classNoticeRecall": {
+        const course=await db.from("courses").select("code").eq("id",input.courseId).single();
+        check(course.error);
+        const {code}=course.data!;
+        // Chỉ đụng tới thông báo do chính người này gửi cho lớp này.
+        const op=input.action==="classNoticeRecall"?db.from("notifications").delete():db.from("notifications").update({title:noticeTag(code)+input.title,body:input.body});
+        const changed=await op.eq("created_by",actor.id).eq("created_at",input.sentAt).not("user_id","is",null).like("title",noticePattern(code)).select("id");
+        check(changed.error);
+        if(!changed.data?.length) throw new HttpError(404,"Không còn thông báo này. Hãy tải lại trang.");
+        return ok(input.action==="classNoticeRecall"?`Đã thu hồi ở ${changed.data.length} sinh viên.`:`Đã sửa ở ${changed.data.length} sinh viên.`);
       }
       case "acceptBatch": {
         const {data,error}=await db.rpc("accept_join_batch",{

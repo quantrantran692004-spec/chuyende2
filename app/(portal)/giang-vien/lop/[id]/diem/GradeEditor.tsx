@@ -8,10 +8,11 @@
 import { useEffect, useState } from "react";
 import { isOverAbsence } from "@/lib/common/absence";
 import { parseGradePaste, parseScore } from "@/lib/common/grade-paste";
+import { toLetterGrade } from "@/lib/common/grades";
 import { attendanceScore, processScore, TEST_COUNT, totalScore } from "@/lib/common/gradebook";
 
 export type GradeRow = {
-  studentId: string; fullName: string; studentCode: string; processScore: number | null; examScore: number | null;
+  studentId: string; fullName: string; studentCode: string; className: string; processScore: number | null; examScore: number | null;
   attendanceScore: number | null; attendanceManual: boolean; testScores: (number | null)[]; absent: number; total: number;
 };
 
@@ -105,9 +106,29 @@ export function GradeEditor({ courseId, initialRows, full, archived }: { courseI
     inputMode="decimal" aria-label={label} aria-invalid={bad(cell)} placeholder={placeholder} disabled={archived}
     value={cell} onChange={event => onChange(event.target.value)} />;
 
+  /** Enter và mũi tên lên, xuống đi theo cột như trong Excel. */
+  function move(event: React.KeyboardEvent<HTMLTableSectionElement>) {
+    const step = event.key === "ArrowUp" ? -1 : event.key === "Enter" || event.key === "ArrowDown" ? 1 : 0;
+    const cell = (event.target as HTMLElement).closest("td");
+    if (!step || !cell || event.nativeEvent.isComposing) return;
+    event.preventDefault();
+    let row = cell.parentElement as HTMLTableRowElement | null;
+    while ((row = (step > 0 ? row?.nextElementSibling : row?.previousElementSibling) as HTMLTableRowElement | null)) {
+      const next = row.cells[cell.cellIndex]?.querySelector("input");
+      if (next) { next.focus(); next.select(); return; }
+    }
+  }
+
   return (
     <>
-      {!!initialRows.length && !archived && <details className="mb-4">
+      {!archived && <div className="mb-3 flex flex-wrap items-center gap-3">
+        <button className="btn-primary" onClick={saveGrades} disabled={busy || !!invalid || !initialRows.length}>
+          Lưu điểm
+        </button>
+        {!!invalid && <span className="text-sm text-ictu-red">Có {invalid} dòng điểm không hợp lệ (phải từ 0 đến 10).</span>}
+        {statusMessage ? <span role="status" className="text-sm text-slate-600">{statusMessage}</span> : null}
+      </div>}
+      {!!initialRows.length && !archived && <details className="mb-3">
         <summary className="text-link cursor-pointer">Dán điểm từ Excel</summary>
         <div className="mt-2 max-w-2xl">
           <p className="mb-2 text-sm text-slate-600">
@@ -121,30 +142,27 @@ export function GradeEditor({ courseId, initialRows, full, archived }: { courseI
           </ul>}
         </div>
       </details>}
-      {full && <p className="mb-3 text-sm text-slate-600">
-        Quá trình = (chuyên cần + 2 × trung bình kiểm tra) / 3. Tổng = 30% quá trình + 70% thi. Ô chuyên cần để trống thì tính theo số buổi vắng.
-        Chưa có bài kiểm tra thì gõ thẳng điểm quá trình.
-      </p>}
       {stale && <p role="status" className="class-note">Chuyên cần đã đổi sau lần lưu trước. Bấm Lưu điểm để sinh viên thấy điểm mới.</p>}
       <div className="sheet-scroll">
-        <table className="sheet">
+        <table className="sheet scores">
           <thead>
             <tr>
-              <th className="pin">Sinh viên</th>
-              <th>Vắng</th>
-              {full && <><th>Chuyên cần</th>{Array.from({ length: TEST_COUNT }, (_, i) => <th key={i}>KT{i + 1}</th>)}</>}
-              <th>Quá trình</th>
-              <th>Thi</th>
-              <th>Tổng</th>
+              <th rowSpan={2}>STT</th><th rowSpan={2}>Mã SV</th><th rowSpan={2} className="pin">Họ và tên</th><th rowSpan={2}>Lớp</th><th rowSpan={2}>Vắng</th>
+              {full && <th colSpan={TEST_COUNT + 1}>Điểm thành phần</th>}
+              <th rowSpan={2}>Quá trình<small>30%</small></th><th rowSpan={2}>Thi<small>70%</small></th><th rowSpan={2}>Tổng kết</th><th rowSpan={2}>Điểm chữ</th>
             </tr>
+            <tr>{full && <><th>Chuyên cần</th>{Array.from({ length: TEST_COUNT }, (_, i) => <th key={i}>KT{i + 1}</th>)}</>}</tr>
           </thead>
-          <tbody>
-            {!initialRows.length && <tr><td colSpan={full ? 9 : 5}>Lớp chưa có sinh viên.</td></tr>}
+          <tbody onKeyDown={move}>
+            {!initialRows.length && <tr><td colSpan={full ? 10 + TEST_COUNT : 9}>Lớp chưa có sinh viên.</td></tr>}
             {initialRows.map((row, rowIndex) => {
               const cells = scores[rowIndex], { auto, fromTests, total } = computed(rowIndex);
               const over = isOverAbsence(row.absent, row.total);
               return <tr key={row.studentId}>
-                <th scope="row" className="pin">{row.fullName}<small>{row.studentCode}</small></th>
+                <td className="stt">{rowIndex + 1}</td>
+                <td className="whitespace-nowrap">{row.studentCode}</td>
+                <th scope="row" className="pin">{row.fullName}</th>
+                <td className="info">{row.className}</td>
                 <td className={over ? "num over" : "num"} title={over ? "Vắng quá 20%" : undefined}>{row.total ? `${row.absent}/${row.total}` : "—"}</td>
                 {full && <>
                   <td className="num">{input(cells.attendance, "Điểm chuyên cần của " + row.fullName, next => update(rowIndex, { attendance: next }), text(auto) || "—")}</td>
@@ -155,18 +173,16 @@ export function GradeEditor({ courseId, initialRows, full, archived }: { courseI
                   : <b title="Tính từ chuyên cần và bài kiểm tra">{fromTests}</b>}</td>
                 <td className="num">{input(cells.exam, "Điểm thi của " + row.fullName, next => update(rowIndex, { exam: next }))}</td>
                 <td className="num sum">{total ?? "—"}</td>
+                <td className="num sum">{toLetterGrade(total) || "—"}</td>
               </tr>;
             })}
           </tbody>
         </table>
       </div>
-      {!archived && <div className="mt-4 flex flex-wrap items-center gap-3">
-        <button className="btn-primary" onClick={saveGrades} disabled={busy || !!invalid || !initialRows.length}>
-          Lưu điểm
-        </button>
-        {!!invalid && <span className="text-sm text-ictu-red">Có {invalid} dòng điểm không hợp lệ (phải từ 0 đến 10).</span>}
-        {statusMessage ? <span role="status" className="text-sm text-slate-600">{statusMessage}</span> : null}
-      </div>}
+      {full && <p className="mt-3 text-sm text-slate-600">
+        Quá trình = (chuyên cần + 2 × trung bình kiểm tra) / 3. Tổng = 30% quá trình + 70% thi. Ô chuyên cần để trống thì tính theo số buổi vắng.
+        Chưa có bài kiểm tra thì gõ thẳng điểm quá trình.
+      </p>}
     </>
   );
 }

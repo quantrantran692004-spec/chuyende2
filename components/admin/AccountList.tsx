@@ -84,7 +84,7 @@ export async function AccountList({ role, search }: { role: AccountRole; search:
         {filtered && <Link className="text-link" href={path}>Xóa bộ lọc</Link>}
       </Form>
       {!people.length ? <EmptyMessage>{filtered ? "Không tìm thấy. Thử gõ một phần họ tên có dấu, hoặc mã." : `Chưa có ${noun}.`}</EmptyMessage> :
-        <AccountTable key={"bang" + view} role={role} people={people} total={total} filters={filters} classSizes={student && sort === "class" && !filters.lop ? Object.fromEntries(sizes) : undefined} sorting={sorting} size={params.size}
+        <AccountTable key={"bang" + view} role={role} people={people} start={from} total={total} filters={filters} classSizes={student && sort === "class" && !filters.lop ? Object.fromEntries(sizes) : undefined} sorting={sorting} size={params.size}
           courses={(courses as any[]).map(c => ({ value: c.id, label: `${c.code} · ${c.subjects?.name} · ${c.semester}` }))} />}
       <Pager path={path} params={{ ...filters, ...sorting }} page={page} size={size} total={total} />
     </Card>

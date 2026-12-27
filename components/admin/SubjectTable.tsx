@@ -10,7 +10,7 @@ type Subject = { id: string; code: string; name: string; credits: number };
 export function SubjectTable({ subjects, start }: { subjects: Subject[]; start: number }) {
   const [editing, setEditing] = useState("");
   return <div className="table-scroll"><table className="table table-compact">
-    <thead><tr><th>STT</th><th>Mã</th><th>Tên học phần</th><th>Tín chỉ</th><th><span className="sr-only">Thao tác</span></th></tr></thead>
+    <thead><tr><th>STT</th><th>Mã</th><th>Tên học phần</th><th>Tín chỉ</th><th>Thao tác</th></tr></thead>
     <tbody>{subjects.map((subject, index) => {
       const quick = subject.code.startsWith("QR-");
       const open = editing === subject.id;

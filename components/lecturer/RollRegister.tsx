@@ -66,11 +66,11 @@ export function RollRegister({ courseId, archived, sessions, students, marks, st
     <div className="sheet-scroll">
       <table className="sheet register">
         <thead><tr>
-          <th>STT</th><th className="pin">Sinh viên</th><th>Vắng</th><th>Phép</th>
+          <th>STT</th><th>Mã SV</th><th className="pin">Họ và tên</th><th>Lớp</th><th>Vắng</th><th>Phép</th>
           {sessions.map((session, i) => <th key={session.id} className={session.open ? "day live" : "day"}>
-            <Link href={"/giang-vien/buoi/" + session.id} prefetch={false} title={session.title}>Buổi {i + 1}<small>{session.open ? "đang mở" : session.date}</small></Link>
+            <Link href={"/giang-vien/buoi/" + session.id} prefetch={false} title={session.title}>{i + 1}<small>{session.open ? "Đang mở" : session.date}</small></Link>
           </th>)}
-          <th className="info">Lớp</th><th className="info">Email</th><th className="info">Ngày sinh</th><th></th>
+          <th>Ngày sinh</th><th>Email</th><th>Tài khoản</th>{!archived && <th className="act">Thao tác</th>}
         </tr></thead>
         <tbody>{students.map((student, index) => {
           let absent = 0, excused = 0, total = 0;
@@ -84,11 +84,9 @@ export function RollRegister({ courseId, archived, sessions, students, marks, st
           const over = isOverAbsence(absent, total);
           return <tr key={student.id}>
             <td className="stt">{start + index + 1}</td>
-            <th scope="row" className="pin">
-              {student.profile ? <Link className="hover:underline" prefetch={false} href={student.profile}>{student.name}</Link> : student.name}
-              <small>{student.code}{student.code && <CopyButton value={student.code} what={"mã của " + student.name} />}</small>
-              {student.newAccount && <small className="text-amber-800">Chưa đổi mật khẩu</small>}
-            </th>
+            <td className="whitespace-nowrap">{student.code}{student.code && <CopyButton value={student.code} what={"mã của " + student.name} />}</td>
+            <th scope="row" className="pin">{student.profile ? <Link className="hover:underline" prefetch={false} href={student.profile}>{student.name}</Link> : student.name}</th>
+            <td className="info">{student.className}</td>
             <td className={over ? "num sum over" : "num sum"} title={over ? "Vắng quá 20%" : undefined}>{total ? absent : "—"}</td>
             <td className="num sum">{total ? excused : "—"}</td>
             {sessions.map((session, i) => {
@@ -106,10 +104,13 @@ export function RollRegister({ courseId, archived, sessions, students, marks, st
                 </select> : <span className={"mark " + (status ?? "none")} title={status ? ATTENDANCE_STATUS_NAMES[status] : undefined}>{status ? SYMBOLS[status] : "—"}</span>}
               </td>;
             })}
-            <td className="info">{student.className}</td>
+            <td className="info num">{student.birthday}</td>
             <td className="info">{student.email && <span className="copy-line">{student.email}<CopyButton value={student.email} what={"email của " + student.name} /></span>}</td>
-            <td className="info">{student.birthday}</td>
-            <td>{!archived && <Remove courseId={courseId} kind="enrollments" itemId={student.id} label="Gỡ khỏi lớp" />}</td>
+            <td className="info">{student.newAccount ? "Mật khẩu tạm" : "Đang dùng"}</td>
+            {!archived && <td className="act"><span className="row-actions">
+              {student.profile && <Link className="text-link" prefetch={false} href={student.profile} aria-label={"Sửa " + student.name}>Sửa</Link>}
+              <Remove courseId={courseId} kind="enrollments" itemId={student.id} label="Gỡ khỏi lớp" />
+            </span></td>}
           </tr>;
         })}</tbody>
       </table>

@@ -1,7 +1,7 @@
 /* Giao diện phần giảng viên và trang trong lớp. Dùng lại màu khai báo ở globals.css. */
 
 /* Tab của lớp: dùng .tabs chung, thêm hình và chia đều để mỗi mục là một ô lớn. */
-.class-tabs a { flex:1 1 8.5rem; justify-content:center; min-height:48px; white-space:nowrap; }
+.class-tabs a { flex:1 1 8.5rem; justify-content:center; min-height:42px; white-space:nowrap; }
 .class-tabs svg { width:20px; height:20px; flex-shrink:0; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; }
 .class-note { margin-bottom:16px; padding:10px 14px; border:1px solid #e3c998; border-radius:8px; background:#fdf7ea; color:#7a4300; font-size:.875rem; }
 
@@ -9,7 +9,11 @@
 .sheet-scroll { position:relative; overflow:auto; max-height:70vh; }
 .sheet-scroll .sheet th, .sheet-scroll .sheet td { padding:6px 10px; white-space:nowrap; }
 .sheet-scroll .sheet thead th { position:sticky; top:0; z-index:2; }
-.sheet-scroll .sheet .pin { min-width:12rem; }
+.sheet-scroll .sheet .pin { min-width:11rem; }
+.sheet-scroll .sheet thead tr + tr th { top:2.05rem; }
+.sheet thead th small { display:block; font-weight:400; font-size:.72rem; }
+.sheet-scroll .sheet .act { position:sticky; right:0; z-index:1; border-left:1px solid var(--grid); background:var(--surface); }
+.sheet-scroll .sheet thead .act { z-index:3; background:var(--blue); }
 .sheet-scroll .sheet thead .pin { z-index:3; }
 .sheet .pin small { display:flex; align-items:center; gap:4px; font-weight:400; font-size:.75rem; color:var(--muted); }
 .sheet .pin .copy-btn { min-width:24px; min-height:24px; }
@@ -19,8 +23,7 @@
 .sheet-scroll .sheet .day { padding:3px; min-width:4.25rem; text-align:center; }
 .sheet thead .day a { display:block; padding:3px 6px; }
 .sheet thead .day a:hover { text-decoration:underline; }
-.sheet thead .day small { display:block; font-weight:400; color:var(--muted); }
-.sheet thead .live small { color:var(--success); font-weight:600; }
+.sheet thead .live { background:var(--success); }
 .mark { display:inline-block; width:100%; min-height:32px; padding:4px 2px; border:1px solid transparent; border-radius:4px; text-align:center; text-align-last:center; font-weight:700; font-size:.9rem; line-height:1.4; background:transparent; color:var(--muted); }
 select.mark { appearance:none; cursor:pointer; }
 select.mark:hover { border-color:var(--blue); }
@@ -28,10 +31,14 @@ select.mark:hover { border-color:var(--blue); }
 .mark.absent { color:var(--danger); background:#fdf0f0; }
 .mark.excused { color:var(--blue); background:var(--pale); }
 .mark.suspect { color:var(--warning); background:#fdf7ea; }
-.score-input { width:4.5rem; min-height:36px; padding:4px 6px; border:1px solid var(--control); border-radius:4px; text-align:center; font-size:.9rem; background:var(--surface); }
+/* Ô nhập điểm phủ kín ô bảng như Excel, chỉ hiện khung khi đang gõ. */
+.scores td:has(> .score-input) { padding:0; min-width:4.25rem; }
+.score-input { display:block; width:100%; min-height:34px; padding:4px 6px; border:0; text-align:center; font-size:.875rem; background:#fffdf3; }
 .score-input::placeholder { color:var(--muted); }
-.score-input[aria-invalid=true] { border-color:var(--danger); background:#fdf0f0; }
-.score-input:disabled { border-color:transparent; background:transparent; }
+.score-input:hover { background:var(--pale); }
+.score-input:focus { outline:2px solid var(--blue); outline-offset:-2px; background:var(--surface); }
+.score-input[aria-invalid=true] { outline:2px solid var(--danger); outline-offset:-2px; background:#fdf0f0; }
+.score-input:disabled { background:transparent; }
 
 /* Tỷ lệ có mặt của một buổi. */
 .rate { display:inline-flex; align-items:center; gap:8px; white-space:nowrap; }
@@ -92,12 +99,6 @@ select.mark:hover { border-color:var(--blue); }
 .grade-result { margin-bottom:12px; padding:12px 14px; border:1px solid var(--rule); border-left:4px solid var(--success); border-radius:8px; font-size:.875rem; }
 @media (max-width:40rem) { .grade-form { grid-template-columns:minmax(0,1fr); } }
 
-/* Lối vào nhanh các mục của một lớp. */
-.class-links { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); margin-top:14px; border:1px solid var(--rule); border-radius:6px; overflow:hidden; }
-.class-links a { display:grid; place-items:center; min-height:40px; padding:4px; font-size:.8125rem; font-weight:600; color:var(--deep); text-align:center; }
-.class-links a + a { border-left:1px solid var(--rule); }
-.class-links a:hover { background:var(--pale); }
-
 /* Tab lịch: sửa ngay trên dòng, khung thêm luôn mở. */
 .row-edit { display:flex; flex-wrap:wrap; align-items:flex-start; gap:4px 12px; }
 .row-edit details[open] { flex-basis:100%; min-width:16rem; }
@@ -105,7 +106,11 @@ select.mark:hover { border-color:var(--blue); }
 .add-block { margin-top:18px; padding-top:16px; border-top:1px solid var(--rule); }
 .add-block h3 { margin-bottom:12px; font-weight:700; color:var(--navy); }
 
-/* Bảng tổng hợp các lớp ở trang đầu giảng viên. */
-.class-summary th small { display:block; font-weight:400; font-size:.75rem; color:var(--muted); }
+/* Bảng lịch dạy và bảng tổng hợp ở trang đầu giảng viên. */
+.today-table tbody tr.now > * { background:#fff8e1; font-weight:600; }
 .class-summary tbody th { min-width:12rem; }
-.class-summary .quick { display:flex; flex-wrap:wrap; gap:0 6px; }
+
+/* Thêm sinh viên: ba nút chọn cách thêm, bấm nút nào mở khung nút đó. */
+.add-choices { display:flex; flex-wrap:wrap; gap:8px; }
+.add-choices button[aria-expanded=true] { background:var(--blue); border-color:var(--blue); color:var(--surface); }
+.add-panel { max-width:46rem; margin-top:14px; padding-top:14px; border-top:1px solid var(--rule); }

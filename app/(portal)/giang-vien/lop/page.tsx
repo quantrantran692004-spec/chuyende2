@@ -105,7 +105,7 @@ export default async function CourseListPage({searchParams}:{searchParams:Promis
       {!!clashes.length && <p role="alert" className="mb-4 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">Có mã lớp đang trùng: {clashes.slice(0,5).map(group=>group.join(" và ")).join("; ")}{clashes.length>5&&` và ${clashes.length-5} nhóm khác`}. Mở một lớp, vào tab Thiết lập để đổi mã.</p>}
       {courses.length && administrator ? (
         <Card title={`${total.toLocaleString("vi-VN")} lớp`}>
-          <ClassTable rows={rows} teachers={people} archived={archive==="1"}/>
+          <ClassTable rows={rows} start={from} teachers={people} archived={archive==="1"}/>
         </Card>
       ) : courses.length ? (
         <Card main title={`Danh sách lớp (${total})`}>
@@ -118,7 +118,7 @@ export default async function CourseListPage({searchParams}:{searchParams:Promis
               const waitingHere = counts.get(course.id);
               return <tr key={course.id}>
                 <td className="num">{from + index + 1}</td>
-                <td><Link className="text-link" prefetch={false} href={href}>{course.code}</Link></td>
+                <td className="whitespace-nowrap"><Link className="text-link" prefetch={false} href={href}>{course.code}</Link></td>
                 <td>{course.subjects?.name}</td>
                 <td className="num">{course.semester}</td>
                 <td className="num">{course.subjects?.credits}</td>

@@ -1,0 +1,36 @@
+/* Thời khóa biểu theo tuần: nền xanh nhạt là lịch học, nền vàng nhạt là lịch thi. */
+.week:global(.sheet) { table-layout:fixed; }
+.week:global(.sheet) th small { display:block; font-weight:400; font-size:.75rem; }
+.week:global(.sheet) td { height:7.5rem; padding:5px; vertical-align:top; background:var(--surface); }
+.week:global(.sheet) tbody tr:hover > td { background:var(--surface); }
+.week:global(.sheet) tbody td.shade, .week:global(.sheet) tbody tr:hover > td.shade { background:var(--zebra); }
+.week:global(.sheet) .shift { width:4.5rem; text-align:center; }
+.week:global(.sheet) tbody .shift { background:#fff8e1; color:var(--navy); }
+.week:global(.sheet) thead .today { background:var(--navy); }
+.item { display:block; padding:7px 8px; border:1px solid #a9cbe4; border-radius:3px; background:#e4f0f9; color:var(--ink); font-size:.8rem; line-height:1.5; overflow-wrap:anywhere; }
+.item + .item { margin-top:5px; }
+.item strong { display:block; color:var(--deep); font-size:.84rem; }
+.item span { display:block; }
+a.item:hover { border-color:var(--blue); }
+a.item:hover strong { text-decoration:underline; }
+.exam { background:#fff3c4; border-color:#dfc36a; }
+.actions { display:flex; flex-wrap:wrap; gap:2px 10px; margin-top:4px; padding-top:4px; border-top:1px solid #c5dcec; }
+.actions a { color:var(--blue); font-weight:600; }
+.actions a:hover { text-decoration:underline; }
+.legend { display:flex; gap:20px; margin-top:10px; font-size:.8125rem; color:var(--muted); }
+.legend span { display:flex; align-items:center; gap:6px; }
+.legend i { width:16px; height:16px; border:1px solid #a9cbe4; background:#e4f0f9; }
+.legend i.exam { background:#fff3c4; border-color:#dfc36a; }
+.bar { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; margin-bottom:12px; }
+.bar form, .bar div { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+.bar :global(.input) { width:auto; }
+.agenda { display:none; }
+@media (max-width:60rem) {
+  .week:global(.sheet) { display:none; }
+  .agenda { display:block; }
+  .agenda section { margin-bottom:12px; }
+  .agenda h3 { padding:7px 10px; margin-bottom:5px; background:var(--band); color:var(--navy); font-size:.875rem; font-weight:700; }
+  .agenda h3.today { background:var(--blue); color:var(--surface); }
+  .agenda p { padding:2px 10px; font-size:.8125rem; color:var(--muted); }
+  .actions a { min-height:40px; display:inline-flex; align-items:center; }
+}

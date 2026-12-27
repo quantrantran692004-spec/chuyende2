@@ -59,7 +59,7 @@ export async function TodoList() {
     {groups.map(group => <section className="todo-group" key={group.title}>
       <h3>{group.title} <span className="chip chip-warn">{group.rows.length}</span></h3>
       <div className="table-scroll"><table className="table table-compact todo-table">
-        <thead className="sr-only"><tr><th>Lớp</th><th>Tên</th><th>Chi tiết</th><th>Thao tác</th></tr></thead>
+        <thead><tr><th>Mã lớp</th><th>Nội dung</th><th>Chi tiết</th><th>Thao tác</th></tr></thead>
         <tbody>{group.rows.slice(0, SHOWN).map(todo => row(todo, group.action))}</tbody>
       </table></div>
       {group.rows.length > SHOWN && (group.all ? <Link className="text-link" href={group.all}>Xem cả {group.rows.length} lớp</Link> :

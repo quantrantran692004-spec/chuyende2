@@ -1,83 +1,101 @@
-import { SearchSelect } from "@/components/common/SearchSelect";
-import { fetchAll } from "@/lib/common/fetch-all";
+/** Trang: /thoi-khoa-bieu — lịch học và lịch thi theo tuần. Quản trị lọc thêm theo giảng viên hoặc phòng. */
 import Form from "next/form";
 import Link from "next/link";
 import { Card, EmptyMessage, PageTitle } from "@/components/common/PageParts";
+import { SearchSelect } from "@/components/common/SearchSelect";
 import { TimeTabs } from "@/components/common/TimeTabs";
-import { WeekGrid } from "@/components/student/WeekGrid";
+import { WeekTable, type WeekItem } from "@/components/common/WeekTable";
+import styles from "@/components/common/week.module.css";
 import { requireUserForPage } from "@/lib/auth/current-user";
 import { myCourses } from "@/lib/common/courses";
-import { getVietnameseWeekday, WEEKDAY_NAMES } from "@/lib/common/format-display";
+import { fetchAll } from "@/lib/common/fetch-all";
+import { formatTime, getVietnameseWeekday } from "@/lib/common/format-display";
+import { shiftDays, showDay, weekOf, weekRange } from "@/lib/common/week";
+import { createAdminSupabaseClient } from "@/lib/supabase/admin-client";
 import { createServerSupabaseClient } from "@/lib/supabase/server-client";
 
-export default async function Timetable({searchParams}:{searchParams:Promise<{semester?:string;lecturer?:string;room?:string}>}) {
+type Search = { semester?: string; lecturer?: string; room?: string; tuan?: string };
+
+export default async function Timetable({ searchParams }: { searchParams: Promise<Search> }) {
   const user = await requireUserForPage();
   const db = await createServerSupabaseClient();
-  const courses = await myCourses(db,user);
+  const courses = await myCourses(db, user);
   const terms = Array.from(new Set(courses.map(c => c.semester)));
-  const { semester, lecturer = "", room = "" } = await searchParams;
+  const { semester, lecturer = "", room = "", tuan } = await searchParams;
   const selected = terms.find(term => term === semester) ?? terms[0];
-  const admin = user.role === "admin";
+  const week = weekOf(tuan);
+  const [from, to] = weekRange(week);
+  const admin = user.role === "admin", student = user.role === "student";
   // Quản trị thấy mọi lớp, nên cần lọc theo giảng viên hoặc phòng mới đọc được lịch.
   const [teachers, rooms] = admin ? await Promise.all([
-    fetchAll((a,b)=>db.from("profiles").select("id,full_name").eq("role","lecturer").eq("archived",false).order("full_name").order("id").range(a,b)),
+    fetchAll((a, b) => db.from("profiles").select("id,full_name").eq("role", "lecturer").eq("archived", false).order("full_name").order("id").range(a, b)),
     db.from("rooms").select("id,name").order("name"),
-  ]) : [[] as any[],{data:[]}];
+  ]) : [[] as any[], { data: [] as { id: string; name: string }[] }];
   const current = courses.filter(c => c.semester === selected);
-  const data = !current.length ? [] : await fetchAll((a,b) => {
-    const slots = db.from("course_schedules").select("id,course_id,weekday,start_period,periods,rooms(name),courses!inner(semester,archived,lecturer_id)").order("start_period").order("id").range(a,b);
-    if (!admin) return slots.in("course_id",current.map(c => c.id));
-    // Hàng trăm lớp thì lọc theo học kỳ, không liệt kê từng mã lớp trên địa chỉ.
-    let all = slots.eq("courses.semester",selected).eq("courses.archived",false);
-    if (lecturer) all = all.eq("courses.lecturer_id",lecturer);
-    if (room) all = all.eq("room_id",room);
-    return all;
-  });
-  const today = getVietnameseWeekday();
+  const ids = current.map(c => c.id);
+  const [slots, exams, names] = !current.length ? [[], [], null] : await Promise.all([
+    fetchAll<any>((a, b) => {
+      const all = db.from("course_schedules").select("id,course_id,weekday,start_period,periods,rooms(name),courses!inner(semester,archived,lecturer_id)").order("start_period").order("id").range(a, b);
+      if (!admin) return all.in("course_id", ids);
+      // Hàng trăm lớp thì lọc theo học kỳ, không liệt kê từng mã lớp trên địa chỉ.
+      let picked = all.eq("courses.semester", selected).eq("courses.archived", false);
+      if (lecturer) picked = picked.eq("courses.lecturer_id", lecturer);
+      if (room) picked = picked.eq("room_id", room);
+      return picked;
+    }),
+    fetchAll<any>((a, b) => {
+      const all = db.from("exams").select("id,course_id,exam_at,room,form,courses!inner(semester,archived,lecturer_id)").gte("exam_at", from).lt("exam_at", to).order("exam_at").order("id").range(a, b);
+      if (!admin) return all.in("course_id", ids);
+      let picked = all.eq("courses.semester", selected).eq("courses.archived", false);
+      if (lecturer) picked = picked.eq("courses.lecturer_id", lecturer);
+      // Phòng thi là chữ gõ tay, nên so theo tên phòng.
+      if (room) picked = picked.eq("room", rooms.data?.find(r => r.id === room)?.name ?? "");
+      return picked;
+    }),
+    // Sinh viên không đọc được hồ sơ giảng viên; máy chủ chỉ lấy tên của các lớp đang học.
+    student ? createAdminSupabaseClient().from("courses").select("id,profiles!courses_lecturer_id_fkey(full_name)").in("id", ids) : null,
+  ]);
+  const teacherOf = new Map((names?.data as any[] ?? []).map(row => [row.id, row.profiles?.full_name as string | undefined]));
+  const about = (courseId: string) => {
+    const c = courses.find(course => course.id === courseId);
+    return { title: c?.subjects?.name ?? "", code: c?.code ?? "", teacher: teacherOf.get(courseId), ...(student ? { href: "/lop/" + courseId } : {}) };
+  };
+  const items: WeekItem[] = [
+    ...slots.map((slot: any): WeekItem => ({ kind: "lesson", id: slot.id, weekday: slot.weekday, start: slot.start_period, periods: slot.periods,
+      room: slot.rooms?.name || "Chưa xếp", ...about(slot.course_id), ...(student ? {} : { actions: [
+        { label: "Vào lớp", href: "/giang-vien/lop/" + slot.course_id },
+        { label: "Tạo buổi QR", href: `/giang-vien/buoi/moi?course=${slot.course_id}` },
+        { label: "Sửa lịch", href: `/giang-vien/lop/${slot.course_id}/lich` },
+      ] }) })),
+    ...exams.map((exam: any): WeekItem => ({ kind: "exam", id: exam.id, weekday: getVietnameseWeekday(new Date(exam.exam_at)), time: formatTime(exam.exam_at), form: exam.form,
+      room: exam.room, ...about(exam.course_id), ...(student ? {} : { actions: [{ label: "Sửa lịch thi", href: `/giang-vien/lop/${exam.course_id}/lich` }] }) })),
+  ];
+  const go = (date: string) => "/thoi-khoa-bieu?" + new URLSearchParams({ semester: selected ?? "", ...(lecturer && { lecturer }), ...(room && { room }), ...(date && { tuan: date }) });
+
   return <>
-    <PageTitle title={admin ? "Lịch theo phòng và giảng viên" : "Thời khóa biểu"} note={admin ? "Để tra phòng trống và lịch dạy. Thêm hoặc sửa lịch thì mở lớp, vào tab Lịch." : undefined} actions={user.role === "lecturer" && <Link className="btn-outline" href="/giang-vien/lop">Sửa lịch trong từng lớp</Link>}/>
+    <PageTitle title={admin ? "Lịch theo phòng và giảng viên" : "Thời khóa biểu"} note={admin ? "Để tra phòng trống và lịch dạy. Thêm hoặc sửa lịch thì mở lớp, vào tab Lịch." : undefined}
+      actions={user.role === "lecturer" && <Link className="btn-outline" href="/giang-vien/lop">Sửa lịch trong từng lớp</Link>} />
     <TimeTabs />
-    {admin && <Form action="" className="mb-4 flex flex-wrap items-center gap-3">
-      <input type="hidden" name="semester" value={selected ?? ""}/>
-      <div className="min-w-0 basis-64"><SearchSelect name="lecturer" key={lecturer} defaultValue={lecturer} label="Giảng viên" placeholder="Gõ tên giảng viên" emptyLabel="Mọi giảng viên" options={teachers.map(t => ({ value: t.id, label: t.full_name }))} /></div>
-      <select className="input max-w-48" name="room" aria-label="Phòng" defaultValue={room}><option value="">Mọi phòng</option>{rooms.data?.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}</select>
-      <button className="btn-outline">Lọc</button>
-    </Form>}
-    <div className="flex flex-wrap gap-2 mb-5">
-      {terms.map(t => <Link key={t} className={t === selected ? "btn-primary" : "btn-outline"} href={"/thoi-khoa-bieu?" + new URLSearchParams({semester:t,lecturer,room})}>Học kỳ {t}</Link>)}
-    </div>
-    {!admin ? (data.length ? <WeekGrid today={today} slots={data.map((slot:any) => {
-      const c = courses.find(c => c.id === slot.course_id);
-      return {
-        id: slot.id, weekday: slot.weekday, start: slot.start_period, periods: slot.periods,
-        title: c?.subjects?.name ?? "", code: c?.code ?? "", room: slot.rooms?.name || "Chưa xếp phòng",
-        ...(user.role === "student" ? { href: "/lop/" + slot.course_id } : { actions: [
-          { label: "Vào lớp", href: "/giang-vien/lop/" + slot.course_id },
-          { label: "Tạo buổi QR", href: `/giang-vien/buoi/moi?course=${slot.course_id}` },
-          { label: "Sửa lịch", href: `/giang-vien/lop/${slot.course_id}/lich` },
-        ] }),
-      };
-    })}/> : <Card><EmptyMessage>Chưa có lịch học trong học kỳ này.</EmptyMessage></Card>) :
-    <Card title="Lịch học hằng tuần">
-      {data.length ? <div className="timetable">
-        {WEEKDAY_NAMES.slice(2).map((day,index) => {
-          const slots = data.filter(s => s.weekday === index + 2);
-          return <section key={day} className={today === index+2 ? "today" : ""}>
-            <h3>{day}</h3>
-            {!slots.length && <p className="text-slate-500 text-sm">Trống</p>}
-            {slots.map((slot:any) => {
-              const c = courses.find(c => c.id === slot.course_id);
-              return <div className="time-slot" key={slot.id}>
-                <span>Tiết {slot.start_period}–{slot.start_period+slot.periods-1}</span>
-                <strong>{c?.subjects?.name}</strong>
-                <small><Link className="text-link" prefetch={false} href={"/giang-vien/lop/" + slot.course_id}>{c?.code}</Link></small><small>{slot.rooms?.name || "Chưa xếp phòng"}</small>
-                <Link className="text-link" href={`/giang-vien/buoi/moi?course=${slot.course_id}`}>Tạo buổi QR</Link>
-                <Link className="text-link block" prefetch={false} href={`/giang-vien/lop/${slot.course_id}/lich`}>Sửa lịch</Link>
-              </div>;
-            })}
-          </section>;
-        })}
-      </div> : <EmptyMessage>Chưa có lịch học trong học kỳ này.</EmptyMessage>}
-    </Card>}
+    <Card main title={`Lịch tuần ${showDay(week[0])} – ${showDay(week[6])}`}>
+      <div className={styles.bar}>
+        <Form action="">
+          {tuan && <input type="hidden" name="tuan" value={week[0]} />}
+          <select className="input" name="semester" aria-label="Học kỳ" key={selected} defaultValue={selected}>
+            {terms.map(term => <option key={term} value={term}>Học kỳ {term}</option>)}
+          </select>
+          {admin && <>
+            <div className="min-w-0 basis-64"><SearchSelect name="lecturer" key={"gv" + lecturer} defaultValue={lecturer} label="Giảng viên" placeholder="Gõ tên giảng viên" emptyLabel="Mọi giảng viên" options={teachers.map(t => ({ value: t.id, label: t.full_name }))} /></div>
+            <select className="input" name="room" aria-label="Phòng" key={"p" + room} defaultValue={room}><option value="">Mọi phòng</option>{rooms.data?.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}</select>
+          </>}
+          <button className="btn-outline">Xem</button>
+        </Form>
+        <div>
+          <Link className="btn-outline" href={go(shiftDays(week[0], -7))}>‹ Tuần trước</Link>
+          <Link className="btn-outline" href={go("")}>Tuần này</Link>
+          <Link className="btn-outline" href={go(shiftDays(week[0], 7))}>Tuần sau ›</Link>
+        </div>
+      </div>
+      {terms.length ? <WeekTable week={week} items={items} /> : <EmptyMessage>Chưa có lớp học nào.</EmptyMessage>}
+    </Card>
   </>;
 }

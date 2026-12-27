@@ -16,8 +16,8 @@ export type Person = {
 };
 type Picked = Target;
 
-export function AccountTable({ role, people, total, filters, sorting, size, courses, classSizes }: {
-  role: AccountRole; people: Person[]; total: number; filters: Record<string, string>;
+export function AccountTable({ role, people, start, total, filters, sorting, size, courses, classSizes }: {
+  role: AccountRole; people: Person[]; /** Số người ở các trang trước, để đánh số thứ tự. */ start: number; total: number; filters: Record<string, string>;
   sorting: { sort?: string; dir?: string }; size: string; courses: Option[];
   /** Có thì bảng chia nhóm theo lớp hành chính: tên lớp → số người. */
   classSizes?: Record<string, number>;
@@ -135,23 +135,25 @@ export function AccountTable({ role, people, total, filters, sorting, size, cour
       <table className="table table-compact table-select">
         <thead><tr>
           <th><input type="checkbox" aria-label="Chọn cả trang" checked={pageAll} disabled={busy} onChange={e => toggle(people, e.target.checked)} /></th>
-          {column("name", "Họ tên")}
+          <th>STT</th>
           {student && column("code", "Mã ĐTC")}
+          {column("name", "Họ và tên")}
           {column("email", "Email")}
           {student ? showClass && column("class", "Lớp hành chính") : column("faculty", "Khoa")}
           {student ? <><th>Lớp học phần</th><th>Thiết bị</th></> : <><th>Điện thoại</th><th>Lớp đang dạy</th></>}
           {column("new", "Tài khoản")}
-          <th><span className="sr-only">Thao tác</span></th>
+          <th>Thao tác</th>
         </tr></thead>
         <tbody>{people.map((p, i) => <Fragment key={p.id}>
           {classSizes && (i === 0 || (people[i - 1].className || NO_CLASS) !== (p.className || NO_CLASS)) && <tr className="group-row">
-            <th colSpan={8}><span>{p.className ? "Lớp " + p.className : "Chưa ghi lớp hành chính"} ({classSizes[p.className || NO_CLASS]} sinh viên)</span>
+            <th colSpan={9}><span>{p.className ? "Lớp " + p.className : "Chưa ghi lớp hành chính"} ({classSizes[p.className || NO_CLASS]} sinh viên)</span>
               <Link className="text-link" prefetch={false} href={path + queryString({ ...filters, lop: p.className || NO_CLASS })}>Mở lớp này</Link></th>
           </tr>}
           <tr className="open-row" onClick={event => openRow(event, () => router.push(path + "/" + p.id))}>
           <td><input type="checkbox" aria-label={"Chọn " + p.name} checked={picked.has(p.id)} disabled={busy} onChange={e => toggle([p], e.target.checked)} /></td>
-          <td><Link className="text-link" prefetch={false} href={path + "/" + p.id}>{p.name}</Link></td>
+          <td className="text-center">{start + i + 1}</td>
           {student && <td><span className="copy-line">{p.code}{p.code && <CopyButton value={p.code} what={"mã của " + p.name} />}</span></td>}
+          <td><Link className="text-link" prefetch={false} href={path + "/" + p.id}>{p.name}</Link></td>
           <td>{p.email && <span className="copy-line">{p.email}<CopyButton value={p.email} what={"email của " + p.name} /></span>}</td>
           {(showClass || !student) && <td>{(student ? p.className : p.faculty) || "—"}</td>}
           {student ? <>
