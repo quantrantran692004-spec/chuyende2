@@ -44,6 +44,9 @@
 - **Bài tập** cho phép giảng viên giao bài và đọc bài nộp theo lớp. Sinh viên nộp văn bản hoặc liên kết, sửa trước hạn. Cơ sở dữ liệu kiểm tra hạn nộp và phân quyền xem.
 - Trang **Sinh viên** và **Giảng viên** hỗ trợ tìm theo tên, email hoặc mã ĐTC, sửa hồ sơ, ảnh và cấp lại mật khẩu tạm. **Quên mật khẩu** dùng Supabase Auth, mở liên kết email bằng trình duyệt đã yêu cầu.
 - **Trợ lý** có tra cứu nội bộ về lịch hôm nay, hạn bài, số lượt chuyên cần và cách điểm danh. Khi quản trị cấu hình nhà cung cấp trong **Cấu hình AI**, ứng dụng gửi câu hỏi, hướng dẫn theo vai trò và dữ liệu tóm tắt cho mô hình. Trợ lý không nhận ảnh tự động và không có quyền ghi điểm danh. Không nhập thông tin riêng tư vào câu hỏi.
+- **Xin phép vắng:** sinh viên mở lớp, chọn buổi đã chốt đang ghi vắng và gửi lý do. Giảng viên duyệt ở tab **Điểm danh** của lớp; chấp nhận thì buổi đó thành có phép.
+- Tab **Điểm** hiện số buổi vắng của từng sinh viên và cho **Dán điểm từ Excel**.
+- Quản trị xem sinh viên vắng quá 20% toàn trường ở **Tổng quan → Sinh viên vắng nhiều** (có xuất Excel). Cuối học kỳ, **Danh mục → Học kỳ → Kết thúc học kỳ** lưu trữ mọi lớp của kỳ đó, khôi phục lại được.
 - Giao diện đã bỏ học phí, đăng ký học phần, đánh giá và dịch vụ hành chính. Các bảng dữ liệu cũ được giữ nguyên khi nâng cấp.
 
 ## Phát triển và triển khai
