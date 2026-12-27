@@ -26,7 +26,7 @@ export async function createSearch() {
       if (!row.item) jobs.set(row.job, Math.max(jobs.get(row.job) ?? -1, score));
       else if (score > (best.get(row.item)?.score ?? -1)) best.set(row.item, { item: row.item, text: row.text, score });
     }
-    const matches = [...best.values()].sort((a, b) => b.score - a.score).slice(0, 3);
-    return { matches, jobs, job: Math.max(...jobs.values()) };
+    const all = [...best.values()].sort((a, b) => b.score - a.score);
+    return { matches: all.slice(0, 3), all, jobs, job: Math.max(...jobs.values()) };
   };
 }

@@ -1,19 +1,40 @@
-import { createSearch } from "@/lib/chatbot/brain/semantic/search";
-import { situations as fifth } from "../../tests/cau-la/5";
-import { situations as sixth } from "../../tests/cau-la/6";
-import { situations as seventh } from "../../tests/cau-la/7";
-import { situations as eighth } from "../../tests/cau-la/8";
+/** npm run model:measure. Đo cả đường trả lời (bộ luật rồi E5) bằng bộ câu lạ 10. */
+import { ruled } from "@/lib/chatbot/brain";
+import { semanticFix, semanticHelp } from "@/lib/chatbot/brain/semantic";
+import { situations as taught } from "@/lib/chatbot/brain/situations";
+import { understand } from "@/lib/chatbot/brain/understand";
+import type { UserRole } from "@/lib/auth/current-user";
+import { jobs, others, outside, situations } from "../../tests/cau-la/10";
+import { world } from "../../tests/the-gioi-thu";
 
-const search = await createSearch();
-for (const group of [fifth, sixth, seventh, eighth]) {
-  let hit = 0, top3 = 0;
-  const start = performance.now();
-  for (const [role, text, wanted] of group) {
-    const { matches, jobs } = await search(text, role);
-    const ranking = [...matches.map(({ item, score }) => ({ label: item.text, score })),
-      ...Array.from(jobs, ([label, score]) => ({ label, score }))].sort((a, b) => b.score - a.score);
-    if (wanted.test(ranking[0].label)) hit++;
-    if (ranking.slice(0, 3).some(m => wanted.test(m.label))) top3++;
-  }
-  console.log("Kết quả", group.length, hit, top3, Math.round((performance.now() - start) / group.length), "ms/câu");
+async function ask(role: UserRole, text: string) {
+  const reading = await understand(text, world(role));
+  const rule = reading.kind === "say" ? reading.said.text : reading.kind === "unknown" ? "" : `${reading.skill.id} ${reading.kind === "run" ? reading.note ?? "" : ""}`;
+  if (reading.kind !== "unknown") return { rule, final: (await semanticFix(text, role, ruled(reading)))?.text ?? rule, asks: [] };
+  const help = await semanticHelp(text, role, reading.asks);
+  return { rule, final: help?.answer?.text ?? "", asks: help?.asks ?? reading.asks };
 }
+const clip = (text: string) => text.slice(0, 60).replace(/\n/g, " ") || "hỏi lại";
+
+let before = 0, right = 0, offered = 0;
+for (const [role, text, wanted] of situations) {
+  const { rule, final, asks } = await ask(role, text);
+  if (wanted.test(rule)) before++;
+  if (wanted.test(final)) right++;
+  else if (!final && asks.some(q => taught.some(s => wanted.test(s.text) && s.examples.toLowerCase().split("|").includes(q.toLowerCase())))) offered++;
+  else console.log("SAI", role, "·", text, "→", clip(final), wanted.test(rule) ? "(bộ luật đúng)" : "");
+}
+console.log(`Tình huống: riêng bộ luật ${before}/${situations.length}, thêm E5 ${right}/${situations.length}, có trong gợi ý để bấm ${offered}`);
+let cut = 0;
+for (const [role, text] of jobs) {
+  const { rule, final } = await ask(role, text);
+  if (rule !== final) { cut++; console.log("CHEN VÀO VIỆC", role, "·", text, "→", clip(final), "| luật:", clip(rule)); }
+}
+console.log(`Câu giao việc bị E5 chen vào: ${cut}/${jobs.length}`);
+let ruleBad = 0, bad = 0;
+for (const [role, text] of others) {
+  const { rule, final } = await ask(role, text);
+  if (rule && !outside.test(rule)) ruleBad++;
+  if (final && !outside.test(final)) { bad++; console.log("LẠC ĐỀ", role, "·", text, "→", clip(final)); }
+}
+console.log(`Chuyện ngoài web trả lời lạc đề: riêng bộ luật ${ruleBad}/${others.length}, thêm E5 ${bad}/${others.length}`);

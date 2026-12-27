@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createSearch } from "@/lib/chatbot/brain/semantic/search";
 
 const search = await createSearch().catch(async () => {
-  console.log("Chuẩn bị lại E5 từ bản gốc đã ghim.");
+  console.log("Câu mẫu đã đổi, lập lại chỉ mục E5.");
   await import("./prepare");
   return createSearch();
 });

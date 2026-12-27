@@ -6,7 +6,7 @@
  */
 import { toolsFor } from "@/lib/chatbot/agent";
 import { answer, plainError } from "@/lib/chatbot/brain/answers";
-import { semanticHelp } from "@/lib/chatbot/brain/semantic";
+import { type Ruled, semanticFix, semanticHelp } from "@/lib/chatbot/brain/semantic";
 import { samples } from "@/lib/chatbot/brain/guide";
 import { type Memory, type Option, type Reading, READ_ONLY, understand, type World } from "@/lib/chatbot/brain/understand";
 import { readList } from "@/lib/chatbot/brain/list";
@@ -196,6 +196,12 @@ export async function think(ctx: AssistantContext, text: string, memory: Memory,
       said.push(near.length ? `Mình chưa chắc hiểu đúng câu "${clip(part)}". Có phải bạn cần một trong các ý này?` : `Câu "${clip(part)}" mình chưa có dữ liệu để trả lời đúng, nên không đoán bừa. Bạn thử nói rõ việc cần làm kèm tên lớp hoặc tên người, hoặc chọn một việc mình làm được ngay:`);
       return done(near.length ? near : samples(world.role));
     }
+    // Câu lạ dễ bị bộ luật bắt nhầm theo một vài từ: hỏi lại mô hình nhỏ khi câu đứng riêng, không nối tiếp việc trước.
+    if (!said.length && parts.length === 1 && !memory.ask && alone(reading)) {
+      const better = await semanticFix(part.trim(), world.role, ruled(reading));
+      if (better && backup) { backup.notes.push(better.text); return null; }
+      if (better) return { text: better.text, links: better.links ?? [], choices: better.choices, memory: { last: state.last } };
+    }
     if (reading.kind === "say") {
       if (backup && reading.said.fact && !memory.ask && parts.length === 1 && part.trim().split(/\s+/).length >= SHORT) {
         backup.notes.push([reading.said.text, ...(reading.said.links ?? []).map(item => `[${item.label}](${item.href})`)].join("\n"));
@@ -232,6 +238,10 @@ export async function think(ctx: AssistantContext, text: string, memory: Memory,
   }
   return done();
 }
+
+export const ruled = (reading: Reading): Ruled => reading.kind === "say" ? { said: reading.said.text } : reading.kind === "unknown" ? {} : { job: reading.skill.id, said: reading.kind === "run" ? reading.note : undefined };
+/** Bộ luật hiểu câu này mà không dựa vào việc trước. Lời khuyên lúc nguy hiểm thì không bao giờ thay. */
+const alone = (reading: Reading) => !reading.resumed && !(reading.kind === "say" ? reading.cancelled || reading.said.text.includes("**115**") : reading.kind === "run" ? reading.fixes : reading.kind === "ask" && reading.again);
 
 const clip = (text: string) => text.length > 80 ? text.slice(0, 80) + "…" : text;
 

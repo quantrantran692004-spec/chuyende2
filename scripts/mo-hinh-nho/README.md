@@ -1,25 +1,44 @@
-# Tìm câu gần nghĩa bằng E5
+# Mô hình nhỏ E5 của trợ lý
 
-Bộ luật tiếng Việt xử lý trước. Có gắn key AI thì câu hỏi và câu chưa hiểu gửi tới AI đó trước; key lỗi, hết lượt hoặc không có key thì mới tới E5. Nếu còn một câu chưa hiểu, không phải câu trả lời cho bước đang hỏi dở và dài từ 3 từ tới 400 ký tự, máy chủ chạy [multilingual-e5-small](https://huggingface.co/Xenova/multilingual-e5-small) bằng ONNX Runtime Web (WASM). Không tải trọng số về trình duyệt và không gửi câu hỏi đến Hugging Face.
+`model-e5/model.onnx` là [multilingual-e5-small](https://huggingface.co/intfloat/multilingual-e5-small) (giấy phép MIT) đã huấn luyện thêm bằng câu mẫu của web này, rút bảng từ còn 26.233 token và nén 8 bit, khoảng 32 MB. Mô hình chạy trên máy chủ web bằng ONNX Runtime Web (WASM), không cần key và không gửi câu hỏi ra ngoài.
 
-Mô hình so câu hỏi với các câu mẫu theo vai trò. Các mẫu giao việc chỉ dùng để phát hiện khả năng nhầm với lệnh. Khi độ tương đồng từ 0,915 và hơn ý đứng sau ít nhất 0,026, trợ lý có thể trả lời bằng nội dung hướng dẫn sẵn có. E5 không được gọi công cụ, kể cả tra cứu. Nếu chưa chắc, trợ lý gợi ý để người dùng chọn. Khi thiếu tệp, chỉ mục lỗi hoặc WASM không chạy được, trợ lý bỏ qua E5 và thử lại sau một phút.
+Mô hình không viết câu trả lời. Nó tìm câu mẫu gần nghĩa nhất rồi đưa ra hướng dẫn có sẵn của tình huống đó. Nó không gọi công cụ, không đọc hay sửa dữ liệu.
 
-## Chạy trên máy
+## Khi nào dùng
 
-Sau `npm ci`, chạy các lệnh sau từ thư mục dự án.
+1. Bộ luật chưa hiểu câu: E5 trả lời nếu chắc, không thì đưa vài ý gần giống để bấm (`semanticHelp`).
+2. Bộ luật đã hiểu theo một ý, câu đứng riêng và từ 4 từ: E5 trả lời thay khi thấy câu giống một tình huống hơn hẳn cách hiểu của bộ luật và mọi câu giao việc (`semanticFix`). Lời khuyên lúc nguy hiểm không bao giờ bị thay.
+3. Có gắn key AI thì câu hỏi gửi tới AI đó trước.
 
-1. `npm run model:prepare` tải bản gốc đã ghim phiên bản và kiểm tra SHA-256. Tệp gốc nằm trong `.e5/`. Lệnh giữ các token của câu mẫu, các đoạn ngắn và từ tiếng Việt, thu bảng từ xuống 25.988 token và tạo chỉ mục cho 1.973 câu mẫu. Chỉ mục dùng nội dung trong mã nguồn, không đọc cơ sở dữ liệu. Chạy lại sau khi đổi câu mẫu.
-2. `npm run model:check` kiểm tra tải mô hình và tìm ý theo cả ba vai trò. Nếu thiếu tệp hoặc câu mẫu đã đổi, lệnh chuẩn bị lại chỉ mục. Vercel chạy bước này trước khi build.
-3. `npm run model:measure` đo riêng khả năng xếp hạng của E5. `npm test` kiểm tra bộ luật và các trường hợp không được phép tự xử lý.
-4. `npm run dev` hoặc `npm run build` sau khi chuẩn bị. Thư mục `model-e5/` gồm mô hình ONNX khoảng 32,3 MB, bộ tách từ và chỉ mục. Next.js đóng gói các tệp này với `/api/chat`. Hai thư mục chứa dữ liệu mô hình đều được Git bỏ qua.
+Thiếu tệp, chỉ mục lỗi hoặc WASM không chạy được thì trợ lý chỉ dùng bộ luật và thử lại sau một phút. Ngưỡng nằm ở đầu `lib/chatbot/brain/semantic/index.ts`.
 
-## Kết quả trên máy thử
+## Dạy thêm
 
-| Bộ câu | Đúng ý đầu | Đúng trong 3 ý đầu |
-| --- | ---: | ---: |
-| 5 | 95/126 | 111/126 |
-| 6 | 69/114 | 94/114 |
-| 7 | 69/97 | 85/97 |
-| 8 | 15/28 | 20/28 |
+- Thêm câu cho tình huống đã có: `lib/chatbot/brain/semantic/taught.ts`, rồi `npm run model:prepare`. Không cần huấn luyện lại, câu mới dùng được ngay.
+- Thêm tình huống mới: `lib/chatbot/brain/situations/`.
+- `npm run model:check` lập lại chỉ mục khi câu mẫu đã đổi. Vercel chạy bước này trước khi build.
+- `npm run model:measure` đo bằng bộ 10 trong `tests/cau-la`. Đừng chép câu của bộ này vào câu dạy.
 
-Các số trên đo mô hình rút gọn riêng lẻ, không tính bộ luật và không áp ngưỡng trả lời. So với 238/337 câu đúng ý đầu trong lần thử E5 đầy đủ ở nhánh `tro-ly-mo-hinh`, bản rút gọn đạt 233/337 trên bộ 5–7. Bộ 8 dùng để chỉnh luật và kiểm tra hồi quy. Các bộ này không đại diện cho độ chính xác với câu hỏi hoàn toàn mới.
+## Huấn luyện lại
+
+Chỉ cần khi đã thêm vài trăm câu. Python cần `torch`, `transformers`, `onnx`, `onnxruntime`. Máy 4 nhân, không có GPU mất khoảng 25 phút.
+
+```
+npm run model:data -- data.json
+python scripts/mo-hinh-nho/train.py full 1700 5e-5 data.json <thư mục e5 gốc> <thư mục ra>
+python scripts/mo-hinh-nho/xuat.py data.json <thư mục ra> model-e5
+```
+
+Đổi `MODEL` trong `lib/chatbot/brain/semantic/bank.ts` rồi chạy `npm run model:check`.
+
+## Kết quả
+
+Bộ 10 gồm câu nói vòng, khó hơn câu thường gặp.
+
+| | Riêng bộ luật | Thêm E5 lượt 1 | Thêm E5 lượt 2 |
+| --- | ---: | ---: | ---: |
+| Tình huống trả lời đúng | 16/50 | 28/50 | 35/50 |
+| Câu giao việc bị chen vào | | 0/36 | 0/36 |
+| Chuyện ngoài web bị trả lời lạc đề | 2/12 | 1/12 | 1/12 |
+
+Câu dạy lượt 2 được viết sau khi đã xem lỗi lượt 1 trên bộ 10, nên 35/50 có thể cao hơn thực tế. Muốn đo khách quan lần sau thì viết bộ câu mới.
