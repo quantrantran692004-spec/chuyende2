@@ -17,6 +17,7 @@ vi.mock("@/lib/supabase/admin-client", () => ({
   createAdminSupabaseClient: () => ({
     from: (table: string) => {
       if (table === "class_sessions") return {
+        select: () => ({ eq() { return this; }, lte() { return this; }, neq: async () => ({ data: [], error: null }) }),
         insert: (row: unknown) => {
           mocks.insert(row);
           return { select: () => ({ single: async () => ({ data: { id: "new-session" }, error: null }) }) };

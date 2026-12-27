@@ -20,6 +20,12 @@ import { createErrorResponse, requireUserForApi } from "@/lib/auth/current-user"
 import { scanRequestSchema } from "@/lib/common/validation-schemas";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin-client";
 
+const ALREADY_MARKED: Record<string, string> = {
+  present: "Bạn đã điểm danh buổi này rồi",
+  suspect: "Lượt quét trước đã được ghi nhận, đang chờ giảng viên duyệt",
+  absent: "Giảng viên đã ghi vắng cho bạn ở buổi này. Hãy gặp giảng viên nếu chưa đúng.",
+  excused: "Giảng viên đã ghi bạn nghỉ có phép ở buổi này",
+};
 
 export async function POST(request: Request) {
   try {
@@ -76,7 +82,7 @@ export async function POST(request: Request) {
     if (existingAttendance) {
       const { error } = await adminDatabase.from("scan_logs").update({ session_id: sessionId, reason: "Lượt quét trùng" }).eq("id", logId);
       if (error) throw error;
-      return Response.json({ result: existingAttendance.status, message: "Bạn đã điểm danh buổi này rồi", scannedAt: existingAttendance.scanned_at, alreadyScanned: true });
+      return Response.json({ result: existingAttendance.status, message: ALREADY_MARKED[existingAttendance.status] ?? ALREADY_MARKED.present, scannedAt: existingAttendance.scanned_at, alreadyScanned: true });
     }
 
     // ----- Bước 6: thiết bị -----

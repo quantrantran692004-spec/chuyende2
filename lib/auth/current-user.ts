@@ -92,6 +92,17 @@ export async function requireUserForApi(allowedRoles?: UserRole[]): Promise<User
   return profile;
 }
 
+/** Tên ô nhập để báo đúng chỗ sai thay vì một câu chung chung. */
+const FIELD_NAMES: Record<string, string> = {
+  name: "tên (ít nhất 2 ký tự)", code: "mã (ít nhất 2 ký tự)", semester: "học kỳ", email: "địa chỉ email", studentCode: "mã ĐTC",
+  className: "lớp hành chính", birthday: "ngày sinh", phone: "số điện thoại", faculty: "khoa",
+  temporaryPassword: "mật khẩu tạm (10–72 ký tự)", password: "mật khẩu (10–72 ký tự)", credits: "số tín chỉ (1–10)",
+  capacity: "sĩ số (1–1000)", title: "tiêu đề", body: "nội dung", instructions: "yêu cầu bài tập", content: "nội dung bài làm",
+  note: "lý do (3–500 ký tự)", reason: "lý do (3–500 ký tự)", weekday: "ngày học", start: "tiết bắt đầu (1–15)", periods: "số tiết (1–6)",
+  examAt: "ngày giờ thi", dueAt: "hạn nộp", room: "phòng", form: "hình thức", lecturerId: "giảng viên", subjectId: "học phần", roomId: "phòng học",
+  processScore: "điểm quá trình (0–10)", examScore: "điểm thi (0–10)", durationMinutes: "số phút mở (1–240)", rotateSeconds: "chu kỳ đổi mã (5–60 giây)",
+};
+
 /**
  * Đổi một lỗi bất kỳ thành câu trả lời JSON cho trình duyệt.
  * Lỗi lạ (không phải HttpError) chỉ ghi vào log server, không lộ chi tiết ra ngoài.
@@ -104,7 +115,9 @@ export function createErrorResponse(error: unknown) {
   // Lỗi kiểm tra dữ liệu của thư viện zod có thuộc tính "issues"
   const isValidationError = error !== null && typeof error === "object" && "issues" in error;
   if (isValidationError) {
-    return Response.json({ code: 400, message: "Dữ liệu gửi lên không hợp lệ" }, { status: 400 });
+    const field = (error as { issues?: { path?: unknown[] }[] }).issues?.[0]?.path?.find((part) => typeof part === "string" && part in FIELD_NAMES);
+    const message = field ? `Kiểm tra lại: ${FIELD_NAMES[field as string]}.` : "Dữ liệu gửi lên không hợp lệ";
+    return Response.json({ code: 400, message }, { status: 400 });
   }
 
   if (error instanceof SyntaxError) return Response.json({ message: "Nội dung gửi lên không hợp lệ" }, { status: 400 });

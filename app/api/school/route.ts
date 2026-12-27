@@ -3,6 +3,7 @@ import { canManage, schoolAction, DEVICE_REQUEST_PREFIX } from "@/lib/common/sch
 import { createAdminSupabaseClient } from "@/lib/supabase/admin-client";
 import { cleanCode, codeKey } from "@/lib/common/codes";
 import { fetchAll } from "@/lib/common/fetch-all";
+import { findClash } from "@/lib/common/schedule-clash";
 
 const courseList = () => fetchAll<{id:string;code:string;semester:string;archived:boolean}>((from,to)=>
   createAdminSupabaseClient().from("courses").select("id,code,semester,archived").order("id").range(from,to));
@@ -36,7 +37,11 @@ async function freeSubjectCode(code:string,selfId?:string) {
   return cleanCode(code);
 }
 
-function check(error: { code: string } | null) {
+function check(error: { code: string; message?: string } | null) {
+  // Sửa hoặc gỡ một dòng không còn (đã xóa, đã mở, đã đổi) thì báo rõ thay vì "Lỗi máy chủ".
+  if (error?.code === "PGRST116") throw new HttpError(404, "Mục này không còn hoặc trạng thái đã đổi. Hãy tải lại trang.");
+  if (error?.code === "42501") throw new HttpError(403, "Bạn không phụ trách lớp này hoặc lớp đã lưu trữ.");
+  if (error?.code === "23503" && error.message?.startsWith("insert or update")) throw new HttpError(409, "Mục đã chọn không còn. Hãy tải lại trang rồi chọn lại.");
   if(error?.code==="23503" || (error as any)?.message==="has_history") throw new HttpError(409,"Không thể gỡ vì đang sử dụng hoặc đã có lịch sử. Hãy chốt buổi đang mở hoặc lưu trữ lớp.");
   if (error?.code === "23505") throw new HttpError(409, "Dữ liệu đã tồn tại. Hãy kiểm tra mã hoặc lịch.");
   if (error?.code === "P0001") throw new HttpError(409, "Đã hết hạn hoặc bạn không còn trong lớp.");
@@ -66,8 +71,10 @@ export async function POST(request: Request) {
       if (!payload.length || payload.length>25) throw new HttpError(400,"Lô nhập không hợp lệ.");
       if(actor.role==="student")throw new HttpError(403,"Không có quyền nhập.");
       const results: {ok:boolean;message:string}[]=[];
-      for(let i=0;i<payload.length;i+=4) {
-        const chunk=await Promise.all(payload.slice(i,i+4).map(async row=>{
+      // Tạo lớp phải lần lượt: dòng sau mới thấy được mã lớp và học kỳ của dòng trước.
+      const step=payload.some(row=>row?.action==="batchClass")?1:4;
+      for(let i=0;i<payload.length;i+=step) {
+        const chunk=await Promise.all(payload.slice(i,i+step).map(async row=>{
           try {
             if (!["student","lecturer","enroll","batchClass","roster","newStudent","reissue","archive"].includes(row?.action)) throw new HttpError(400,"Sai loại dữ liệu.");
             const response=await handle(schoolAction.parse(row),actor);
@@ -88,6 +95,12 @@ async function unchanged(table:"exams"|"assignments",column:"exam_at"|"due_at",i
   check(error);
   const saved=(data as Record<string,string>|null)?.[column];
   return !!saved && Math.floor(Date.parse(saved)/60000)===Math.floor(Date.parse(value)/60000);
+}
+
+/** Báo rõ trùng với lớp nào để người dùng biết chỗ cần sửa. */
+async function rejectClash(...args:Parameters<typeof findClash>) {
+  const clash=await findClash(...args);
+  if(clash) throw new HttpError(409,clash);
 }
 
 async function handle(input:ReturnType<typeof schoolAction.parse>,actor:Awaited<ReturnType<typeof requireUserForApi>>) {
@@ -140,6 +153,10 @@ async function handle(input:ReturnType<typeof schoolAction.parse>,actor:Awaited<
         .eq("role","lecturer").eq("archived",false).maybeSingle();
       check(teacher.error);
       if(!teacher.data) throw new HttpError(404,"Tài khoản giảng viên không còn hoạt động.");
+      const target=await db.from("courses").select("semester").eq("id",input.courseId).eq("archived",false).maybeSingle();
+      check(target.error);
+      if(!target.data) throw new HttpError(409,"Không tìm thấy lớp đang hoạt động.");
+      await rejectClash(db,{courseId:input.courseId,semester:target.data.semester,lecturerId:teacher.data.id});
       const saved=await db.from("courses").update({lecturer_id:teacher.data.id})
         .eq("id",input.courseId).eq("archived",false).select("code").maybeSingle();
       check(saved.error);
@@ -202,9 +219,9 @@ async function handle(input:ReturnType<typeof schoolAction.parse>,actor:Awaited<
     if(input.action==="staff" || input.action==="archive"){
       if(actor.role!=="admin") throw new HttpError(403,"Chỉ quản trị.");
       if(input.action==="archive" && input.state==="yes"){
-        const teaching=await db.from("courses").select("id").eq("lecturer_id",input.profileId).limit(1);
+        const teaching=await db.from("courses").select("id").eq("lecturer_id",input.profileId).eq("archived",false).limit(1);
         check(teaching.error);
-        if(teaching.data?.length) throw new HttpError(409,"Cần phân công lại các lớp trước khi xóa giảng viên.");
+        if(teaching.data?.length) throw new HttpError(409,"Cần phân công lại các lớp đang hoạt động trước khi khóa giảng viên.");
       }
       check((await db.from("profiles").update(input.action==="staff"?{full_name:input.name,faculty:input.faculty,phone:input.phone}:{archived:input.state==="yes"})
         .in("role",input.action==="archive"?["student","lecturer"]:["lecturer"]).eq("id",input.profileId).select("id").single()).error);
@@ -223,21 +240,25 @@ async function handle(input:ReturnType<typeof schoolAction.parse>,actor:Awaited<
       const roster=await db.from("enrollments").select("student_id",{head:true,count:"exact"}).eq("course_id",input.courseId);
       check(roster.error);
       if((roster.count??0)>input.capacity) throw new HttpError(409,"Sức chứa thấp hơn sĩ số.");
-      const current=await db.from("courses").select("semester").eq("id",input.courseId).single();
+      const current=await db.from("courses").select("semester,lecturer_id,archived").eq("id",input.courseId).single();
       check(current.error);
       const free=await freeCourseCode(input.code,input.semester??current.data!.semester,input.courseId);
+      const newTerm=input.semester?free.semester:current.data!.semester;
+      if(!current.data!.archived && (current.data!.lecturer_id!==teacher.data.id || newTerm!==current.data!.semester))
+        await rejectClash(db,{courseId:input.courseId,semester:newTerm,lecturerId:teacher.data.id,newTerm:newTerm!==current.data!.semester});
       check((await db.from("courses").update({code:free.code,lecturer_id:teacher.data.id,capacity:input.capacity,
         ...(input.semester?{semester:free.semester}:{}),...(input.subjectId?{subject_id:input.subjectId}:{})}).eq("id",input.courseId).select("id").single()).error);
       return ok("Đã cập nhật lớp và phân công.");
     }
     if (input.action === "submit") {
       if (actor.role !== "student") throw new HttpError(403, "Chỉ sinh viên được nộp bài.");
-      const { data: task, error } = await db.from("assignments").select("course_id, due_at").eq("id", input.assignmentId).maybeSingle();
+      const { data: task, error } = await db.from("assignments").select("course_id, due_at, courses(archived)").eq("id", input.assignmentId).maybeSingle();
       check(error);
       if (!task) throw new HttpError(404, "Không tìm thấy bài tập.");
       const member = await db.from("enrollments").select("student_id").eq("student_id", actor.id).eq("course_id", task.course_id).maybeSingle();
       check(member.error);
       if (!member.data) throw new HttpError(403, "Bạn không thuộc lớp này.");
+      if ((task as any).courses?.archived) throw new HttpError(409, "Lớp đã lưu trữ nên không nhận bài nữa.");
       if (Date.parse(task.due_at) <= Date.now()) throw new HttpError(409, "Đã hết hạn nộp bài.");
       check((await db.from("submissions").upsert({
         assignment_id: input.assignmentId, student_id: actor.id, content: input.content,
@@ -290,7 +311,9 @@ async function handle(input:ReturnType<typeof schoolAction.parse>,actor:Awaited<
           p_actor:actor.id,p_course:input.courseId,p_students:input.studentIds,
         });
         check(error);
-        return Response.json({message:`Đã thêm ${data} sinh viên. Các yêu cầu chưa xếp được vẫn ở danh sách chờ.`});
+        const left=new Set(input.studentIds).size-data;
+        if(!data) throw new HttpError(409,"Chưa thêm được ai. Lớp đã đủ sĩ số hoặc các yêu cầu đã được xử lý.");
+        return Response.json({message:`Đã thêm ${data} sinh viên.`+(left>0?` ${left} yêu cầu chưa xếp được: lớp đủ sĩ số hoặc đã xử lý trước đó.`:"")});
       }
       case "decision": {
         if(input.decision==="reject"){
@@ -360,16 +383,11 @@ async function handle(input:ReturnType<typeof schoolAction.parse>,actor:Awaited<
       }
       case "schedule": {
         if (input.start + input.periods > 16) throw new HttpError(400, "Tiết kết thúc phải trong khoảng 1–15.");
-        const slots = await db.from("course_schedules").select("id, start_period, periods, course_id, room_id, courses!inner(lecturer_id, semester)")
-          .eq("weekday", input.weekday);
-        check(slots.error);
         const course = await db.from("courses").select("semester, lecturer_id").eq("id",input.courseId).single();
         check(course.error);
-        const conflict = slots.data?.some((s: any) => s.id!==input.itemId && s.courses.semester === course.data?.semester &&
-          (s.course_id === input.courseId || s.room_id === input.roomId || s.courses.lecturer_id === course.data?.lecturer_id)
-          && s.start_period < input.start + input.periods && input.start < s.start_period + s.periods);
-        if (conflict) throw new HttpError(409, "Trùng lịch lớp, phòng hoặc giảng viên trong học kỳ.");
-        const slot={course_id:input.courseId,room_id:input.roomId,weekday:input.weekday,start_period:input.start,periods:input.periods};
+        await rejectClash(db,{courseId:input.courseId,semester:course.data!.semester,lecturerId:course.data!.lecturer_id,
+          slots:[{id:input.itemId,weekday:input.weekday,start_period:input.start,periods:input.periods,room_id:input.roomId||null}]});
+        const slot={course_id:input.courseId,room_id:input.roomId||null,weekday:input.weekday,start_period:input.start,periods:input.periods};
         check((await (input.itemId?db.from("course_schedules").update(slot).eq("id",input.itemId).eq("course_id",input.courseId).select("id").single():db.from("course_schedules").insert(slot))).error);
         return ok("Đã lưu lịch học.");
       }

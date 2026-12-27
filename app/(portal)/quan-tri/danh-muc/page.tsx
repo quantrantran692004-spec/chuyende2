@@ -13,6 +13,7 @@ import { duplicateCodes } from "@/lib/common/codes";
 import { fetchAll } from "@/lib/common/fetch-all";
 import { pageOf, plain } from "@/lib/common/list-search";
 import { semesterCounts } from "@/lib/common/semesters";
+import { createAdminSupabaseClient } from "@/lib/supabase/admin-client";
 import { createServerSupabaseClient } from "@/lib/supabase/server-client";
 
 const tabs = [["hoc-phan","Học phần"],["phong","Phòng học"],["hoc-ky","Học kỳ"]] as const;
@@ -25,7 +26,7 @@ export default async function CatalogPage({searchParams}:{searchParams:Promise<{
 
   let content: React.ReactNode;
   if (tab === "phong") {
-    const { data: rooms, error } = await db.from("rooms").select("*").order("name");
+    const { data: rooms, error } = await createAdminSupabaseClient().from("rooms").select("*").order("name");
     if (error) throw error;
     content = <div className="grid items-start gap-5 lg:grid-cols-3">
       <Card title="Thêm phòng"><RoomForm /></Card>

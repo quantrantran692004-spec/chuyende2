@@ -7,6 +7,7 @@ import Link from "next/link";
 import { NewSessionForm } from "./NewSessionForm";
 import { Card, PageTitle } from "@/components/common/PageParts";
 import { requireUserForPage } from "@/lib/auth/current-user";
+import { createAdminSupabaseClient } from "@/lib/supabase/admin-client";
 import { createServerSupabaseClient } from "@/lib/supabase/server-client";
 
 export default async function NewSessionPage({ searchParams }: { searchParams: Promise<{ course?: string }> }) {
@@ -17,7 +18,7 @@ export default async function NewSessionPage({ searchParams }: { searchParams: P
   let courseQuery = supabase.from("courses").select("id, code, room_id, subjects(name), enrollments(count)").eq("archived",false).order("code");
   if (currentUser.role === "lecturer") courseQuery = courseQuery.eq("lecturer_id", currentUser.id);
   if(preselectedCourseId) courseQuery=courseQuery.eq("id",preselectedCourseId);
-  const [{ data: courses }, { data: rooms }] = await Promise.all([courseQuery, supabase.from("rooms").select("id, name, allowed_ip_cidrs").order("name")]);
+  const [{ data: courses }, { data: rooms }] = await Promise.all([courseQuery, createAdminSupabaseClient().from("rooms").select("id, name, allowed_ip_cidrs").order("name")]);
 
   const courseOptions = (courses ?? []).map((course: any) => ({
     id: course.id,

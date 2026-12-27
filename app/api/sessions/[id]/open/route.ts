@@ -3,7 +3,7 @@
  * API: POST /api/sessions/<mã buổi>/open
  * Mục đích: giảng viên bấm "Mở điểm danh". Từ lúc này màn chiếu mới hiện mã QR.
  */
-import { loadClassSessionOfLecturer } from "@/lib/attendance/class-session-access";
+import { closeExpiredSessions, loadClassSessionOfLecturer } from "@/lib/attendance/class-session-access";
 import { createErrorResponse, HttpError, requireUserForApi } from "@/lib/auth/current-user";
 
 const DEFAULT_OPEN_MINUTES = 15;
@@ -35,6 +35,7 @@ export async function POST(_request: Request, { params }: { params: Promise<{ id
     if (error) throw error;
     if (!updated) throw new HttpError(409, "Trạng thái buổi vừa thay đổi. Hãy tải lại.");
 
+    await closeExpiredSessions(adminDatabase, classSession.course_id, sessionId);
     return Response.json({ ok: true });
   } catch (error) {
     return createErrorResponse(error);

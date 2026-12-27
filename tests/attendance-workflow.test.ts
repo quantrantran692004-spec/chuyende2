@@ -93,6 +93,7 @@ it("kiểm tra phân quyền, QR, chụp ảnh, quét trùng và hai báo cáo v
     };
     return {
       data:rows[table],select(){return this},eq(){return this},is(){return this},lte(){return this},
+      neq(){return {data:[]}}, // không có buổi cũ nào quên chốt
       in(){return this},order(){return this},
       range(){return table==="courses"?{data:[]}:this}, // chưa có lớp nào mang mã này
       maybeSingle(){return table==='class_sessions'?{data:session}:this},
