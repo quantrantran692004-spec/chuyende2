@@ -80,3 +80,12 @@ export function wonders(text: string): boolean {
     || asks && /(?:^| )(?:a|ha|nhi|chac|luon ha|co phai|bat buoc|chua|o dau|bam dau|lam sao|the nao|co biet|bao nhieu(?: \S+){0,3})$/.test(last)
     || asks && /(?:^| )(?:co phai|bat buoc|co bi|co mat|co biet|co tu|bao nhieu chu)(?= )/.test(last);
 }
+
+/** Người dùng nói còn thiếu hoặc còn nghĩ: "lý do để em nghĩ đã", "chưa nhớ ca nào", "đợi em lấy đường dẫn". Trả về đúng vế đó. */
+export function unsure(text: string): string | undefined {
+  const own = text.replace(/[“"][^”"]*[”"]/g, " ").replace(/:.*$/s, "");
+  return own.split(/[,.;!?]+/).map(part => part.trim()).find(part => new RegExp("(?:^| )(?:chua (?:nho|biet|chac|nghi ra|quyet|chon duoc|dua noi dung|co noi dung|phai tin nhan nay)|khong (?:chac|biet chon)|de (?:em|toi|minh|tui) (?:nghi|lay|hoi|tim|tinh|soan)|doi (?:em|toi|minh|tui) (?:nghi|lay|hoi|tim|soan|xem)|dang (?:doi|phan van|can nhac)|ghi gi gio|mot trong (?:hai|ba|may|cac))(?= |$)").test(clean(part)));
+}
+
+/** "Quay lại vụ tạo lớp", "làm tiếp cái đơn hồi nãy": muốn trở về việc đã bỏ dở. */
+export const returns = (text: string) => new RegExp(`^${LEAD}(?:gio |cu |minh |cho (?:toi|minh|em) )?(?:quay lai|tro lai|tro ve|quay ve|lam tiep|tiep tuc|cu tiep|lai (?:cai|vu|viec|don|phan|chuyen)|tiep (?:tin|dong|viec|vu|phan|don|cai|chuyen)|ve (?:lai )?(?:vu|chuyen|phan|viec))(?= |$)`).test(clean(text)) && !/\?\s*$/.test(text);

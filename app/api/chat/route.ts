@@ -24,6 +24,7 @@ const asking = z.object({ skill: z.string().max(60), args: values, field: z.stri
 const memorySchema = z.object({
   ask: asking.optional(),
   held: asking.optional(),
+  dropped: z.object({ skill: z.string().max(60), args: values }).optional(),
   next: z.array(z.string().max(8000)).max(4).optional(),
   last: z.object({ lop: z.string().max(60).optional(), nguoi: z.string().max(60).optional(), skill: z.string().max(60).optional(), args: values.optional(), why: z.string().max(400).optional() }).optional(),
 });

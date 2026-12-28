@@ -1,8 +1,8 @@
 import { expect, it, vi } from "vitest";
 import { think, type Memory } from "@/lib/chatbot/brain";
 import type { AssistantContext } from "@/lib/chatbot/context";
-import { howMany, quits } from "@/lib/chatbot/brain/flow";
-import { type Reading, understand, type World } from "@/lib/chatbot/brain/understand";
+import { howMany, quits, unsure, wonders } from "@/lib/chatbot/brain/flow";
+import { keepDropped, type Reading, understand, type World } from "@/lib/chatbot/brain/understand";
 import { classes, world } from "./the-gioi-thu";
 
 vi.mock("@/lib/chatbot/agent", () => ({ toolsFor: () => [] }));
@@ -24,10 +24,12 @@ async function talk(role: World["role"], lines: string[], guess?: World["guess"]
   for (const line of lines) {
     const reading = await understand(line, w, memory);
     seen.push(reading);
+    const before = memory;
     if (reading.quit) memory = {};
     if (reading.kind === "ask") memory = { last: memory.last, ask: { skill: reading.skill.id, args: reading.args, field: reading.field, options: reading.options, again: reading.again } };
     else if (reading.kind === "run") memory = { last: { skill: reading.skill.id, args: reading.args } };
     else if (reading.kind === "say" && !reading.keep) memory = { last: { ...memory.last, ...reading.last } };
+    memory = keepDropped(before, memory);
   }
   return seen;
 }
@@ -96,4 +98,22 @@ it("mô hình nhỏ chỉ được chọn việc khác khi hơn hẳn bộ luậ
   expect((await talk("student", [line], says([["xem_lich", 0.7]])))[0].kind).toBe(plainReading);
   // Việc của quản trị không bao giờ tới tay sinh viên, dù mô hình chấm cao.
   expect((await talk("student", [line], says([["tao_giang_vien", 0.99]])))[0].kind).toBe(plainReading);
+});
+
+it("người dùng còn đang nghĩ hoặc chỉ hỏi thì chưa hiện thẻ", async () => {
+  const [later] = await talk("lecturer", ["xóa lịch thi lớp CS101 nhưng tôi chưa nhớ ca nào"]);
+  expect(later).toMatchObject({ kind: "say", asked: "xoa_lich_thi" });
+  for (const line of ["gửi thông báo cho lớp CS101: các em chưa biết phòng thì hỏi thầy", "xóa buổi gần nhất lớp CS101"]) expect(unsure(line), line).toBeUndefined();
+  for (const line of ["xóa buổi thì có mất điểm không?", "nếu khóa tài khoản thì sao", "đổi mã lớp có bị mất điểm danh không nhỉ?"]) expect(wonders(line), line).toBe(true);
+  for (const line of ["xóa lớp CS101 giúp tôi", "gửi thông báo cho lớp CS101 được không", "mở mã lớp CS101 nhé"]) expect(wonders(line), line).toBe(false);
+});
+
+it("quay lại việc đã bỏ dở với phần đã nói", async () => {
+  const seen = await talk("admin", ["thêm lịch học thứ 3 tiết 1-3", "xem điểm lớp CS101", "quay lại vụ lịch học đi, lớp WEB02"]);
+  expect(seen[0]).toMatchObject({ kind: "ask", skill: { id: "them_lich" }, field: "lop" });
+  expect(seen[1]).toMatchObject({ kind: "run", skill: { id: "xem_diem" } });
+  expect(seen[2]).toMatchObject({ resumed: true, skill: { id: "them_lich" }, args: { thu: 3, tiet: 1 } });
+  // Câu xen không làm mất câu đang hỏi.
+  const waiting = { ask: { skill: "them_lich", args: { viec: "them", thu: 3, tiet: 1, so_tiet: 3 }, field: "lop" } };
+  expect(await understand("quay lại vụ lịch học đi", world("admin"), waiting)).toMatchObject({ kind: "ask", skill: { id: "them_lich" }, field: "lop", args: { thu: 3 } });
 });

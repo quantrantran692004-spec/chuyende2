@@ -26,5 +26,5 @@ export function bank(): Example[] {
 }
 
 /** Đổi khi thay model-e5/model.onnx, để chỉ mục cũ không bị dùng với mô hình mới. */
-const MODEL = "diem-danh-3";
+const MODEL = "diem-danh-4";
 export const fingerprint = (rows: Example[]) => createHash("sha256").update(MODEL + JSON.stringify(rows.map(row => row.text))).digest("hex");

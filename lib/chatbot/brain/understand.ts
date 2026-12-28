@@ -2,7 +2,7 @@
 import type { UserRole } from "@/lib/auth/current-user";
 import type { ClassInfo, Person } from "@/lib/chatbot/context";
 import { asksHow, guide, ONLY_OWN, type Said } from "@/lib/chatbot/brain/guide";
-import { halts, howMany, partial, quits, wonders } from "@/lib/chatbot/brain/flow";
+import { halts, howMany, partial, quits, returns, unsure, wonders } from "@/lib/chatbot/brain/flow";
 import { markClasses, markPeople, nearNames } from "@/lib/chatbot/brain/names";
 import { type Mark, Sentence, split, w, type Word } from "@/lib/chatbot/brain/sentence";
 import { nearest } from "@/lib/chatbot/brain/similar";
@@ -21,7 +21,7 @@ export type World = {
   guess?(text: string): Promise<{ jobs: Map<string, number>; situation: number } | undefined>;
 };
 export type Option = { label: string; value: any };
-export type Memory = { ask?: { skill: string; args: Record<string, any>; field: string; options?: Option[]; again?: boolean }; /** Hồ sơ đang điền dở, đợi trả lời xong câu hỏi xen. */ held?: Memory["ask"]; /** Các việc còn lại trong câu, làm tiếp khi hỏi xong. */ next?: string[]; last?: { lop?: string; nguoi?: string; skill?: string; args?: Record<string, any>; /** Lý do việc vừa rồi không làm được, để trả lời "sao không được?". */ why?: string } };
+export type Memory = { ask?: { skill: string; args: Record<string, any>; field: string; options?: Option[]; again?: boolean }; /** Hồ sơ đang điền dở, đợi trả lời xong câu hỏi xen. */ held?: Memory["ask"]; /** Việc đã bỏ dở để làm việc khác, để quay lại khi được nhắc. */ dropped?: { skill: string; args: Record<string, any> }; /** Các việc còn lại trong câu, làm tiếp khi hỏi xong. */ next?: string[]; last?: { lop?: string; nguoi?: string; skill?: string; args?: Record<string, any>; /** Lý do việc vừa rồi không làm được, để trả lời "sao không được?". */ why?: string } };
 export type Reading = { resumed?: boolean; /** Bỏ việc đang làm dở: thẻ chưa bấm hết dùng. */ quit?: boolean } & (
   | { kind: "run"; skill: Skill; args: Record<string, any>; q: Query; /** Làm lần lượt cho nhiều lớp. */ classes?: string[]; note?: string; /** Tình huống đi kèm số liệu: thêm đường dẫn và gợi ý. */ said?: Said; /** Sửa lại việc vừa giao: thẻ xác nhận cũ hết dùng. */ fixes?: boolean }
   | { kind: "ask"; skill: Skill; args: Record<string, any>; field: string; text: string; options?: Option[]; again?: boolean }
@@ -92,9 +92,22 @@ const quitting = (memory: Memory): Reading => ({ kind: "say", cancelled: true, q
 const calm = (memory: Memory): Memory => ({ last: { lop: memory.last?.lop, nguoi: memory.last?.nguoi } });
 export const isWrite = (id?: string) => { const skill = id && skillOf(id); return id === MANY_ACCOUNTS || !!skill && !READ_ONLY.has(skill.tool); };
 
+const jobOf = ({ ask, last }: Memory) => ask ? { skill: ask.skill, args: ask.args } : last?.skill && last.args && isWrite(last.skill) ? { skill: last.skill, args: last.args } : undefined;
+/** Chuyển sang việc khác thì nhớ việc vừa để dở. */
+export function keepDropped(before: Memory, after: Memory): Memory {
+  const old = jobOf(before), now = after.ask?.skill ?? after.last?.skill, dropped = old && old.skill !== now && skillOf(old.skill) ? old : before.dropped;
+  return dropped && dropped.skill !== now ? { ...after, dropped } : after;
+}
+
 /** Hiểu một câu trong mạch trò chuyện: bỏ dở, đổi số lượng, hỏi chen, sửa một phần, rồi mới tới câu đứng riêng. */
 export async function understand(text: string, world: World, memory: Memory = {}): Promise<Reading> {
   const { ask, last } = memory, pending = !!ask || isWrite(last?.skill), free = !!ask && /^(?:noi_dung|ly_do|tieu_de|nhan_xet)$/.test(ask.field);
+  // Hỏi xen xong mà việc cũ vẫn đang chờ trả lời thì "quay lại" là làm tiếp chính việc đó.
+  const left = memory.dropped ?? (memory.ask && memory.ask.field !== "ho_so" ? memory.ask : undefined), old = left && skillOf(left.skill);
+  if (old?.roles.includes(world.role) && returns(text)) {
+    const now = await read(text, world), fresh = Object.fromEntries(Object.entries(takeAll(old, now.q, {})).filter(([name]) => old.fields![name].kind !== "chu" || /["“]/.test(text)));
+    return { ...await fill(old, { ...left!.args, ...fresh }, now, world, { last }, true), resumed: true };
+  }
   const quit = pending || last && halts(text) ? quits(text) : null;
   if (quit && !(free && quit.rest)) {
     if (!quit.rest) return quitting(memory);
@@ -117,13 +130,16 @@ export async function understand(text: string, world: World, memory: Memory = {}
   // Đang chờ câu trả lời mà câu này không phải câu trả lời: hiểu như một câu mới, chưa ra mới nhắc lại câu hỏi.
   if (ask && reading.kind === "ask" && reading.again && /^Mình chưa (?:rõ|nhận)/.test(reading.text)) {
     const fresh = await modelled(text, world, { last }, await direct(text, world, { last }), true);
-    if (fresh.kind === "say" && fresh.said.fact || fresh.kind === "run" || fresh.kind === "ask" && !VAGUE.has(fresh.skill.id)) return fresh;
+    if (fresh.kind === "say" && fresh.said.fact && text.trim().split(/\s+/).length >= 4 || fresh.kind === "run" || fresh.kind === "ask" && !VAGUE.has(fresh.skill.id)) return fresh;
     return reading;
   }
   if (reading.resumed || reading.kind === "say" && reading.cancelled || reading.kind === "run" && reading.fixes) return reading;
   const part = !ask && last?.args && last.skill && last.skill !== MANY_ACCOUNTS ? await changed(text, world, memory, reading) : undefined;
   if (part) return part;
   reading = await modelled(text, world, memory, reading, pending);
+  const open = reading.kind === "run" && isWrite(reading.skill.id) ? unsure(text) : undefined;
+  // Còn đang nghĩ thì chưa hiện thẻ, nhớ phần đã nói để câu sau chỉ cần bổ sung.
+  if (open && reading.kind === "run") return { kind: "say", asked: reading.skill.id, last: { skill: reading.skill.id, args: reading.args }, said: { text: `Mình ghi nhận rồi nhưng chưa làm, vì bạn còn đang cân nhắc. Khi chốt được thì bạn nhắn phần còn lại cho mình nhé?` } };
   return explained(text, reading);
 }
 

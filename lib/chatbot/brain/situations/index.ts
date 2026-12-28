@@ -7,12 +7,13 @@ import type { UserRole } from "@/lib/auth/current-user";
 import { sentences } from "@/lib/chatbot/brain/examples";
 import { Sentence, split } from "@/lib/chatbot/brain/sentence";
 import { everyone } from "@/lib/chatbot/brain/situations/everyone";
+import { more } from "@/lib/chatbot/brain/situations/more";
 import { staff } from "@/lib/chatbot/brain/situations/staff";
 import { student } from "@/lib/chatbot/brain/situations/student";
 import type { Situation } from "@/lib/chatbot/brain/situations/type";
 
 export type { Situation } from "@/lib/chatbot/brain/situations/type";
-export const situations: Situation[] = [...student, ...staff, ...everyone];
+export const situations: Situation[] = [...student, ...staff, ...everyone, ...more];
 
 /** Từ đệm: vẫn tính để phân biệt "bạn là ai" với "ai", nhưng nhẹ. */
 const FILLER = new Set("toi minh em ban nhe di voi a oi u cho cua la thi_ thi roi vay nhi ? . , : ! hay on nao do_ nay_ day_ o trong lai nay the ma cai gio dang se da va giup dau_ thay co".split(" "));

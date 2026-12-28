@@ -58,4 +58,6 @@ Câu dạy lượt 2 được viết sau khi đã xem lỗi lượt 1 trên bộ
 | Bộ 10: câu giao việc bị chen vào | 0/36 | 0/36 |
 | Bộ 10: chuyện ngoài web bị trả lời lạc đề | 1/12 | 4/12 |
 
+Lượt 4 cùng ngày: thêm 37 tình huống (`situations/more.ts`), câu ngoài web, việc bỏ dở để quay lại sau. Bộ dạy lên 633/852, bộ 10 lên 39/50, lạc đề còn 1/12 (bộ 10) và 1/20 (bộ 11, viết riêng để đo). Nhưng giữ kín đứng yên ở 95/185: dạy thêm kiểu này không còn làm tăng điểm câu lắt léo, muốn hơn phải đổi cách hiểu câu chứ không phải thêm câu.
+
 Phần bỏ dở, đổi số lượng và sửa một phần nằm ở `lib/chatbot/brain/flow.ts`; chọn việc theo mô hình ở `modelled` trong `understand.ts`. Việc ghi do mô hình chọn vẫn phải bấm xác nhận; việc chạy luôn (mở mã, xin vào lớp) thì hỏi lại trừ khi gần như trùng câu mẫu.

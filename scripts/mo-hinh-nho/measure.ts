@@ -5,6 +5,7 @@ import { situations as taught } from "@/lib/chatbot/brain/situations";
 import { understand } from "@/lib/chatbot/brain/understand";
 import type { UserRole } from "@/lib/auth/current-user";
 import { jobs, others, outside, situations } from "../../tests/cau-la/10";
+import { others as others11 } from "../../tests/cau-la/11";
 import { world } from "../../tests/the-gioi-thu";
 
 async function ask(role: UserRole, text: string) {
@@ -31,10 +32,13 @@ for (const [role, text] of jobs) {
   if (rule !== final) { cut++; console.log("CHEN VÀO VIỆC", role, "·", text, "→", clip(final), "| luật:", clip(rule)); }
 }
 console.log(`Câu giao việc bị E5 chen vào: ${cut}/${jobs.length}`);
-let ruleBad = 0, bad = 0;
-for (const [role, text] of others) {
-  const { rule, final } = await ask(role, text);
-  if (rule && !outside.test(rule)) ruleBad++;
-  if (final && !outside.test(final)) { bad++; console.log("LẠC ĐỀ", role, "·", text, "→", clip(final)); }
+for (const [set, list] of [["10", others], ["11", others11]] as const) {
+  let ruleBad = 0, bad = 0, right = 0;
+  for (const [role, text] of list) {
+    const { rule, final } = await ask(role, text);
+    if (rule && !outside.test(rule)) ruleBad++;
+    if (outside.test(final)) right++;
+    else if (final) { bad++; console.log("LẠC ĐỀ", role, "·", text, "→", clip(final)); }
+  }
+  console.log(`Chuyện ngoài web, bộ ${set}: nói đúng là ngoài phạm vi ${right}/${list.length}, trả lời lạc đề ${bad}/${list.length} (riêng bộ luật ${ruleBad})`);
 }
-console.log(`Chuyện ngoài web trả lời lạc đề: riêng bộ luật ${ruleBad}/${others.length}, thêm E5 ${bad}/${others.length}`);

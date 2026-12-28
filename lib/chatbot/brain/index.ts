@@ -9,7 +9,7 @@ import { answer, plainError } from "@/lib/chatbot/brain/answers";
 import { type Ruled, semanticFix, semanticGuess, semanticHelp } from "@/lib/chatbot/brain/semantic";
 import { samples } from "@/lib/chatbot/brain/guide";
 import { readProfile } from "@/lib/chatbot/brain/people";
-import { isWrite, type Memory, type Option, type Reading, READ_ONLY, understand, type World } from "@/lib/chatbot/brain/understand";
+import { isWrite, keepDropped, type Memory, type Option, type Reading, READ_ONLY, understand, type World } from "@/lib/chatbot/brain/understand";
 import { readList } from "@/lib/chatbot/brain/list";
 import { clauses } from "@/lib/chatbot/brain/clauses";
 import type { Query, Skill } from "@/lib/chatbot/brain/skills";
@@ -165,6 +165,12 @@ const SHORT = 4;
 const THINKING = /(?:^| )(?:so sanh|nhan xet|danh gia|phan tich|de xuat|goi y|du doan|(?:viet|soan) (?:giup|ho|cho|dum|gium))(?= |$)/;
 
 export async function think(ctx: AssistantContext, text: string, memory: Memory, emit: (event: AgentEvent) => void, backup?: Backup, list?: string): Promise<Turn | null> {
+  const turn = await withHeld(ctx, text, memory, emit, backup, list);
+  return turn && { ...turn, memory: keepDropped(memory, turn.memory) };
+}
+
+/** Hỏi xen khi đang điền dở hồ sơ: trả lời xong thì quay về đúng hồ sơ đó. */
+async function withHeld(ctx: AssistantContext, text: string, memory: Memory, emit: (event: AgentEvent) => void, backup?: Backup, list?: string): Promise<Turn | null> {
   const { held, ...now } = memory, filling = memory.ask?.field === "ho_so" && Object.keys(memory.ask.args.ho_so ?? {}).length ? memory.ask : undefined;
   // Đang hỏi lại câu xen mà người dùng gửi tiếp phần còn thiếu của hồ sơ thì quay về hồ sơ.
   if (held && Object.keys(readProfile(text, [])).some(field => field !== "ho_ten")) return await take(ctx, text, { last: memory.last, ask: held }, emit, backup, list);

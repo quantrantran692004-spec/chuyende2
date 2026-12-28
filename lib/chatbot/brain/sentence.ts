@@ -69,6 +69,8 @@ export function split(input: string): Word[] {
     const next = words[i + 1].raw.toLowerCase();
     if (next === "từ") { words[i].text = "khoan"; words.splice(i + 1, 1); } else if (next === "hai") words[i + 1].text = "2";
   }
+  // "Cài" (phần mềm) viết có dấu thì không lẫn với "cái".
+  words.forEach((word, i) => { if (word.raw.toLowerCase() === "cài" && !/^đặt$/i.test(words[i + 1]?.raw ?? "")) word.text = "cai_dat"; });
   return words;
 }
 

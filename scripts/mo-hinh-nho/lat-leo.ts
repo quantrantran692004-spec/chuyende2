@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { ruled } from "@/lib/chatbot/brain";
 import { clauses } from "@/lib/chatbot/brain/clauses";
 import { semanticFix, semanticGuess, semanticHelp } from "@/lib/chatbot/brain/semantic";
-import { type Memory, READ_ONLY, type Reading, understand } from "@/lib/chatbot/brain/understand";
+import { keepDropped, type Memory, READ_ONLY, type Reading, understand } from "@/lib/chatbot/brain/understand";
 import { classes, lecturers, students, world } from "../../tests/the-gioi-thu";
 
 type Turn = { nguoi: string; mong_doi: { hanh_dong: string; y_chinh: string; can_xac_nhan: boolean } };
@@ -50,7 +50,7 @@ async function step(text: string, w: ReturnType<typeof place>, memory: Memory): 
     did.push({ kind: READ_ONLY.has(reading.skill.tool) ? "read" : "write", skill: reading.skill.id, text: JSON.stringify(reading.args), resumed: reading.resumed });
     state = { last: { lop: one(reading.args.lop) ?? state.last?.lop, nguoi: one(reading.args.sinh_vien) ?? one(reading.args.nguoi) ?? one(reading.args.tim) ?? state.last?.nguoi, skill: reading.skill.id, args: reading.args } };
   }
-  return { did, memory: aside ? memory : state };
+  return { did, memory: keepDropped(memory, aside ? memory : state) };
 }
 
 function right(wanted: string, did: Did[]) {
