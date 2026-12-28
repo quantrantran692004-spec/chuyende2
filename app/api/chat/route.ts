@@ -20,8 +20,10 @@ export const maxDuration = 60;
 
 /** Mạch chuyện do trình duyệt giữ hộ và gửi lại. Chỉ là thông tin đã nhặt được: quyền vẫn kiểm tra lại ở từng công cụ. */
 const values = z.record(z.string().max(60), z.unknown());
+const asking = z.object({ skill: z.string().max(60), args: values, field: z.string().max(60), options: z.array(z.object({ label: z.string().max(400), value: z.unknown() })).max(60).optional(), again: z.boolean().optional() });
 const memorySchema = z.object({
-  ask: z.object({ skill: z.string().max(60), args: values, field: z.string().max(60), options: z.array(z.object({ label: z.string().max(400), value: z.unknown() })).max(60).optional(), again: z.boolean().optional() }).optional(),
+  ask: asking.optional(),
+  held: asking.optional(),
   next: z.array(z.string().max(8000)).max(4).optional(),
   last: z.object({ lop: z.string().max(60).optional(), nguoi: z.string().max(60).optional(), skill: z.string().max(60).optional(), args: values.optional(), why: z.string().max(400).optional() }).optional(),
 });

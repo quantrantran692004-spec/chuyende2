@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { UserRole } from "@/lib/auth/current-user";
 import type { Situation } from "@/lib/chatbot/brain/situations";
-import { bank, fingerprint } from "./bank";
+import { bank, cover, fingerprint } from "./bank";
 import { encoder, folder, width } from "./encoder";
 
 export type Match = { item: Situation; text: string; score: number };
@@ -14,8 +14,11 @@ export async function createSearch() {
   }
   const vectors = new Float32Array(data.buffer, data.byteOffset + 64, rows.length * width);
   const encode = await encoder();
+  // Một câu được hỏi vài lần trong một lượt trả lời: chỉ chạy mô hình một lần.
+  let latest: { text: string; vector: ReturnType<typeof encode> } | undefined;
   return async (text: string, role: UserRole) => {
-    const query = await encode(text);
+    if (latest?.text !== text) latest = { text, vector: encode(cover(text)) };
+    const query = await latest.vector;
     const best = new Map<Situation, Match>();
     const jobs = new Map<string, number>();
     for (let i = 0; i < rows.length; i++) {

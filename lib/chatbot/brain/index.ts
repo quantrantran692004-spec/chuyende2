@@ -6,9 +6,10 @@
  */
 import { toolsFor } from "@/lib/chatbot/agent";
 import { answer, plainError } from "@/lib/chatbot/brain/answers";
-import { type Ruled, semanticFix, semanticHelp } from "@/lib/chatbot/brain/semantic";
+import { type Ruled, semanticFix, semanticGuess, semanticHelp } from "@/lib/chatbot/brain/semantic";
 import { samples } from "@/lib/chatbot/brain/guide";
-import { type Memory, type Option, type Reading, READ_ONLY, understand, type World } from "@/lib/chatbot/brain/understand";
+import { readProfile } from "@/lib/chatbot/brain/people";
+import { isWrite, type Memory, type Option, type Reading, READ_ONLY, understand, type World } from "@/lib/chatbot/brain/understand";
 import { readList } from "@/lib/chatbot/brain/list";
 import { clauses } from "@/lib/chatbot/brain/clauses";
 import type { Query, Skill } from "@/lib/chatbot/brain/skills";
@@ -56,6 +57,7 @@ async function worldOf(ctx: AssistantContext): Promise<World> {
       if (!rosters.has(classId)) rosters.set(classId, ctx.roster(classId));
       return rosters.get(classId)!;
     },
+    guess: text => semanticGuess(text, ctx.user.role),
     lecturers: () => ctx.isAdmin ? teachers ??= profiles(["lecturer"]) : Promise.resolve([]),
     async classesOf(personId) {
       const { data, error } = await ctx.db.from("enrollments").select("course_id").eq("student_id", personId).limit(200);
@@ -163,6 +165,17 @@ const SHORT = 4;
 const THINKING = /(?:^| )(?:so sanh|nhan xet|danh gia|phan tich|de xuat|goi y|du doan|(?:viet|soan) (?:giup|ho|cho|dum|gium))(?= |$)/;
 
 export async function think(ctx: AssistantContext, text: string, memory: Memory, emit: (event: AgentEvent) => void, backup?: Backup, list?: string): Promise<Turn | null> {
+  const { held, ...now } = memory, filling = memory.ask?.field === "ho_so" && Object.keys(memory.ask.args.ho_so ?? {}).length ? memory.ask : undefined;
+  // Đang hỏi lại câu xen mà người dùng gửi tiếp phần còn thiếu của hồ sơ thì quay về hồ sơ.
+  if (held && Object.keys(readProfile(text, [])).some(field => field !== "ho_ten")) return await take(ctx, text, { last: memory.last, ask: held }, emit, backup, list);
+  const turn = await take(ctx, text, now, emit, backup, list), kept = held ?? filling;
+  if (!turn || !kept) return turn;
+  const next = turn.memory.ask;
+  if (next) return next.field === "ho_so" || isWrite(next.skill) ? turn : { ...turn, memory: { ...turn.memory, held: kept } };
+  return held && !isWrite(turn.memory.last?.skill) ? { ...turn, text: turn.text + "\n\nHồ sơ đang điền dở vẫn còn, bạn nhắn nốt phần thiếu là được.", memory: { ...turn.memory, ask: held } } : turn;
+}
+
+async function take(ctx: AssistantContext, text: string, memory: Memory, emit: (event: AgentEvent) => void, backup?: Backup, list?: string): Promise<Turn | null> {
   if (list || memory.ask?.skill === "danh_sach") {
     const turn = await withList(ctx, text, list, memory, emit);
     if (typeof turn !== "string") return turn;
@@ -174,7 +187,7 @@ export async function think(ctx: AssistantContext, text: string, memory: Memory,
   let state: Memory = memory.ask && parts.length === 1 ? memory : { last: memory.last };
   // Hỏi xen khi đang điền thông tin thì trả lời riêng. Chỉ nối hàng đợi khi tiếp tục đúng việc cũ.
   const same = first.resumed && (first.kind === "ask" || first.kind === "run");
-  const aside = memory.ask && parts.length === 1 && !same && (first.kind === "say" && !first.cancelled && !first.said.upload || first.kind === "run" && READ_ONLY.has(first.skill.tool));
+  const aside = memory.ask && parts.length === 1 && !same && !first.quit && (first.kind === "say" && !first.cancelled && (first.keep || !first.said.upload) || first.kind === "run" && READ_ONLY.has(first.skill.tool));
   let waiting = [...parts, ...(same ? memory.next ?? [] : [])];
   let replaces = false;
   const said: string[] = [], links = new Map<string, Link>(), done = (choices?: string[], extra: Partial<Memory> = {}): Turn =>
@@ -184,6 +197,7 @@ export async function think(ctx: AssistantContext, text: string, memory: Memory,
     const part = waiting[0], reading: Reading = index === 0 && parts.length === 1 ? first : await understand(part, world, state);
     waiting = waiting.slice(1);
     if (backup && !said.length && !memory.ask && parts.length === 1 && THINKING.test(plain(part))) return null;
+    if (reading.quit) { replaces = true; state = { last: { lop: state.last?.lop, nguoi: state.last?.nguoi } }; }
     if (reading.kind === "unknown") {
       if (!said.length && backup) return null;
       const help = !memory.ask && parts.length === 1 && !waiting.length
@@ -209,7 +223,7 @@ export async function think(ctx: AssistantContext, text: string, memory: Memory,
       }
       said.push(reading.said.text);
       for (const item of reading.said.links ?? []) links.set(item.href, item);
-      state = { last: state.last };
+      state = { last: { ...state.last, ...reading.last } };
       if (!waiting.length) return { ...done(reading.said.choices), upload: reading.said.upload };
       continue;
     }
@@ -241,7 +255,7 @@ export async function think(ctx: AssistantContext, text: string, memory: Memory,
 
 export const ruled = (reading: Reading): Ruled => reading.kind === "say" ? { said: reading.said.text } : reading.kind === "unknown" ? {} : { job: reading.skill.id, said: reading.kind === "run" ? reading.note : undefined };
 /** Bộ luật hiểu câu này mà không dựa vào việc trước. Lời khuyên lúc nguy hiểm thì không bao giờ thay. */
-const alone = (reading: Reading) => !reading.resumed && !(reading.kind === "say" ? reading.cancelled || reading.said.text.includes("**115**") : reading.kind === "run" ? reading.fixes : reading.kind === "ask" && reading.again);
+const alone = (reading: Reading) => !reading.resumed && !reading.quit && !(reading.kind === "say" ? reading.cancelled || reading.last || reading.said.text.includes("**115**") : reading.kind === "run" ? reading.fixes : reading.kind === "ask" && reading.again);
 
 const clip = (text: string) => text.length > 80 ? text.slice(0, 80) + "…" : text;
 

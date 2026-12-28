@@ -34,7 +34,7 @@ const PHRASES: [words: string, token: string][] = [
   ["ky hoc", "hoc_ky"], ["ki hoc", "hoc_ky"], ["hoc ky", "hoc_ky"], ["lich thi", "lich_thi"], ["lich hoc", "lich_hoc"], ["lich day", "lich_hoc"], ["thong bao", "thong_bao"], ["bai tap", "bai_tap"], ["mat khau", "mat_khau"], ["tai khoan", "tai_khoan"], ["thiet bi", "thiet_bi"],
   ["chuyen can", "chuyen_can"], ["kiem tra", "kiem_tra"], ["qua trinh", "qua_trinh"], ["giua ky", "qua_trinh"], ["cuoi ky", "cuoi_ky"], ["co mat", "co_mat"], ["co phep", "co_phep"], ["khong phep", "khong_phep"], ["xin phep", "xin_phep"], ["danh sach", "danh_sach"], ["luu tru", "luu_tru"],
   ["khoi phuc", "khoi_phuc"], ["phuc hoi", "khoi_phuc"], ["thu hoi", "thu_hoi"], ["go bo", "xoa"], ["toan truong", "toan_truong"], ["ca truong", "toan_truong"], ["bao nhieu", "bao_nhieu"], ["tat ca", "tat_ca"], ["toan bo", "tat_ca"], ["nghi ngo", "nghi_ngo"], ["dang ngo", "nghi_ngo"], ["hom nay", "hom_nay"], ["bua nay", "hom_nay"],
-  ["hom qua", "hom_qua"], ["ngay mai", "ngay_mai"], ["gia han", "gia_han"], ["cho duyet", "cho_duyet"], ["cho_ duyet", "cho_duyet"], ["dang cho", "cho_duyet"], ["dang cho_", "cho_duyet"], ["cho xu ly", "cho_duyet"], ["cho_ xu ly", "cho_duyet"], ["tu choi", "tu_choi"], ["dong y", "dong_y"], ["dong_ y", "dong_y"], ["chap nhan", "chap_nhan"], ["phe duyet", "duyet"],
+  ["hom qua", "hom_qua"], ["ngay mai", "ngay_mai"], ["ngay kia", "ngay_kia"], ["gia han", "gia_han"], ["cho duyet", "cho_duyet"], ["cho_ duyet", "cho_duyet"], ["dang cho", "cho_duyet"], ["dang cho_", "cho_duyet"], ["cho xu ly", "cho_duyet"], ["cho_ xu ly", "cho_duyet"], ["tu choi", "tu_choi"], ["dong y", "dong_y"], ["dong_ y", "dong_y"], ["chap nhan", "chap_nhan"], ["phe duyet", "duyet"],
   ["ho so", "ho_so"], ["ly do", "ly_do"], ["li do", "ly_do"], ["noi dung", "noi_dung"], ["tieu de", "tieu_de"], ["tieu de_", "tieu_de"], ["han nop", "han_nop"], ["het han", "het_han"], ["toi han", "het_han"], ["tin chi", "tin_chi"], ["tin chi_", "tin_chi"], ["si so", "si_so"], ["ngoai danh_sach", "ngoai_danh_sach"], ["nhat ky", "nhat_ky"], ["lich su", "nhat_ky"],
   ["ban do", "ban do_"], ["ban ay", "ban do_"], ["nguoi do", "ban do_"], ["nguoi ay", "ban do_"], ["em do", "ban do_"], ["em ay", "ban do_"], ["sinh_vien do", "ban do_"], ["sinh_vien nay", "ban do_"], ["ban nay", "ban do_"], ["ban nay_", "ban do_"], ["em nay", "ban do_"], ["sinh_vien do_", "ban do_"], ["sinh_vien nay_", "ban do_"], ["em nay_", "ban do_"], ["lop do", "lop do_"], ["lop ay", "lop do_"], ["lop day", "lop do_"], ["lop tren", "lop do_"], ["lop vua roi", "lop do_"], ["lop nay", "lop nay_"], ["lop hien tai", "lop nay_"], ["mon nay", "lop nay_"], ["mon nay_", "lop nay_"], ["buoi do", "buoi do_"], ["buoi ay", "buoi do_"], ["buoi nay", "buoi nay_"], ["bai do", "bai do_"], ["bai nay", "bai nay_"],
   ["o dau", "o_dau"], ["o dau_", "o_dau"], ["lam sao", "lam_sao"], ["lam the nao", "lam_sao"], ["nhu the nao", "the_nao"], ["the nao", "the_nao"], ["vi sao", "tai_sao"], ["tai sao", "tai_sao"], ["huong dan", "huong_dan"], ["ngay sinh", "ngay_sinh"], ["sinh ngay", "ngay_sinh"], ["dia chi", "dia_chi"], ["dang nhap", "dang_nhap"], ["dang xuat", "dang_xuat"], ["dang ky", "dang_ky"], ["dang ki", "dang_ky"],
@@ -63,6 +63,11 @@ export function split(input: string): Word[] {
     const day = /^[tT]([2-7])$/.exec(part);
     if (day) { words.push({ text: "thu", raw: "thứ", start, end: start + 1 }, { text: day[1], raw: day[1], start: start + 1, end: start + 2 }); continue; }
     push(0, part.length);
+  }
+  // Bỏ dấu thì "từ từ", "từ hai" trùng với "tự tử", "tự hại": tách ra khi người gõ đã viết rõ dấu.
+  for (let i = 0; i + 1 < words.length; i++) if (words[i].raw.toLowerCase() === "từ") {
+    const next = words[i + 1].raw.toLowerCase();
+    if (next === "từ") { words[i].text = "khoan"; words.splice(i + 1, 1); } else if (next === "hai") words[i + 1].text = "2";
   }
   return words;
 }

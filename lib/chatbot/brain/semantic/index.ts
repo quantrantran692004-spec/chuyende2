@@ -27,6 +27,12 @@ async function look(text: string, role: UserRole, least: number) {
   }
 }
 
+/** Độ giống của câu với từng việc và với tình huống gần nhất, để bộ luật chọn việc. Tên công cụ và tham số vẫn do bộ luật lo. */
+export async function semanticGuess(text: string, role: UserRole) {
+  const seen = await look(text, role, 3);
+  return seen && { jobs: seen.jobs, situation: seen.first.score };
+}
+
 /** Mô hình chỉ đưa ra hướng dẫn có sẵn, không gọi công cụ: bỏ câu dẫn vào số liệu ở cuối nếu có. */
 const answerOf = ({ text, links, choices, run }: Situation) => ({ text: run ? text.replace(/\s*[^.\n]*:$/, "") : text, links, choices });
 

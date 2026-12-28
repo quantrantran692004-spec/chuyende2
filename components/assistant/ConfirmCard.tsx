@@ -32,7 +32,7 @@ export function ConfirmCard({ item, stale, onDone, onOpen }: { item: Confirmatio
   }
 
   const open = state === "waiting" || state === "running";
-  if (stale && state === "waiting") return <p className={styles.muted}>{item.title}: đã thay bằng thẻ mới bên dưới.</p>;
+  if (stale && state === "waiting") return <p className={styles.muted}>{item.title}: thẻ này hết dùng, chưa thay đổi gì.</p>;
   return <form className={styles.confirm} data-danger={item.danger && open || undefined} aria-label={item.title}
     onSubmit={event => { event.preventDefault(); void answer(true, item.passwordFor ? String(new FormData(event.currentTarget).get("temporaryPassword") ?? "").trim() || temporaryPassword() : undefined); }}>
     <strong>{item.title}</strong>

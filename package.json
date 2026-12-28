@@ -9,6 +9,7 @@
     "build": "next build",
     "model:check": "vite-node --config vitest.config.ts scripts/mo-hinh-nho/check.ts",
     "model:measure": "vite-node --config vitest.config.ts scripts/mo-hinh-nho/measure.ts",
+    "model:talk": "vite-node --config vitest.config.ts scripts/mo-hinh-nho/lat-leo.ts",
     "model:data": "vite-node --config vitest.config.ts scripts/mo-hinh-nho/data.ts",
     "model:prepare": "vite-node --config vitest.config.ts scripts/mo-hinh-nho/prepare.ts",
     "start": "next start",

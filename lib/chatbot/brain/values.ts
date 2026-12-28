@@ -34,7 +34,7 @@ export function weekdayAsked(s: Sentence, now: Date): number | undefined {
   const today = getVietnameseWeekday(now), later = (days: number) => (today - 2 + days + 7) % 7 + 2;
   if (s.has("hom_nay|bay gio|hien tai|sang nay_?|chieu nay_?|toi_? nay_?")) return today;
   if (s.has("hom_qua")) return later(-1);
-  if (s.has("ngay kia|mot nua|ngay mot")) return later(2);
+  if (s.has("ngay_kia|mot nua|ngay mot")) return later(2);
   if (s.has("ngay_mai|mai|sang mai|chieu mai")) return later(1);
   const date = dateIn(s, now, true);
   return weekdays(s)[0] ?? (date && s.has(/\d{1,2}[/-]\d{1,2}|ngay \d/) ? getVietnameseWeekday(new Date(date + "T12:00:00+07:00")) : undefined);
@@ -54,7 +54,7 @@ export function dateIn(s: Sentence, now: Date, past = false): string | undefined
   }
   if (s.has("hom_nay|toi_? nay_?|chieu nay_?|sang nay_?")) return today;
   if (s.has("hom_qua")) return dayOf(now, -1);
-  if (s.has("ngay kia|ngay mot")) return dayOf(now, 2);
+  if (s.has("ngay_kia|ngay mot")) return dayOf(now, 2);
   if (s.has("ngay_mai|sang mai|chieu mai|toi_? mai|mai")) return dayOf(now, 1);
   const ahead = s.find(w(`(?:trong|sau|them|con)? ?(?<v>${NUM}) (?<unit>ngay|tuan)(?: nua| toi| sau)?`));
   if (ahead && !past && s.has(/(sau|trong|nua|toi) ?/)) return dayOf(now, toNumber(ahead.match.groups!.v)! * (ahead.match.groups!.unit === "tuan" ? 7 : 1));

@@ -85,7 +85,7 @@ export function AccountCard({ item, batch, stale, onDone, onOpen }: { item: Conf
 
   const open = state === "waiting" || state === "running" || state === "paused", fixed = many && usable.length < total;
   const issued = usable.filter(row => !row.person.keeps), handover = (row: Issued) => `Tài khoản điểm danh của ${row.person.name}\nĐăng nhập: ${location.origin}/dang-nhap\nEmail: ${row.person.email}\nMật khẩu tạm: ${row.password}\nĐổi mật khẩu khi đăng nhập lần đầu.`;
-  if (stale && state === "waiting") return <p className={styles.muted}>{item.title}: đã thay bằng thẻ mới bên dưới.</p>;
+  if (stale && state === "waiting") return <p className={styles.muted}>{item.title}: thẻ này hết dùng, chưa thay đổi gì.</p>;
 
   return <form className={styles.confirm} data-danger={item.danger && open || undefined} aria-label={item.title} onSubmit={event => { event.preventDefault(); void run(); }}>
     <strong>{item.title}</strong>

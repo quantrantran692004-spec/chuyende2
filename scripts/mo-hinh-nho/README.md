@@ -17,6 +17,7 @@ Thiếu tệp, chỉ mục lỗi hoặc WASM không chạy được thì trợ l
 - Thêm câu cho tình huống đã có: `lib/chatbot/brain/semantic/taught.ts`, rồi `npm run model:prepare`. Không cần huấn luyện lại, câu mới dùng được ngay.
 - Thêm tình huống mới: `lib/chatbot/brain/situations/`.
 - `npm run model:check` lập lại chỉ mục khi câu mẫu đã đổi. Vercel chạy bước này trước khi build.
+- Thêm câu giao việc và câu bỏ việc (`@huy`): `lib/chatbot/brain/semantic/taught-jobs.ts`, cũng chỉ cần `npm run model:prepare`.
 - `npm run model:measure` đo bằng bộ 10 trong `tests/cau-la`. Đừng chép câu của bộ này vào câu dạy.
 
 ## Huấn luyện lại
@@ -42,3 +43,19 @@ Bộ 10 gồm câu nói vòng, khó hơn câu thường gặp.
 | Chuyện ngoài web bị trả lời lạc đề | 2/12 | 1/12 | 1/12 |
 
 Câu dạy lượt 2 được viết sau khi đã xem lỗi lượt 1 trên bộ 10, nên 35/50 có thể cao hơn thực tế. Muốn đo khách quan lần sau thì viết bộ câu mới.
+
+## Hội thoại nhiều lượt (28/12/2026)
+
+`npm run -s model:talk -- <thư mục .jsonl> [mã ca]` đi hết từng cuộc trò chuyện, so việc robot chọn với việc mong đợi ở mỗi lượt. `QUIET=1` để chỉ in điểm. Chỉ chấm loại việc (làm, hỏi lại, trả lời, hủy), không chấm câu chữ. Bộ câu nằm ở nhánh `gpt-huan-luyen`: `gpt/hoi-thoai` để dạy, `gpt/giu-kin` chỉ để đo, đừng chép vào câu dạy. `lat-leo.ts` lặp lại các bước của `think`, sửa `think` thì sửa cả ở đó.
+
+| | Trước | Sau lượt 3 |
+| --- | ---: | ---: |
+| Giữ kín: lượt đúng | 79/185 | 98/185 |
+| Giữ kín: cuộc trò chuyện đúng hết | 3/56 | 8/56 |
+| Giữ kín: hiện nhầm thẻ ghi | 5 | 5 |
+| Bộ dạy: lượt đúng | 406/852 | 601/852 |
+| Bộ 10: tình huống trả lời đúng | 35/50 | 38/50 |
+| Bộ 10: câu giao việc bị chen vào | 0/36 | 0/36 |
+| Bộ 10: chuyện ngoài web bị trả lời lạc đề | 1/12 | 4/12 |
+
+Phần bỏ dở, đổi số lượng và sửa một phần nằm ở `lib/chatbot/brain/flow.ts`; chọn việc theo mô hình ở `modelled` trong `understand.ts`. Việc ghi do mô hình chọn vẫn phải bấm xác nhận; việc chạy luôn (mở mã, xin vào lớp) thì hỏi lại trừ khi gần như trùng câu mẫu.

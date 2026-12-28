@@ -1,6 +1,6 @@
 /** npm run model:measure. Đo cả đường trả lời (bộ luật rồi E5) bằng bộ câu lạ 10. */
 import { ruled } from "@/lib/chatbot/brain";
-import { semanticFix, semanticHelp } from "@/lib/chatbot/brain/semantic";
+import { semanticFix, semanticGuess, semanticHelp } from "@/lib/chatbot/brain/semantic";
 import { situations as taught } from "@/lib/chatbot/brain/situations";
 import { understand } from "@/lib/chatbot/brain/understand";
 import type { UserRole } from "@/lib/auth/current-user";
@@ -8,7 +8,7 @@ import { jobs, others, outside, situations } from "../../tests/cau-la/10";
 import { world } from "../../tests/the-gioi-thu";
 
 async function ask(role: UserRole, text: string) {
-  const reading = await understand(text, world(role));
+  const reading = await understand(text, { ...world(role), guess: text => semanticGuess(text, role) });
   const rule = reading.kind === "say" ? reading.said.text : reading.kind === "unknown" ? "" : `${reading.skill.id} ${reading.kind === "run" ? reading.note ?? "" : ""}`;
   if (reading.kind !== "unknown") return { rule, final: (await semanticFix(text, role, ruled(reading)))?.text ?? rule, asks: [] };
   const help = await semanticHelp(text, role, reading.asks);
